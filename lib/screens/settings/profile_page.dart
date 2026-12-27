@@ -374,7 +374,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   tabs: [
                     const Tab(text: 'မှတ်တမ်း'),
                     const Tab(text: 'အကြောင်း'),
-                    Tab(text: 'Travel Clips ${_reels.length}'),
+                    Tab(text: 'Clips ${_reels.length}'),
                     Tab(text: 'ပုံများ ${_stillPhotos.length}'),
                     Tab(text: 'ခရီးထွက် ${_events.length}'),
                     const Tab(text: 'ကိုယ်ရေး'),
@@ -1010,7 +1010,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _reelsTab() {
     final reels = _reels;
     if (reels.isEmpty) {
-      return const Center(child: Text('Travel Clips မရှိသေးပါ။'));
+      return const Center(child: Text('Clips မရှိသေးပါ။'));
     }
     return GridView.builder(
       padding: const EdgeInsets.all(4),

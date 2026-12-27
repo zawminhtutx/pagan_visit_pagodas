@@ -74,7 +74,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navHome => 'Home';
 
   @override
-  String get navClips => 'Travel Clips';
+  String get navClips => 'Clips';
 
   @override
   String get navMap => 'Map';

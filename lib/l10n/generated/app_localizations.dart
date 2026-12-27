@@ -1101,8 +1101,38 @@ Use “Add a city” below to add one yourself.'**
   /// No description provided for @{startTripFromHereHint}.
   ///
   /// In en, this message translates to:
-  /// **'Start from where you are now. The trip ends only when you tap finish.'**
+  /// **'From your current location. Finish whenever you choose.'**
   String get startTripFromHereHint;
+
+  /// No description provided for @{startTripButton}.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Trip'**
+  String get startTripButton;
+
+  /// No description provided for @{tripReadyTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to start'**
+  String get tripReadyTitle;
+
+  /// No description provided for @{tripReadyHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing where you are now. The trip begins only when you tap Start.'**
+  String get tripReadyHint;
+
+  /// No description provided for @{startTripNow}.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get startTripNow;
+
+  /// No description provided for @{currentLocationLabel}.
+  ///
+  /// In en, this message translates to:
+  /// **'Current location'**
+  String get currentLocationLabel;
 
   /// No description provided for @{tripTitleLabel}.
   ///

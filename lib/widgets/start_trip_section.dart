@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
+import 'package:bagan_pilgrimage/screens/trips/start_trip_map_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_tracking_page.dart';
+import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 
 /// "Start a trip from here" section: a prominent start button (shown even
@@ -32,7 +34,6 @@ class _StartTripSectionState extends State<StartTripSection> {
   late Future<AppUserData> _app = JourneyStore.loadApp();
   Timer? _clock;
   DateTime _now = DateTime.now();
-  bool _starting = false;
   bool _busy = false;
 
   @override
@@ -105,67 +106,23 @@ class _StartTripSectionState extends State<StartTripSection> {
     _refreshSelf();
   }
 
-  Future<void> _startFromHere(AppUserData app) async {
-    if (_starting || _busy) return;
-    final l10n = context.l10n;
+  /// Opens the live map in its "ready" state: current location only,
+  /// nothing recorded. The trip begins only when Start is tapped there;
+  /// backing out creates nothing.
+  Future<void> _openReadyMap(AppUserData app) async {
+    if (_busy) return;
     if (app.openTripRef != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.tripAlreadyOngoing)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.tripAlreadyOngoing)),
+      );
       return;
     }
-    setState(() => _starting = true);
-    // GPS and reverse geocoding are best-effort: permission denied or no
-    // fix still allows starting, with the current city as place fallback.
-    final point = await FreeTripService.currentPointOrNull();
-    var placeName = await FreeTripService.placeNameFor(point);
-    if (placeName.isEmpty && TripSession.hasCity) {
-      final city = TripSession.city;
-      placeName = AppSettings.instance.localeCode == 'en'
-          ? city.engName
-          : city.mmName;
-    }
-    if (!mounted) return;
-    setState(() => _starting = false);
-    // No pre-selection: the user does not pick a trip, route or city
-    // first. Tapping start begins immediately from the current
-    // location with a default title (private); the trip is only
-    // defined/recorded as a trip when the user taps finish.
-    final date = FreeTripService.dateLabel(DateTime.now());
-    final title = placeName.isEmpty
-        ? l10n.defaultFreeTripTitleNoPlace(date)
-        : l10n.defaultFreeTripTitle(placeName, date);
-    setState(() => _busy = true);
-    try {
-      final log = await FreeTripService.startHere(
-        store: _store,
-        title: title,
-        startPoint: point,
-        startPlaceName: placeName,
-        visibility: PostVisibility.private.apiValue,
-      );
-      if (!mounted) return;
-      setState(() => _busy = false);
-      final refreshed = await JourneyStore.loadApp();
-      if (!mounted) return;
-      await _openTracking(log, _store.cityId, refreshed);
-    } on StateError {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.tripAlreadyOngoing)));
-      _refreshSelf();
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
-        ),
-      );
-      _refreshSelf();
-    }
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => StartTripMapPage(data: widget.data),
+      ),
+    );
+    _refreshSelf();
   }
 
   Future<void> _finishOngoing(LiveTripRef ongoing) async {
@@ -231,6 +188,7 @@ class _StartTripSectionState extends State<StartTripSection> {
     final trackerLog = LiveTripTracker.instance.log;
     final log = trackerLog?.id == ongoing.log.id ? trackerLog! : ongoing.log;
     return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       color: theme.colorScheme.primaryContainer,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -327,38 +285,123 @@ class _StartTripSectionState extends State<StartTripSection> {
     );
   }
 
+  /// Polished start card in the app's brand language (terracotta/gold/
+  /// cream): tapping it opens the ready live map, it does not start
+  /// recording yet. Command labels stay in English in both language
+  /// modes (Zaw's preference); descriptive text is localized.
   Widget _startButton(AppUserData app) {
     final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          height: 56,
-          child: FilledButton.icon(
-            onPressed: (_starting || _busy) ? null : () => _startFromHere(app),
-            icon: _starting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.play_arrow_rounded),
-            label: Text(
-              _starting ? l10n.locating : l10n.startTripFromHere,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFB8542F), Brand.terracotta, Color(0xFF7A2E18)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Brand.terracotta.withValues(alpha: 0.35),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -28,
+              top: -28,
+              child: Icon(
+                Icons.route_rounded,
+                size: 150,
+                color: Brand.gold.withValues(alpha: 0.16),
               ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Brand.gold,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.2),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.explore_rounded,
+                          color: Brand.terracotta,
+                          size: 28,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          l10n.startTripFromHere,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: Brand.cream,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.startTripFromHereHint,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: Brand.cream.withValues(alpha: 0.88),
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    height: 54,
+                    child: FilledButton.icon(
+                      onPressed: _busy ? null : () => _openReadyMap(app),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 26),
+                      label: Text(
+                        l10n.startTripButton,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Brand.cream,
+                        foregroundColor: Brand.terracotta,
+                        disabledBackgroundColor: Brand.cream.withValues(
+                          alpha: 0.6,
+                        ),
+                        elevation: 2,
+                        shadowColor: Colors.black.withValues(alpha: 0.25),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
-        Text(
-          l10n.startTripFromHereHint,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      ],
+      ),
     );
   }
 
@@ -369,9 +412,19 @@ class _StartTripSectionState extends State<StartTripSection> {
       if (!snapshot.hasData) {
         // Keep the button visible while local data loads; starting is
         // disabled until we know whether a trip is already ongoing.
-        return const SizedBox(
-          height: 56,
-          child: FilledButton(onPressed: null, child: Text('…')),
+        return Container(
+          height: 196,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFB8542F), Brand.terracotta, Color(0xFF7A2E18)],
+            ),
+          ),
+          child: const Center(
+            child: CircularProgressIndicator(color: Brand.cream),
+          ),
         );
       }
       final app = snapshot.data!;

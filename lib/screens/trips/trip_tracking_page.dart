@@ -355,7 +355,7 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
         Expanded(
           child: _TripControlButton(
             kind: log.isPaused
-                ? _TripControlKind.start
+                ? _TripControlKind.resume
                 : _TripControlKind.pause,
             onPressed: log.isPaused
                 ? _tracker.resumeManual
@@ -654,7 +654,7 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
   }
 }
 
-enum _TripControlKind { start, pause, finish }
+enum _TripControlKind { start, pause, resume, finish }
 
 class _TripControlButton extends StatelessWidget {
   const _TripControlButton({required this.kind, required this.onPressed});
@@ -665,12 +665,21 @@ class _TripControlButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    // Command labels stay in English in both language modes
+    // (Zaw's preference); descriptive text is localized elsewhere.
     final (label, icon, background, foreground, border) = switch (kind) {
       _TripControlKind.start => (
-        'Start',
+        context.l10n.startTripNow,
         Icons.play_arrow_rounded,
-        colors.primaryContainer,
-        colors.onPrimaryContainer,
+        Brand.terracotta,
+        Brand.cream,
+        null,
+      ),
+      _TripControlKind.resume => (
+        'Resume',
+        Icons.play_arrow_rounded,
+        Brand.terracotta,
+        Brand.cream,
         null,
       ),
       _TripControlKind.pause => (
@@ -688,22 +697,30 @@ class _TripControlButton extends StatelessWidget {
         colors.outlineVariant,
       ),
     };
+    final prominent =
+        kind == _TripControlKind.start || kind == _TripControlKind.resume;
     return SizedBox(
-      height: 52,
+      height: prominent ? 56 : 52,
       width: double.infinity,
       child: FilledButton.icon(
         onPressed: onPressed,
-        icon: Icon(icon, size: 22),
+        icon: Icon(icon, size: prominent ? 26 : 22),
         label: Text(
           label,
-          style: const TextStyle(fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontSize: prominent ? 18 : 16,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.2,
+          ),
         ),
         style: FilledButton.styleFrom(
           backgroundColor: background,
           foregroundColor: foreground,
           disabledBackgroundColor: colors.surfaceContainerHighest,
-          elevation: 0,
-          shadowColor: Colors.transparent,
+          elevation: prominent ? 3 : 0,
+          shadowColor: prominent
+              ? Brand.terracotta.withValues(alpha: 0.45)
+              : Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: border == null

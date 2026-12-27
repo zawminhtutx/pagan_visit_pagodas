@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
@@ -34,10 +35,10 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Text(
-                'မည်သူ့ကို မျှဝေမည်',
+                context.l10n.shareWithWhom,
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
@@ -53,7 +54,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
               ),
             ListTile(
               leading: const Icon(Icons.edit_outlined),
-              title: const Text('ပို့စ်အဖြစ် ရေးမည်'),
+              title: Text(context.l10n.writeAsPost),
               onTap: () => Navigator.pop(context, 'POST'),
             ),
           ],
@@ -85,8 +86,8 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
         SnackBar(
           content: Text(
             choice == 'FRIENDS'
-                ? '${_place.mmName} ကို သူငယ်ချင်းများသို့ မျှဝေပြီးပါပြီ။'
-                : '${_place.mmName} ကို အားလုံးသို့ မျှဝေပြီးပါပြီ။',
+                ? context.l10n.sharedToFriends(_place.mmName)
+                : context.l10n.sharedToEveryone(_place.mmName),
           ),
         ),
       );
@@ -133,7 +134,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
       'visibility': _place.visibility,
     }));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${_place.mmName} ကို ပြင်ပြီးပါပြီ။')),
+      SnackBar(content: Text(context.l10n.placeUpdated(_place.mmName))),
     );
   }
 
@@ -145,13 +146,13 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
         title: Text(place.mmName),
         actions: [
           IconButton(
-            tooltip: 'မျှဝေမည်',
+            tooltip: context.l10n.share,
             onPressed: _share,
             icon: const Icon(Icons.share_outlined),
           ),
           if (place.ownedBy(AppSettings.instance.authUserId))
             IconButton(
-              tooltip: 'ပြင်ဆင်ရန်',
+              tooltip: context.l10n.edit,
               onPressed: _edit,
               icon: const Icon(Icons.edit_outlined),
             ),
@@ -170,7 +171,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
           if (place.authorName.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              'မျှဝေသူ  •  ${place.authorName}',
+              context.l10n.sharedBy(place.authorName),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
@@ -180,7 +181,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
           FilledButton.icon(
             onPressed: _share,
             icon: const Icon(Icons.share_outlined),
-            label: const Text('အားလုံး / သူငယ်ချင်းများသို့ မျှဝေမည်'),
+            label: Text(context.l10n.shareToEveryoneOrFriends),
           ),
           const SizedBox(height: 12),
           PlaceActions(place: place),
@@ -233,7 +234,7 @@ class _PersonalContentState extends State<PersonalContent> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(history ? 'သမိုင်းပြင်ဆင်ရန်' : 'ကိုယ်ပိုင်မှတ်စု'),
+        title: Text(history ? context.l10n.editHistory : context.l10n.personalNote),
         content: TextField(
           controller: controller,
           maxLines: 8,
@@ -242,11 +243,11 @@ class _PersonalContentState extends State<PersonalContent> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('မလုပ်တော့ပါ'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('သိမ်းမည်'),
+            child: Text(context.l10n.save),
           ),
         ],
       ),
@@ -271,38 +272,38 @@ class _PersonalContentState extends State<PersonalContent> {
         Row(
           children: [
             Text(
-              'သမိုင်းနှင့် အကြောင်းအရာ',
+              context.l10n.historyAndAbout,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const Spacer(),
             IconButton(
               onPressed: () => _edit(history: true),
               icon: const Icon(Icons.edit_outlined),
-              tooltip: 'သမိုင်းပြင်ဆင်ရန်',
+              tooltip: context.l10n.editHistory,
             ),
           ],
         ),
         Text(
           history?.trim().isNotEmpty == true
               ? history!
-              : 'ဤနေရာအတွက် သမိုင်းအချက်အလက် မထည့်သွင်းရသေးပါ။',
+              : context.l10n.noHistoryYet,
         ),
         const SizedBox(height: 20),
         Row(
           children: [
             Text(
-              'ကိုယ်ပိုင်မှတ်စု',
+              context.l10n.personalNote,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const Spacer(),
             IconButton(
               onPressed: () => _edit(history: false),
               icon: const Icon(Icons.edit_note),
-              tooltip: 'မှတ်စုရေးရန်',
+              tooltip: context.l10n.writeNote,
             ),
           ],
         ),
-        Text(note?.trim().isNotEmpty == true ? note! : 'မှတ်စုမရှိသေးပါ။'),
+        Text(note?.trim().isNotEmpty == true ? note! : context.l10n.noNoteYet),
       ],
     );
   }
@@ -371,7 +372,7 @@ class _PlaceActionsState extends State<PlaceActions> {
             icon: Icon(
               visited ? Icons.check_circle : Icons.check_circle_outline,
             ),
-            label: Text(visited ? 'ရောက်ပြီး' : 'ရောက်ပြီးဟု မှတ်မည်'),
+            label: Text(visited ? context.l10n.visited : context.l10n.markVisited),
           ),
         ),
         const SizedBox(width: 12),
@@ -379,7 +380,7 @@ class _PlaceActionsState extends State<PlaceActions> {
           child: FilledButton.tonalIcon(
             onPressed: () => _toggle(visited: false),
             icon: Icon(favorite ? Icons.favorite : Icons.favorite_border),
-            label: Text(favorite ? 'သွားချင်ဟု မှတ်ထား' : 'သွားချင်သည်'),
+            label: Text(favorite ? context.l10n.markedWantToGo : context.l10n.wantToGo),
           ),
         ),
       ],
@@ -394,7 +395,7 @@ class LocationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = place.hasLocation
         ? '${place.latitude!.toStringAsFixed(5)}, ${place.longitude!.toStringAsFixed(5)}'
-        : 'တည်နေရာအချက်အလက် မရရှိသေးပါ';
+        : context.l10n.noLocationYet;
     return Card(
       child: ListTile(
         leading: Icon(
@@ -402,7 +403,7 @@ class LocationCard extends StatelessWidget {
               ? Icons.location_on_outlined
               : Icons.location_off_outlined,
         ),
-        title: const Text('တည်နေရာ'),
+        title: Text(context.l10n.location),
         subtitle: Text(text),
         trailing: place.hasLocation ? const Icon(Icons.directions) : null,
         onTap: place.hasLocation
@@ -505,11 +506,11 @@ class _FriendPlaceStatesState extends State<FriendPlaceStates> {
       children: [
         const SizedBox(height: 16),
         Text(
-          'သူငယ်ချင်းများ',
+          context.l10n.friends,
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        _row(context, 'သွားချင်သူများ', Icons.favorite_border, wantToGo),
-        _row(context, 'ရောက်ပြီးသူများ', Icons.check_circle_outline, visited),
+        _row(context, context.l10n.wantToGoPeople, Icons.favorite_border, wantToGo),
+        _row(context, context.l10n.visitedPeople, Icons.check_circle_outline, visited),
       ],
     );
   }

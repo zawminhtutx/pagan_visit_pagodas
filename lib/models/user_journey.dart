@@ -227,6 +227,21 @@ class AppUserData {
     return null;
   }
 
+  /// The one ongoing trip across all cities, if any. A started
+  /// (tracking/paused) trip wins over a merely prepared (ready) one, so
+  /// "only one ongoing trip at a time" can be enforced globally even
+  /// though logs are stored per city.
+  LiveTripRef? get openTripRef {
+    LiveTripRef? ready;
+    for (final entry in cities.entries) {
+      final trip = entry.value.openTrip;
+      if (trip == null) continue;
+      if (trip.hasStarted) return LiveTripRef(cityId: entry.key, log: trip);
+      ready ??= LiveTripRef(cityId: entry.key, log: trip);
+    }
+    return ready;
+  }
+
   factory AppUserData.fromJson(Map<String, dynamic> json) {
     final profile = json['profile'] is Map
         ? UserProfileData.fromJson(Map<String, dynamic>.from(json['profile'] as Map))

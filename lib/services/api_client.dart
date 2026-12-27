@@ -805,6 +805,89 @@ class ApiClient {
     await _send('POST', '/trips/$tripId/start');
   }
 
+  // "Start a trip from here" contract. Paths are relative to the API base
+  // URL, which already ends in /api/v1, so these are
+  // POST /api/v1/trips/start, POST /api/v1/trips/:id/finish,
+  // POST /api/v1/trips/:id/cancel and GET /api/v1/me/trips/active.
+  // Note this is distinct from the older POST /trips/:id/start above,
+  // which starts a trip that was already created with POST /trips.
+
+  /// Creates and starts a trip in one call. [clientId] is the local trip
+  /// id, so retrying after a lost response does not duplicate the trip.
+  /// Returns the server trip id from the response.
+  Future<String> startTripFromHere({
+    required String clientId,
+    required String title,
+    required DateTime startedAt,
+    double? startLat,
+    double? startLng,
+    String startPlaceName = '',
+    String visibility = 'PRIVATE',
+  }) async {
+    final created = await _send(
+      'POST',
+      '/trips/start',
+      body: {
+        'clientId': clientId,
+        'title': title,
+        'startedAt': startedAt.toUtc().toIso8601String(),
+        'startLat': ?startLat,
+        'startLng': ?startLng,
+        'startPlaceName': startPlaceName,
+        'visibility': visibility,
+      },
+    );
+    final id = serverTripIdFrom(created);
+    if (id.isEmpty) throw ApiException('ခရီးစဉ် ID မရရှိပါ။');
+    return id;
+  }
+
+  Future<void> finishTripFromHere(
+    String serverTripId, {
+    required DateTime endedAt,
+    double? endLat,
+    double? endLng,
+    String endPlaceName = '',
+  }) async {
+    await _send(
+      'POST',
+      '/trips/$serverTripId/finish',
+      body: {
+        'endedAt': endedAt.toUtc().toIso8601String(),
+        'endLat': ?endLat,
+        'endLng': ?endLng,
+        'endPlaceName': endPlaceName,
+      },
+    );
+  }
+
+  Future<void> cancelTripFromHere(String serverTripId) async {
+    await _send('POST', '/trips/$serverTripId/cancel', body: const {});
+  }
+
+  /// The server's active trip for this user, or an empty map when there
+  /// is none. The trip may be the body itself or nested under a
+  /// trip/data/active key; callers normalise with [activeTripFrom].
+  Future<Map<String, dynamic>> activeTripFromHere() {
+    return _send('GET', '/me/trips/active');
+  }
+
+  /// Extracts a server trip id from a start/active response, tolerating
+  /// `{id}`, `{tripId}`, `{trip: {id}}` and `{data: {id}}` shapes.
+  static String serverTripIdFrom(Map<String, dynamic> response) {
+    final trip = activeTripFrom(response);
+    return trip['id']?.toString() ?? trip['tripId']?.toString() ?? '';
+  }
+
+  /// Normalises an active-trip response to the trip map itself.
+  static Map<String, dynamic> activeTripFrom(Map<String, dynamic> response) {
+    for (final key in const ['trip', 'data', 'active']) {
+      final nested = response[key];
+      if (nested is Map) return Map<String, dynamic>.from(nested);
+    }
+    return response;
+  }
+
   Future<Map<String, dynamic>> startLiveBroadcast({
     required String tripId,
     required PostVisibility visibility,

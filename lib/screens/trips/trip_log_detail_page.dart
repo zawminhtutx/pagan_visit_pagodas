@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/social/compose_post_page.dart';
@@ -214,8 +215,30 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'ကြာချိန် ${TripLog.formatClock(_log.movingDurationAt(ended))}  •  အကွာအဝေး ${TripLog.formatKm(_log.distanceMeters)}',
+                  'ကြာချိန် ${TripLog.formatClock(_log.isFromHere ? _log.elapsedDurationAt(ended) : _log.movingDurationAt(ended))}  •  အကွာအဝေး ${TripLog.formatKm(_log.distanceMeters)}',
                 ),
+                if (_log.startPlaceName.isNotEmpty ||
+                    _log.endPlaceName.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      if (_log.startPlaceName.isNotEmpty) _log.startPlaceName,
+                      if (_log.endPlaceName.isNotEmpty &&
+                          _log.endPlaceName != _log.startPlaceName)
+                        _log.endPlaceName,
+                    ].join('  →  '),
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ],
+                if (_log.isCancelled) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    context.l10n.tripCancelledLabel,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 4),
                 Text(
                   'ရပ်နား ${TripLog.formatClock(_log.pausedDurationAt(ended))}',

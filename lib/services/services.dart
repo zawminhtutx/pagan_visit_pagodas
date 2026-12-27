@@ -18,5 +18,6 @@ export 'post_media_store.dart';
 export 'social_service.dart';
 export 'story_publish.dart';
 export 'trip_engine.dart';
+export 'free_trip_service.dart';
 export 'trip_media_store.dart';
 export 'video_trim.dart';

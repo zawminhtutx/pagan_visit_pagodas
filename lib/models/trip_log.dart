@@ -2,7 +2,15 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/models/transport_mode.dart';
 
-enum TripStatus { ready, tracking, paused, completed }
+enum TripStatus { ready, tracking, paused, completed, cancelled }
+
+/// Where a [TripLog] came from: a planned route, or started from wherever
+/// the user currently was ("start a trip from here").
+enum TripOrigin { route, here }
+
+/// Server-sync state for a trip started from here. Route trips stay
+/// [TripSyncState.local]; they are published through the existing post flow.
+enum TripSyncState { local, pendingStart, synced, pendingFinish, pendingCancel }
 
 enum TripMediaKind { photo, video }
 
@@ -98,6 +106,16 @@ class TripLog {
     this.lastAt,
     this.track = const [],
     this.media = const [],
+    this.origin = TripOrigin.route,
+    this.startLatitude,
+    this.startLongitude,
+    this.startPlaceName = '',
+    this.endLatitude,
+    this.endLongitude,
+    this.endPlaceName = '',
+    this.serverTripId = '',
+    this.visibility = 'PRIVATE',
+    this.syncState = TripSyncState.local,
   });
 
   factory TripLog.start({
@@ -106,6 +124,12 @@ class TripLog {
     required String routeName,
     required TransportMode mode,
     required DateTime now,
+    TripOrigin origin = TripOrigin.route,
+    double? startLatitude,
+    double? startLongitude,
+    String startPlaceName = '',
+    String visibility = 'PRIVATE',
+    TripSyncState syncState = TripSyncState.local,
   }) => TripLog(
     id: id,
     routeId: routeId,
@@ -113,6 +137,15 @@ class TripLog {
     mode: mode,
     startedAt: now,
     status: TripStatus.ready,
+    origin: origin,
+    startLatitude: startLatitude,
+    startLongitude: startLongitude,
+    startPlaceName: startPlaceName,
+    lastLatitude: startLatitude,
+    lastLongitude: startLongitude,
+    lastAt: startLatitude == null ? null : now,
+    visibility: visibility,
+    syncState: syncState,
   );
 
   factory TripLog.fromJson(Map<String, dynamic> json) => TripLog(
@@ -148,6 +181,18 @@ class TripLog {
       for (final item in json['media'] as List? ?? const [])
         if (item is Map) TripMedia.fromJson(Map<String, dynamic>.from(item)),
     ],
+    origin: json['origin'] == 'here' ? TripOrigin.here : TripOrigin.route,
+    startLatitude: (json['startLatitude'] as num?)?.toDouble(),
+    startLongitude: (json['startLongitude'] as num?)?.toDouble(),
+    startPlaceName: json['startPlaceName']?.toString() ?? '',
+    endLatitude: (json['endLatitude'] as num?)?.toDouble(),
+    endLongitude: (json['endLongitude'] as num?)?.toDouble(),
+    endPlaceName: json['endPlaceName']?.toString() ?? '',
+    serverTripId: json['serverTripId']?.toString() ?? '',
+    visibility: json['visibility']?.toString().isNotEmpty == true
+        ? json['visibility'].toString()
+        : 'PRIVATE',
+    syncState: _syncStateFrom(json['syncState']?.toString()),
   );
 
   final String id;
@@ -169,8 +214,39 @@ class TripLog {
   final DateTime? lastAt;
   final List<TripTrackPoint> track;
   final List<TripMedia> media;
+  final TripOrigin origin;
+  final double? startLatitude;
+  final double? startLongitude;
+  final String startPlaceName;
+  final double? endLatitude;
+  final double? endLongitude;
+  final String endPlaceName;
 
-  bool get isOpen => status != TripStatus.completed;
+  /// Id of the matching server trip (from `POST /trips/start`), '' until
+  /// the start has synced. The local [id] is sent as `clientId`.
+  final String serverTripId;
+
+  /// Server visibility value: PRIVATE, FRIENDS or PUBLIC.
+  final String visibility;
+  final TripSyncState syncState;
+
+  bool get isFromHere => origin == TripOrigin.here;
+  bool get isCancelled => status == TripStatus.cancelled;
+  bool get needsSync =>
+      syncState == TripSyncState.pendingStart ||
+      syncState == TripSyncState.pendingFinish ||
+      syncState == TripSyncState.pendingCancel;
+  LatLng? get startPoint => startLatitude != null && startLongitude != null
+      ? LatLng(startLatitude!, startLongitude!)
+      : null;
+  LatLng? get endPoint => endLatitude != null && endLongitude != null
+      ? LatLng(endLatitude!, endLongitude!)
+      : null;
+
+  bool get isOpen =>
+      status == TripStatus.ready ||
+      status == TripStatus.tracking ||
+      status == TripStatus.paused;
   bool get isReady => status == TripStatus.ready;
   bool get isPaused => status == TripStatus.paused;
   bool get hasStarted =>
@@ -201,6 +277,15 @@ class TripLog {
     return Duration(milliseconds: ms < 0 ? 0 : ms);
   }
 
+  /// Wall-clock time since the trip started, until it ended (or [now]).
+  /// Unlike [movingDurationAt] this keeps counting while paused, which is
+  /// what the ongoing-trip card shows.
+  Duration elapsedDurationAt(DateTime now) {
+    final end = endedAt ?? now;
+    final ms = end.difference(startedAt).inMilliseconds;
+    return Duration(milliseconds: ms < 0 ? 0 : ms);
+  }
+
   double get distanceKm => distanceMeters / 1000;
 
   Map<String, dynamic> toJson() => {
@@ -223,7 +308,52 @@ class TripLog {
     'lastAt': lastAt?.toUtc().toIso8601String(),
     'track': [for (final point in track) point.toJson()],
     'media': [for (final item in media) item.toJson()],
+    'origin': origin.name,
+    'startLatitude': startLatitude,
+    'startLongitude': startLongitude,
+    'startPlaceName': startPlaceName,
+    'endLatitude': endLatitude,
+    'endLongitude': endLongitude,
+    'endPlaceName': endPlaceName,
+    'serverTripId': serverTripId,
+    'visibility': visibility,
+    'syncState': syncState.name,
   };
+
+  /// Keeps server-sync fields from [existing] when this copy does not have
+  /// them yet. The background keep-alive isolate persists its own copy of
+  /// the log; without this it could wipe a server id that the main isolate
+  /// had just stored, or a pending finish/cancel queued for retry.
+  TripLog preserveSyncFieldsFrom(TripLog existing) {
+    if (existing.id != id) return this;
+    var next = this;
+    if (next.serverTripId.isEmpty && existing.serverTripId.isNotEmpty) {
+      next = next.copyWith(serverTripId: existing.serverTripId);
+    }
+    if (next.startPlaceName.isEmpty && existing.startPlaceName.isNotEmpty) {
+      next = next.copyWith(
+        startLatitude: existing.startLatitude,
+        startLongitude: existing.startLongitude,
+        startPlaceName: existing.startPlaceName,
+      );
+    }
+    if (next.endPlaceName.isEmpty && existing.endPlaceName.isNotEmpty) {
+      next = next.copyWith(
+        endLatitude: existing.endLatitude,
+        endLongitude: existing.endLongitude,
+        endPlaceName: existing.endPlaceName,
+      );
+    }
+    final existingPendingTerminal =
+        existing.syncState == TripSyncState.pendingFinish ||
+        existing.syncState == TripSyncState.pendingCancel;
+    if (existingPendingTerminal &&
+        next.syncState != TripSyncState.synced &&
+        !existing.isOpen) {
+      next = next.copyWith(syncState: existing.syncState);
+    }
+    return next;
+  }
 
   TripLog copyWith({
     TransportMode? mode,
@@ -242,6 +372,16 @@ class TripLog {
     DateTime? lastAt,
     List<TripTrackPoint>? track,
     List<TripMedia>? media,
+    TripOrigin? origin,
+    double? startLatitude,
+    double? startLongitude,
+    String? startPlaceName,
+    double? endLatitude,
+    double? endLongitude,
+    String? endPlaceName,
+    String? serverTripId,
+    String? visibility,
+    TripSyncState? syncState,
     bool clearPausedAt = false,
     bool clearRunningSince = false,
     bool clearStillSince = false,
@@ -266,7 +406,24 @@ class TripLog {
     lastAt: lastAt ?? this.lastAt,
     track: track ?? this.track,
     media: media ?? this.media,
+    origin: origin ?? this.origin,
+    startLatitude: startLatitude ?? this.startLatitude,
+    startLongitude: startLongitude ?? this.startLongitude,
+    startPlaceName: startPlaceName ?? this.startPlaceName,
+    endLatitude: endLatitude ?? this.endLatitude,
+    endLongitude: endLongitude ?? this.endLongitude,
+    endPlaceName: endPlaceName ?? this.endPlaceName,
+    serverTripId: serverTripId ?? this.serverTripId,
+    visibility: visibility ?? this.visibility,
+    syncState: syncState ?? this.syncState,
   );
+
+  static TripSyncState _syncStateFrom(String? raw) {
+    for (final state in TripSyncState.values) {
+      if (state.name == raw) return state;
+    }
+    return TripSyncState.local;
+  }
 
   static TripStatus _statusFrom(String? raw) {
     for (final status in TripStatus.values) {

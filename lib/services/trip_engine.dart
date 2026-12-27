@@ -31,7 +31,7 @@ class TripEngine {
     TripSample sample, {
     bool autoPause = true,
   }) {
-    if (log.status == TripStatus.completed || log.status == TripStatus.ready) {
+    if (!log.isOpen || log.status == TripStatus.ready) {
       return log;
     }
     if (sample.accuracyMeters > maxAccuracyMeters && log.lastPoint != null) {
@@ -125,7 +125,7 @@ class TripEngine {
   }
 
   static TripLog complete(TripLog log, DateTime now) {
-    if (log.status == TripStatus.completed) return log;
+    if (!log.isOpen) return log;
     var current = log;
     if (current.status == TripStatus.tracking) {
       current = pause(current, now, auto: false);
@@ -139,6 +139,31 @@ class TripEngine {
     }
     return current.copyWith(
       status: TripStatus.completed,
+      endedAt: now,
+      autoPaused: false,
+      clearRunningSince: true,
+      clearStillSince: true,
+    );
+  }
+
+  /// Cancels an open trip. The record is kept (status cancelled) so a
+  /// queued server cancel can still be retried; the user can delete it
+  /// from history afterwards.
+  static TripLog cancel(TripLog log, DateTime now) {
+    if (!log.isOpen) return log;
+    var current = log;
+    if (current.status == TripStatus.tracking) {
+      current = pause(current, now, auto: false);
+    } else if (current.status == TripStatus.paused && current.pausedAt != null) {
+      current = current.copyWith(
+        pausedMs:
+            current.pausedMs +
+            now.difference(current.pausedAt!).inMilliseconds,
+        clearPausedAt: true,
+      );
+    }
+    return current.copyWith(
+      status: TripStatus.cancelled,
       endedAt: now,
       autoPaused: false,
       clearRunningSince: true,

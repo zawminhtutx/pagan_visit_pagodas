@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:bagan_pilgrimage/models/user_journey.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/free_trip_service.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/social_service.dart';
@@ -136,6 +137,12 @@ class JourneySync extends ChangeNotifier with WidgetsBindingObserver {
             await JourneyStore.mergeServerPlaceStates(states);
           }
         }
+      } catch (_) {}
+      try {
+        // Start-from-here trips: retry queued start/finish/cancel sync,
+        // then import a server active trip this device does not know.
+        await FreeTripService.retryPending();
+        await FreeTripService.reconcileActive();
       } catch (_) {}
       await SocialService.instance.syncPosts();
       await SocialService.instance.loadProfile();

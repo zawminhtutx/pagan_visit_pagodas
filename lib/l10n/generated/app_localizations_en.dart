@@ -541,5 +541,106 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get yourCountry => 'your country';
 
-}
+  @override
+  String get startTripFromHere => 'Start a trip';
 
+  @override
+  String get startTripFromHereHint => 'Start from where you are now. The trip ends only when you tap finish.';
+
+  @override
+  String get tripTitleLabel => 'Trip title';
+
+  @override
+  String tripStartedFrom(String place) {
+    return 'Started from $place';
+  }
+
+  @override
+  String get tripNoGpsHint => 'No GPS fix. You can still start; the trip will have no start coordinates.';
+
+  @override
+  String defaultFreeTripTitle(String place, String date) {
+    return '$place trip • $date';
+  }
+
+  @override
+  String defaultFreeTripTitleNoPlace(String date) {
+    return 'Trip • $date';
+  }
+
+  @override
+  String get ongoingTrip => 'Ongoing trip';
+
+  @override
+  String get elapsedTime => 'Elapsed';
+
+  @override
+  String tripStartedAt(String time) {
+    return 'Started $time';
+  }
+
+  @override
+  String get finishTrip => 'Finish trip';
+
+  @override
+  String get finishTripConfirmTitle => 'Finish this trip?';
+
+  @override
+  String get finishTripConfirmMessage => 'The end time and place will be saved and the trip added to your history.';
+
+  @override
+  String get cancelTrip => 'Cancel trip';
+
+  @override
+  String get cancelTripConfirmTitle => 'Cancel this trip?';
+
+  @override
+  String get cancelTripConfirmMessage => 'The trip will stop now and stay in your history as cancelled. You can delete it there.';
+
+  @override
+  String get tripFinished => 'Trip finished';
+
+  @override
+  String get tripCancelled => 'Trip cancelled';
+
+  @override
+  String get tripCancelledLabel => 'Cancelled';
+
+  @override
+  String get openTripMap => 'Open map';
+
+  @override
+  String get tripHistoryEmpty => 'No trips yet.';
+
+  @override
+  String get tripLogsTitle => 'Trip history';
+
+  @override
+  String get routeTripLogsTitle => 'Trips on this route';
+
+  @override
+  String get visibilityLabel => 'Visibility';
+
+  @override
+  String get visibilityPrivate => 'Private';
+
+  @override
+  String get tripSyncPending => 'Not synced yet';
+
+  @override
+  String get locating => 'Finding your location…';
+
+  @override
+  String get tripAlreadyOngoing => 'A trip is already ongoing. Finish or cancel it first.';
+
+  @override
+  String get continueTrip => 'Continue';
+
+  @override
+  String get deleteTripConfirmTitle => 'Delete this trip record?';
+
+  @override
+  String deleteTripConfirmMessage(String name) {
+    return '$name and its photos/videos will be deleted.';
+  }
+}

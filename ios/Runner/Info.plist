@@ -28,6 +28,12 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>လက်ရှိနေရာမှ ဘုရားသို့ လမ်းညွှန်ရန် တည်နေရာခွင့်ပြုချက် လိုအပ်ပါသည်။</string>
+	<key>NSCameraUsageDescription</key>
+	<string>ခရီးစဉ်တွင် ဓာတ်ပုံနှင့် ဗီဒီယို ရိုက်ရန် ကင်မရာ လိုအပ်ပါသည်။</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>ခရီးစဉ် ဗီဒီယိုတွင် အသံသွင်းရန် မိုက်ခရိုဖုန်း လိုအပ်ပါသည်။</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Story နှင့် ခရီးမှတ်တမ်းအတွက် ပုံနှင့် ဗီဒီယို ရွေးရန် gallery ခွင့်ပြုချက် လိုအပ်ပါသည်။</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -16,7 +16,8 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+# versionName+versionCode — bump the +number each release so Android updates in place.
+version: 1.6.35+43
 
 environment:
   sdk: ^3.12.0-295.0.dev
@@ -39,6 +40,15 @@ dependencies:
   path_provider: ^2.1.5
   geolocator: ^13.0.2
   http: ^1.7.0
+  http_parser: ^4.1.2
+  image_picker: ^1.2.4
+  permission_handler: ^11.4.0
+  video_player: ^2.11.1
+  shared_preferences: ^2.5.6
+  wakelock_plus: ^1.7.0
+  connectivity_plus: ^6.1.4
+  google_sign_in: 6.2.2
+  flutter_foreground_task: 9.2.2
 
 dev_dependencies:
   flutter_test:
@@ -64,6 +74,7 @@ flutter:
 
   assets:
     - BaganMap.json
+    - assets/app_icon.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

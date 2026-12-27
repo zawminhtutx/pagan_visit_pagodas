@@ -1,0 +1,235 @@
+import 'package:flutter/material.dart';
+
+import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/services/services.dart';
+import 'package:bagan_pilgrimage/screens/routes/create_custom_route_page.dart';
+import 'package:bagan_pilgrimage/screens/routes/route_detail_page.dart';
+
+class RoutesPage extends StatefulWidget {
+  const RoutesPage({super.key, required this.data});
+  final BaganData data;
+
+  @override
+  State<RoutesPage> createState() => _RoutesPageState();
+}
+
+class _RoutesPageState extends State<RoutesPage> {
+  final _store = JourneyStore();
+  late Future<UserJourney> _journey = _store.load();
+
+  void _refresh() => setState(() {
+    _journey = _store.load();
+  });
+
+  Future<void> _addCustomRoute(UserJourney journey) async {
+    final extras = journey.customPlaces.map(Pagoda.fromLocalJson).toList();
+    final result = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (_) => CreateCustomRoutePage(
+          data: widget.data,
+          extraPlaces: extras,
+        ),
+      ),
+    );
+    if (result == null) return;
+    await _store.addCustomRoute(journey, result);
+    _refresh();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${result['name']} ကို သိမ်းပြီးပါပြီ။')),
+    );
+  }
+
+  Future<void> _openRoute(
+    TravelRoute route,
+    List<Pagoda> places, {
+    required bool catalog,
+  }) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            RouteDetailPage(route: route, places: places, catalog: catalog),
+      ),
+    );
+    _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<UserJourney>(
+    future: _journey,
+    builder: (context, snapshot) {
+      if (!snapshot.hasData) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      final journey = snapshot.data!;
+      final extras = journey.customPlaces.map(Pagoda.fromLocalJson);
+      final customRoutes = journey.customRoutes
+          .map(TravelRoute.fromLocalJson)
+          .toList();
+      final savedRecommended = [
+        for (final route in widget.data.routes)
+          if (journey.isRouteSaved(route.id)) route,
+      ];
+      final myRoutes = [...savedRecommended, ...customRoutes];
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (widget.data.routes.isNotEmpty) ...[
+            Text(
+              'အကြံပြုခရီးစဉ်',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${TripSession.city.mmName} အတွက် အသင့်သုံးနိုင်သော ခရီးစဉ်များ',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            for (final route in widget.data.routes)
+              RouteSummaryCard(
+                route: route,
+                places: widget.data.uniquePlaces(route.placeIds, extra: extras),
+                journey: journey,
+                recommended: true,
+                onOpen: (places) =>
+                    _openRoute(route, places, catalog: true),
+                onSave: journey.isRouteSaved(route.id)
+                    ? null
+                    : () async {
+                        await _store.saveRoute(journey, route.id);
+                        _refresh();
+                      },
+              ),
+            const SizedBox(height: 8),
+          ] else
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Text(
+                '${TripSession.city.mmName} အတွက် အကြံပြုခရီးစဉ် မရှိသေးပါ။ ကိုယ်ပိုင်ခရီး ဖန်တီး၍ နေရာများ ထည့်နိုင်သည်။',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'ကျွန်ုပ်ရွေးထားသော ခရီးစဉ်',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: () => _addCustomRoute(journey),
+                icon: const Icon(Icons.add),
+                label: const Text('ကိုယ်ပိုင်ခရီး'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (myRoutes.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
+                'ကိုယ်ပိုင်ခရီးစဉ် ဖန်တီး၍ ဤမြို့တွင် သုံးနိုင်သည်။',
+              ),
+            )
+          else
+            for (final route in myRoutes)
+              RouteSummaryCard(
+                route: route,
+                places: widget.data.uniquePlaces(
+                  journey.placeOrderFor(route.id, route.placeIds),
+                  extra: extras,
+                ),
+                journey: journey,
+                recommended: false,
+                onOpen: (places) => _openRoute(
+                  route,
+                  places,
+                  catalog: widget.data.routes.any((item) => item.id == route.id),
+                ),
+              ),
+        ],
+      );
+    },
+  );
+}
+
+class RouteSummaryCard extends StatelessWidget {
+  const RouteSummaryCard({
+    super.key,
+    required this.route,
+    required this.places,
+    required this.journey,
+    required this.recommended,
+    required this.onOpen,
+    this.onSave,
+  });
+  final TravelRoute route;
+  final List<Pagoda> places;
+  final UserJourney journey;
+  final bool recommended;
+  final ValueChanged<List<Pagoda>> onOpen;
+  final VoidCallback? onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = journey.progressFor(places.map((place) => place.id));
+    final active = journey.isActiveRoute(route.id);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.only(bottom: 16),
+      child: InkWell(
+        onTap: () => onOpen(places),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    recommended ? Icons.recommend_outlined : Icons.route,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const Spacer(),
+                  if (active)
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      label: const Text('စောင့်ကြည့်နေသည်'),
+                    ),
+                  if (!active && journey.isRouteSaved(route.id) && recommended)
+                    const Chip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text('ရွေးပြီး'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(route.name, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Text(
+                route.description,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 12),
+              LinearProgressIndicator(value: progress.fraction),
+              const SizedBox(height: 8),
+              Text(
+                '${places.length} နေရာ  •  တိုးတက်မှု ${progress.label}',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              if (onSave != null) ...[
+                const SizedBox(height: 12),
+                FilledButton.tonal(
+                  onPressed: onSave,
+                  child: const Text('ဤခရီးစဉ်ကို ရွေးမည်'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

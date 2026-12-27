@@ -1,0 +1,486 @@
+import 'package:flutter/material.dart';
+
+import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/services/app_settings.dart';
+import 'package:bagan_pilgrimage/services/journey_store.dart';
+import 'package:bagan_pilgrimage/services/profile_photo.dart';
+import 'package:bagan_pilgrimage/theme/brand.dart';
+import 'package:bagan_pilgrimage/widgets/post_media_strip.dart';
+import 'package:bagan_pilgrimage/widgets/post_route_map.dart';
+
+final _savingRoutes = <String>{};
+
+class TravelPostCard extends StatelessWidget {
+  const TravelPostCard({
+    super.key,
+    required this.post,
+    this.onDelete,
+    this.onEdit,
+    this.onLike,
+    this.onComment,
+    this.onReact,
+    this.compact = false,
+  });
+
+  final TravelPost post;
+  final VoidCallback? onDelete;
+  final VoidCallback? onEdit;
+  final VoidCallback? onLike;
+  final VoidCallback? onComment;
+  final ValueChanged<String>? onReact;
+  final bool compact;
+
+  static const reactions = ['👍', '❤️', '😆', '😮', '😢'];
+  static const likeColor = Brand.terracotta;
+
+  String get _when {
+    final now = DateTime.now();
+    final delta = now.difference(post.createdAt);
+    if (delta.inMinutes < 1) return 'ယခု';
+    if (delta.inHours < 1) return '${delta.inMinutes} မိနစ်';
+    if (delta.inHours < 24) return '${delta.inHours} နာရီ';
+    if (delta.inDays < 7) return '${delta.inDays} ရက်';
+    return '${post.createdAt.year}-${post.createdAt.month.toString().padLeft(2, '0')}-${post.createdAt.day.toString().padLeft(2, '0')}';
+  }
+
+  bool get _mine => post.ownedBy(
+    AppSettings.instance.authUserId,
+    name: AppSettings.instance.authName,
+  );
+
+  bool get _thumbLike =>
+      post.liked && (post.reaction.isEmpty || post.reaction == '👍');
+
+  String? get _actionEmoji {
+    if (!post.liked) return null;
+    if (post.reaction.isEmpty || post.reaction == '👍') return null;
+    return post.reaction;
+  }
+
+  String get _likeLabel {
+    if (!post.liked) return 'ကြိုက်';
+    if (post.reaction.isNotEmpty && post.reaction != '👍') return post.reaction;
+    return 'ကြိုက်ပြီး';
+  }
+
+  Color _likeColor(Color fallback) => post.liked ? likeColor : fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final name = post.authorName.isEmpty ? 'ခရီးသည်' : post.authorName;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final avatar = ProfilePhoto.provider(post.authorAvatar);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0.4,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 4, 0),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                  backgroundImage: avatar,
+                  child: avatar == null
+                      ? Text(name.characters.first)
+                      : null,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Text(
+                            _when,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: muted,
+                            ),
+                          ),
+                          Text(
+                            '  ·  ',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          Icon(
+                            post.visibility.icon,
+                            size: 14,
+                            color: muted,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'ပိုမို',
+                  icon: const Icon(Icons.more_horiz),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _more(context),
+                ),
+              ],
+            ),
+          ),
+          if (post.caption.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+              child: Text(post.caption, style: theme.textTheme.bodyLarge),
+            ),
+          if (post.title.isNotEmpty &&
+              post.title != post.caption &&
+              (post.caption.isEmpty || post.title != post.routeName))
+            Padding(
+              padding: EdgeInsets.fromLTRB(12, post.caption.isEmpty ? 10 : 4, 12, 8),
+              child: Text(
+                post.title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          if (post.media.isNotEmpty)
+            PostMediaStrip(
+              media: post.media,
+              height: compact ? 240 : 320,
+            ),
+          if (post.hasRouteMap)
+            PostRouteMap(
+              path: post.displayPath,
+              stops: post.stops,
+              height: compact ? 180 : 220,
+            ),
+          if (post.hasRouteMap)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  onPressed: () => _saveRoute(context),
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                  label: Text(
+                    post.displayPath.length <= 1
+                        ? 'နေရာ သိမ်းမည်'
+                        : 'ခရီးစဉ်ထဲ သိမ်းမည်',
+                  ),
+                ),
+              ),
+            ),
+          if (post.stops.isNotEmpty &&
+              (post.stops.length > 1 ||
+                  post.stops.first.name != post.title))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (var i = 0; i < post.stops.length; i++)
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      avatar: CircleAvatar(
+                        radius: 10,
+                        child: Text(
+                          '${i + 1}',
+                          style: const TextStyle(fontSize: 10),
+                        ),
+                      ),
+                      label: Text(
+                        post.stops[i].name,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Row(
+              children: [
+                Icon(post.mode.icon, size: 16, color: theme.colorScheme.primary),
+                const SizedBox(width: 6),
+                Text(post.mode.label, style: theme.textTheme.bodySmall),
+                if (post.cityName.isNotEmpty) ...[
+                  const Text('  ·  '),
+                  Expanded(
+                    child: Text(
+                      post.cityName,
+                      style: theme.textTheme.bodySmall,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ] else
+                  const Spacer(),
+                Text(
+                  '${TripLog.formatClock(post.duration)}  ·  ${TripLog.formatKm(post.distanceMeters)}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          if (post.likeCount > 0 || post.commentCount > 0 || post.liked)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Row(
+                children: [
+                  if (post.likeCount > 0 || post.liked) ...[
+                    Text(
+                      post.reaction.isNotEmpty ? post.reaction : '👍',
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      post.liked
+                          ? post.likeCount > 1
+                              ? 'သင်နှင့် ${post.likeCount}'
+                              : 'သင် ကြိုက်ထားသည်'
+                          : '${post.likeCount}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: post.liked ? likeColor : muted,
+                        fontWeight: post.liked ? FontWeight.w600 : null,
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  if (post.commentCount > 0)
+                    TextButton(
+                      onPressed: onComment,
+                      child: Text('မှတ်ချက် ${post.commentCount} ခု'),
+                    ),
+                ],
+              ),
+            ),
+          const Divider(height: 16),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Builder(
+                    builder: (actionContext) => _Action(
+                      icon: _thumbLike || !post.liked
+                          ? (_thumbLike
+                              ? Icons.thumb_up
+                              : Icons.thumb_up_outlined)
+                          : Icons.thumb_up_outlined,
+                      emoji: _actionEmoji,
+                      label: _likeLabel,
+                      color: _likeColor(muted),
+                      onPressed: onLike,
+                      onLongPress: onReact == null
+                          ? null
+                          : () => _pickReaction(actionContext),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: _Action(
+                    icon: Icons.chat_bubble_outline,
+                    label: 'မှတ်ချက်',
+                    color: muted,
+                    onPressed: onComment,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _saveRoute(BuildContext context) async {
+    final key = post.engagementId.isNotEmpty ? post.engagementId : post.id;
+    if (key.isEmpty || _savingRoutes.contains(key)) return;
+    _savingRoutes.add(key);
+    try {
+      final saved = await JourneyStore.saveSharedPostRoute(post);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            saved.alreadySaved
+                ? '${saved.routeName} ကို ${saved.cityName} ခရီးစဉ်ထဲ သိမ်းပြီးသား ဖြစ်ပါသည်။'
+                : '${saved.routeName} ကို ${saved.cityName} ကိုယ်ပိုင်ခရီးစဉ်ထဲ သိမ်းပြီးပါပြီ။',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.toString().replaceFirst('Exception: ', '').replaceFirst(
+                  'FormatException: ',
+                  '',
+                ),
+          ),
+        ),
+      );
+    } finally {
+      _savingRoutes.remove(key);
+    }
+  }
+
+  Future<void> _more(BuildContext host) async {
+    await showModalBottomSheet<void>(
+      context: host,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (post.hasRouteMap)
+              ListTile(
+                leading: const Icon(Icons.bookmark_add_outlined),
+                title: Text(
+                  post.displayPath.length <= 1
+                      ? 'နေရာ သိမ်းမည်'
+                      : 'ကိုယ်ပိုင်ခရီးစဉ်ထဲ သိမ်းမည်',
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _saveRoute(host);
+                },
+              ),
+            if (_mine && onEdit != null)
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('ပြင်မည်'),
+                onTap: () {
+                  Navigator.pop(context);
+                  onEdit!();
+                },
+              ),
+            if (_mine && onDelete != null)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('ဖျက်မည်'),
+                onTap: () {
+                  Navigator.pop(context);
+                  onDelete!();
+                },
+              ),
+            if (!_mine || (onEdit == null && onDelete == null))
+              const ListTile(
+                leading: Icon(Icons.info_outline),
+                title: Text('ဤပို့စ်ကို ပြင်/ဖျက်၍မရပါ'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickReaction(BuildContext context) async {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !context.mounted) return;
+    final origin = box.localToGlobal(Offset.zero);
+    final picked = await showGeneralDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'reaction',
+      barrierColor: Colors.black26,
+      transitionDuration: const Duration(milliseconds: 140),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        final top = (origin.dy - 72).clamp(24.0, 800.0);
+        return Stack(
+          children: [
+            Positioned(
+              left: 16,
+              right: 16,
+              top: top,
+              child: Material(
+                elevation: 12,
+                borderRadius: BorderRadius.circular(36),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      for (final item in reactions)
+                        InkWell(
+                          onTap: () => Navigator.pop(dialogContext, item),
+                          borderRadius: BorderRadius.circular(24),
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Text(
+                              item,
+                              style: TextStyle(
+                                fontSize: post.reaction == item ? 34 : 28,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    if (picked != null) onReact?.call(picked);
+  }
+}
+
+class _Action extends StatelessWidget {
+  const _Action({
+    required this.icon,
+    required this.label,
+    required this.color,
+    this.emoji,
+    this.onPressed,
+    this.onLongPress,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final String? emoji;
+  final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onPressed,
+      onLongPress: onLongPress,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (emoji != null)
+              Text(emoji!, style: const TextStyle(fontSize: 20))
+            else
+              Icon(icon, size: 20, color: color),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

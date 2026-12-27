@@ -1,0 +1,51 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+
+import 'package:bagan_pilgrimage/screens/home/home_page.dart';
+import 'package:bagan_pilgrimage/services/story_publish.dart';
+import 'package:bagan_pilgrimage/theme/brand.dart';
+
+class BaganPilgrimageApp extends StatefulWidget {
+  const BaganPilgrimageApp({super.key});
+
+  @override
+  State<BaganPilgrimageApp> createState() => _BaganPilgrimageAppState();
+}
+
+class _BaganPilgrimageAppState extends State<BaganPilgrimageApp> {
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  String? _shownPublishMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    StoryPublishQueue.instance.addListener(_onPublish);
+  }
+
+  @override
+  void dispose() {
+    StoryPublishQueue.instance.removeListener(_onPublish);
+    super.dispose();
+  }
+
+  void _onPublish() {
+    final queue = StoryPublishQueue.instance;
+    final message = queue.lastMessage;
+    if (message == null || message == _shownPublishMessage) return;
+    _shownPublishMessage = message;
+    if (queue.isBusy && !queue.lastFailed) return;
+    _messenger.currentState?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Travel Note',
+    debugShowCheckedModeBanner: false,
+    scaffoldMessengerKey: _messenger,
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: Brand.terracotta),
+      useMaterial3: true,
+    ),
+    home: const WithForegroundTask(child: BaganHomePage()),
+  );
+}

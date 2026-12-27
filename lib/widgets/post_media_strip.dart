@@ -1,0 +1,246 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+
+import 'package:bagan_pilgrimage/models/travel_post.dart';
+import 'package:bagan_pilgrimage/services/profile_photo.dart';
+
+class PostMediaStrip extends StatelessWidget {
+  const PostMediaStrip({
+    super.key,
+    required this.media,
+    this.height = 220,
+  });
+
+  final List<PostMedia> media;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    if (media.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      height: height,
+      child: PageView.builder(
+        itemCount: media.length,
+        itemBuilder: (context, index) {
+          final item = media[index];
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(
+                color: Colors.black,
+                child: MediaFill(url: item.url, isVideo: item.isVideo),
+              ),
+              if (media.length > 1)
+                Positioned(
+                  right: 8,
+                  top: 8,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      child: Text(
+                        '${index + 1}/${media.length}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class MediaFill extends StatelessWidget {
+  const MediaFill({
+    super.key,
+    required this.url,
+    required this.isVideo,
+    this.autoplay = false,
+    this.paused = false,
+    this.onEnded,
+    this.onReady,
+  });
+
+  final String url;
+  final bool isVideo;
+  final bool autoplay;
+  final bool paused;
+  final VoidCallback? onEnded;
+  final ValueChanged<Duration>? onReady;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isVideo) {
+      return _VideoFill(
+        url: url,
+        autoplay: autoplay,
+        paused: paused,
+        onEnded: onEnded,
+        onReady: onReady,
+      );
+    }
+    return _ImageFill(url: url);
+  }
+}
+
+class _ImageFill extends StatelessWidget {
+  const _ImageFill({required this.url});
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = ProfilePhoto.provider(url);
+    if (image == null) {
+      return const Center(child: Icon(Icons.image, color: Colors.white54));
+    }
+    return Image(
+      image: image,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (context, error, stackTrace) => const Center(
+        child: Icon(Icons.broken_image, color: Colors.white54, size: 48),
+      ),
+    );
+  }
+}
+
+class _VideoFill extends StatefulWidget {
+  const _VideoFill({
+    required this.url,
+    required this.autoplay,
+    required this.paused,
+    this.onEnded,
+    this.onReady,
+  });
+
+  final String url;
+  final bool autoplay;
+  final bool paused;
+  final VoidCallback? onEnded;
+  final ValueChanged<Duration>? onReady;
+
+  @override
+  State<_VideoFill> createState() => _VideoFillState();
+}
+
+class _VideoFillState extends State<_VideoFill> {
+  VideoPlayerController? _controller;
+  bool _ended = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _open();
+  }
+
+  @override
+  void didUpdateWidget(_VideoFill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _controller?.removeListener(_onTick);
+      _controller?.dispose();
+      _ended = false;
+      _open();
+      return;
+    }
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (widget.paused) {
+      controller.pause();
+    } else if (widget.autoplay && !controller.value.isPlaying) {
+      controller.play();
+    }
+  }
+
+  void _open() {
+    final url = widget.url;
+    if (url.startsWith('http')) {
+      _controller = VideoPlayerController.networkUrl(Uri.parse(url));
+    } else {
+      final path = url.startsWith('file:') ? url.substring(5) : url;
+      _controller = VideoPlayerController.file(File(path));
+    }
+    _controller!.addListener(_onTick);
+    _controller!.initialize().then((_) {
+      if (!mounted) return;
+      widget.onReady?.call(_controller!.value.duration);
+      if (widget.autoplay && !widget.paused) {
+        _controller!.play();
+      }
+      setState(() {});
+    });
+  }
+
+  void _onTick() {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    final duration = controller.value.duration;
+    if (duration == Duration.zero) return;
+    if (!_ended &&
+        controller.value.position >= duration - const Duration(milliseconds: 200)) {
+      _ended = true;
+      widget.onEnded?.call();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.removeListener(_onTick);
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) {
+      return const Center(
+        child: Icon(Icons.videocam, color: Colors.white54, size: 48),
+      );
+    }
+    return GestureDetector(
+      onTap: widget.autoplay
+          ? null
+          : () {
+              if (controller.value.isPlaying) {
+                controller.pause();
+              } else {
+                controller.play();
+              }
+              setState(() {});
+            },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: controller.value.size.width,
+              height: controller.value.size.height,
+              child: VideoPlayer(controller),
+            ),
+          ),
+          if (!widget.autoplay && !controller.value.isPlaying)
+            const Center(
+              child: Icon(Icons.play_circle, color: Colors.white, size: 56),
+            ),
+        ],
+      ),
+    );
+  }
+}

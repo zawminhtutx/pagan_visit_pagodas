@@ -88,6 +88,8 @@ class SocialService {
   }
 
   Future<TravelPost> react(TravelPost post, {String reaction = '👍'}) async {
+    // Place posts only support a plain like; any reaction toggles it.
+    if (post.isPlaceReview) return toggleLike(post);
     if (post.liked && post.reaction == reaction) {
       return toggleLike(post, reaction: reaction);
     }
@@ -100,6 +102,33 @@ class SocialService {
   }
 
   Future<TravelPost> toggleLike(TravelPost post, {String reaction = '👍'}) async {
+    if (post.isPlaceReview) {
+      var liked = !post.liked;
+      var likeCount = (post.likeCount + (post.liked ? -1 : 1)).clamp(
+        0,
+        999999,
+      );
+      if (_settings.isLoggedIn &&
+          post.placeId.isNotEmpty &&
+          post.reviewId.isNotEmpty) {
+        try {
+          final result = await _api.setPlaceReviewLike(
+            post.placeId,
+            post.reviewId,
+            liked: liked,
+          );
+          liked = result.liked;
+          likeCount = result.likeCount;
+        } catch (_) {}
+      }
+      final next = post.copyWith(
+        liked: liked,
+        likeCount: likeCount,
+        reaction: liked ? '👍' : '',
+      );
+      await _remember(next);
+      return next;
+    }
     final id = post.engagementId;
     final liked = post.liked;
     if (_settings.isLoggedIn && id.isNotEmpty) {
@@ -124,6 +153,9 @@ class SocialService {
     final id = post.engagementId;
     if (id.isEmpty) return;
     await _settings.setPostReaction(id, post.liked ? post.reaction : '');
+    // Place posts are not local trip posts; only the reaction is remembered
+    // locally, so they never pollute the local post store.
+    if (post.isPlaceReview) return;
     await JourneyStore.touchPost(post);
   }
 
@@ -276,6 +308,8 @@ class SocialService {
   }
 
   Future<TravelPost> updatePost(TravelPost post) async {
+    // Place posts are edited from the place page, never as trip posts.
+    if (post.isPlaceReview) return post;
     final saved = await JourneyStore.upsertPost(post);
     final id = saved.engagementId;
     if (_settings.isLoggedIn && saved.fromServer && id.isNotEmpty) {
@@ -295,6 +329,8 @@ class SocialService {
   }
 
   Future<void> deletePost(TravelPost post) async {
+    // Place posts are deleted from the place page, never via trip delete.
+    if (post.isPlaceReview) return;
     final ids = <String>{
       post.id,
       post.engagementId,

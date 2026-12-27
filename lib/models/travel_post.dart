@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:bagan_pilgrimage/models/pagoda.dart';
+import 'package:bagan_pilgrimage/models/place_kind.dart';
 import 'package:bagan_pilgrimage/models/transport_mode.dart';
 
 enum PostVisibility { public, friends, private }
@@ -180,6 +182,12 @@ class TravelPost {
     this.reaction = '',
     this.media = const [],
     this.path = const [],
+    this.feedType = 'trip',
+    this.reviewId = '',
+    this.placeId = '',
+    this.placeKind = '',
+    this.rating,
+    this.place,
   });
 
   factory TravelPost.fromJson(Map<String, dynamic> json) => TravelPost(
@@ -217,6 +225,16 @@ class TravelPost {
         if (item is Map) PostMedia.fromJson(Map<String, dynamic>.from(item)),
     ],
     path: PostPathPoint.parse(json['path'] ?? json['trackPoints']),
+    feedType: json['feedType']?.toString() ?? 'trip',
+    reviewId: _reviewIdFrom(json),
+    placeId: json['placeId']?.toString() ?? '',
+    placeKind: json['placeKind']?.toString() ?? '',
+    rating: (json['rating'] as num?)?.toInt(),
+    place: json['place'] is Map
+        ? Pagoda.fromSharedJson(
+            Map<String, dynamic>.from(json['place'] as Map),
+          )
+        : null,
   );
 
   factory TravelPost.fromServerTrip(Map<String, dynamic> json) {
@@ -282,6 +300,98 @@ class TravelPost {
     );
   }
 
+  /// Parses one item from GET /feed/public|friends?include=place_reviews.
+  /// Trip items keep the existing shape; place_review items are mapped onto
+  /// TravelPost so the feed can list both. Unknown types are filtered out
+  /// by ApiClient before this is called; anything else falls back to trip
+  /// parsing.
+  factory TravelPost.fromFeedItem(Map<String, dynamic> json) {
+    if (json['type']?.toString() == 'place_review') {
+      return TravelPost._fromPlaceReviewFeedItem(json);
+    }
+    return TravelPost.fromServerTrip(json);
+  }
+
+  factory TravelPost._fromPlaceReviewFeedItem(Map<String, dynamic> json) {
+    final placeJson = json['place'] is Map
+        ? Map<String, dynamic>.from(json['place'] as Map)
+        : <String, dynamic>{};
+    final place = placeJson.isEmpty ? null : Pagoda.fromSharedJson(placeJson);
+    final reviewId = json['id']?.toString() ?? '';
+    final placeId = json['placeId']?.toString().isNotEmpty == true
+        ? json['placeId'].toString()
+        : (place?.id ?? '');
+    final mmName = place?.mmName.trim() ?? '';
+    final engName = place?.engName.trim() ?? '';
+    final title = mmName.isNotEmpty
+        ? mmName
+        : (engName.isNotEmpty ? engName : 'နေရာ');
+    var media = _mediaFromRaw(json['images']);
+    if (media.isEmpty && place != null) {
+      media = _mediaFromRaw(place.images);
+    }
+    final liked = json['likedByMe'] == true;
+    return TravelPost(
+      // Prefixed so a review id can never collide with a trip id in feed
+      // dedupe, widget keys, or stored reactions. The bare review id lives
+      // in reviewId for API calls; serverTripId stays null so trip like /
+      // comment / edit / delete paths are never used for place posts.
+      id: 'place-review:$reviewId',
+      title: title,
+      caption: json['text']?.toString() ?? '',
+      visibility: PostVisibilityUi.fromRaw(place?.visibility),
+      createdAt:
+          DateTime.tryParse(json['createdAt']?.toString() ?? '')?.toLocal() ??
+          DateTime.now(),
+      mode: TransportMode.car,
+      cityId: place?.cityId ?? '',
+      stops: [
+        ItineraryStop(
+          id: placeId,
+          name: title,
+          latitude: place?.latitude,
+          longitude: place?.longitude,
+        ),
+      ],
+      authorName: json['authorName']?.toString().isNotEmpty == true
+          ? json['authorName'].toString()
+          : 'ခရီးသည်',
+      authorId: json['authorId']?.toString() ?? '',
+      authorAvatar: json['authorAvatar']?.toString() ?? '',
+      fromServer: true,
+      liked: liked,
+      likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
+      commentCount: (json['commentCount'] as num?)?.toInt() ?? 0,
+      reaction: liked ? '👍' : '',
+      media: media,
+      feedType: 'place_review',
+      reviewId: reviewId,
+      placeId: placeId,
+      placeKind: place?.kind.id ?? '',
+      rating: (json['rating'] as num?)?.toInt(),
+      place: place,
+    );
+  }
+
+  static String _reviewIdFrom(Map<String, dynamic> json) {
+    final stored = json['reviewId']?.toString() ?? '';
+    if (stored.isNotEmpty) return stored;
+    final id = json['id']?.toString() ?? '';
+    const prefix = 'place-review:';
+    return id.startsWith(prefix) ? id.substring(prefix.length) : '';
+  }
+
+  static List<PostMedia> _mediaFromRaw(dynamic raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final item in raw)
+        if (item is Map)
+          PostMedia.fromJson(Map<String, dynamic>.from(item))
+        else if (item.toString().isNotEmpty)
+          PostMedia(url: item.toString()),
+    ].where((media) => media.url.isNotEmpty).toList(growable: false);
+  }
+
   final String id;
   final String title;
   final String caption;
@@ -309,6 +419,23 @@ class TravelPost {
   final List<PostMedia> media;
   final List<PostPathPoint> path;
 
+  /// 'trip' for trip posts, 'place_review' for place posts (နေရာပို့စ်)
+  /// merged into the feed.
+  final String feedType;
+
+  /// Bare place-review id for API calls (place_review only). [id] carries a
+  /// 'place-review:' prefix instead, to avoid colliding with trip ids.
+  final String reviewId;
+  final String placeId;
+  final String placeKind;
+  final int? rating;
+
+  /// The reviewed place, so the feed card can open its detail page.
+  final Pagoda? place;
+
+  bool get isPlaceReview => feedType == 'place_review';
+  PlaceKind get placeKindValue =>
+      PlaceKind.fromId(placeKind.isNotEmpty ? placeKind : place?.kind.id);
   bool get isPublic => visibility == PostVisibility.public;
   bool get isFriends => visibility == PostVisibility.friends;
   bool get hasRouteMap => displayPath.isNotEmpty;
@@ -361,6 +488,12 @@ class TravelPost {
     'fromServer': fromServer,
     'media': [for (final item in media) item.toJson()],
     'path': [for (final point in path) point.toJson()],
+    'feedType': feedType,
+    'reviewId': reviewId,
+    'placeId': placeId,
+    'placeKind': placeKind,
+    'rating': rating,
+    'place': place?.toLocalJson(),
   };
 
   bool ownedBy(String userId, {String name = ''}) {
@@ -419,6 +552,12 @@ class TravelPost {
     reaction: reaction ?? this.reaction,
     media: media ?? this.media,
     path: path ?? this.path,
+    feedType: feedType,
+    reviewId: reviewId,
+    placeId: placeId,
+    placeKind: placeKind,
+    rating: rating,
+    place: place,
   );
 
   static String _modeFromApi(String? raw) {

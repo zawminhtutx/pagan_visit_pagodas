@@ -1038,6 +1038,36 @@ Use “Add a city” below to add one yourself.'**
   /// **'Tap the map to pick the city centre. It is stored only on this device.'**
   String get pickCityCenterHint;
 
+  /// No description provided for @{autoDetectLocationTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-select by location'**
+  String get autoDetectLocationTitle;
+
+  /// No description provided for @{autoDetectLocationSubtitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Use GPS to select your country and nearest city automatically. A manual choice is never overridden.'**
+  String get autoDetectLocationSubtitle;
+
+  /// No description provided for @{autoDetectedCity}.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected {city} based on your location.'**
+  String autoDetectedCity(String city);
+
+  /// No description provided for @{countryNotAvailableYet}.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip data for {country} is not available yet. Keeping your current selection.'**
+  String countryNotAvailableYet(String country);
+
+  /// No description provided for @{yourCountry}.
+  ///
+  /// In en, this message translates to:
+  /// **'your country'**
+  String get yourCountry;
+
 }
 
 class _AppLocalizationsDelegate

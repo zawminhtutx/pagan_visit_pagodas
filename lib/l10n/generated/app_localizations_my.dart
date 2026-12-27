@@ -508,4 +508,23 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get pickCityCenterHint => 'မြေပုံပေါ် နှိပ်၍ မြို့ဗဟို ရွေးပါ။ ဤစက်တွင်ပဲ သိမ်းမည်။';
 
+  @override
+  String get autoDetectLocationTitle => 'တည်နေရာအလိုက် အလိုအလျောက် ရွေးရန်';
+
+  @override
+  String get autoDetectLocationSubtitle => 'GPS ဖြင့် ရောက်နေသော နိုင်ငံနှင့် အနီးဆုံးမြို့ကို အလိုအလျောက် ရွေးပေးမည်။ ကိုယ်တိုင် ရွေးထားလျှင် မပြောင်းပါ။';
+
+  @override
+  String autoDetectedCity(String city) {
+    return 'တည်နေရာအလိုက် $city ကို ရွေးထားပါသည်။';
+  }
+
+  @override
+  String countryNotAvailableYet(String country) {
+    return '$country အတွက် ခရီးစဉ်အချက်အလက် မရသေးပါ။ လက်ရှိ ရွေးထားသည်ကိုပဲ ဆက်သုံးပါမည်။';
+  }
+
+  @override
+  String get yourCountry => 'သင့်နိုင်ငံ';
+
 }

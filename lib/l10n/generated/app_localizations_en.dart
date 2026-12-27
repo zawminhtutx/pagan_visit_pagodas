@@ -508,4 +508,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pickCityCenterHint => 'Tap the map to pick the city centre. It is stored only on this device.';
 
+  @override
+  String get autoDetectLocationTitle => 'Auto-select by location';
+
+  @override
+  String get autoDetectLocationSubtitle => 'Use GPS to select your country and nearest city automatically. A manual choice is never overridden.';
+
+  @override
+  String autoDetectedCity(String city) {
+    return 'Selected $city based on your location.';
+  }
+
+  @override
+  String countryNotAvailableYet(String country) {
+    return 'Trip data for $country is not available yet. Keeping your current selection.';
+  }
+
+  @override
+  String get yourCountry => 'your country';
+
 }

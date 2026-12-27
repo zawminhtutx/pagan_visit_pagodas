@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/city/city_select_page.dart';
@@ -35,10 +36,10 @@ class _PlacesSelectPageState extends State<PlacesSelectPage> {
     final city = TripSession.city;
     return Scaffold(
       appBar: AppBar(
-        title: Text('${city.mmName} လည်ပတ်စရာ'),
+        title: Text(context.l10n.cityPlacesTitle(city.mmName)),
         actions: [
           IconButton(
-            tooltip: 'မြို့ထည့်ရန်',
+            tooltip: context.l10n.addCity,
             icon: const Icon(Icons.location_city_outlined),
             onPressed: _pickCity,
           ),
@@ -139,6 +140,13 @@ class _ExplorePageState extends State<ExplorePage> {
     PlaceStateFilter.visited => Icons.check_circle_outline,
   };
 
+  String _stateLabel(PlaceStateFilter filter) => switch (filter) {
+    PlaceStateFilter.all => context.l10n.all,
+    PlaceStateFilter.notVisited => context.l10n.notVisited,
+    PlaceStateFilter.wantToGo => context.l10n.wantToGo,
+    PlaceStateFilter.visited => context.l10n.visited,
+  };
+
   /// Full kind picker: every [PlaceKind], grouped by [PlaceGroup], with
   /// search. The chip row only shows the spotlight kinds for quick access.
   Future<void> _showKindPicker() async {
@@ -161,7 +169,7 @@ class _ExplorePageState extends State<ExplorePage> {
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          'အမျိုးအစား ရွေးရန်',
+                          context.l10n.chooseKind,
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
@@ -170,7 +178,7 @@ class _ExplorePageState extends State<ExplorePage> {
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                       child: SearchBar(
                         leading: const Icon(Icons.search),
-                        hintText: 'အမျိုးအစား ရှာရန်',
+                        hintText: context.l10n.searchKind,
                         onChanged: (value) =>
                             setSheetState(() => kindQuery = value),
                       ),
@@ -182,7 +190,7 @@ class _ExplorePageState extends State<ExplorePage> {
                             leading: const CircleAvatar(
                               child: Icon(Icons.apps_outlined),
                             ),
-                            title: const Text('အားလုံး'),
+                            title: Text(context.l10n.all),
                             trailing: _kindFilter == null
                                 ? const Icon(Icons.check)
                                 : null,
@@ -231,7 +239,7 @@ class _ExplorePageState extends State<ExplorePage> {
                             const Padding(
                               padding: EdgeInsets.all(24),
                               child: Text(
-                                'ကိုက်ညီသော အမျိုးအစား မရှိပါ။',
+                                context.l10n.noMatchingKind,
                                 textAlign: TextAlign.center,
                               ),
                             ),
@@ -260,7 +268,7 @@ class _ExplorePageState extends State<ExplorePage> {
     await _refresh();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${result['mmName']} ကို သိမ်းပြီးပါပြီ။')),
+      SnackBar(content: Text(context.l10n.placeSaved('${result['mmName']}'))),
     );
   }
 
@@ -331,7 +339,7 @@ class _ExplorePageState extends State<ExplorePage> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: SearchBar(
             leading: const Icon(Icons.search),
-            hintText: 'နေရာအမည်ဖြင့် ရှာရန်',
+            hintText: context.l10n.searchByPlaceName,
             onChanged: widget.onQueryChanged,
           ),
         ),
@@ -340,7 +348,7 @@ class _ExplorePageState extends State<ExplorePage> {
           child: Row(
             children: [
               FilterChip(
-                label: const Text('အားလုံး'),
+                label: Text(context.l10n.all),
                 selected: !_nearby,
                 onSelected: (_) => setState(() {
                   _nearby = false;
@@ -356,13 +364,13 @@ class _ExplorePageState extends State<ExplorePage> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.near_me_outlined, size: 18),
-                label: const Text('အနီးအနား'),
+                label: Text(context.l10n.nearby),
                 selected: _nearby,
                 onSelected: (_) => _enableNearby(),
               ),
               const Spacer(),
               Text(
-                '${places.length} နေရာ',
+                context.l10n.placeCount(places.length),
                 style: Theme.of(context).textTheme.labelLarge,
               ),
             ],
@@ -380,7 +388,7 @@ class _ExplorePageState extends State<ExplorePage> {
                   padding: const EdgeInsets.only(right: 8),
                   child: FilterChip(
                     avatar: Icon(_stateIcon(filter), size: 18),
-                    label: Text(filter.label),
+                    label: Text(_stateLabel(filter)),
                     selected: _stateFilter == filter,
                     onSelected: (_) =>
                         setState(() => _stateFilter = filter),
@@ -399,7 +407,7 @@ class _ExplorePageState extends State<ExplorePage> {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: FilterChip(
-                  label: const Text('အားလုံး'),
+                  label: Text(context.l10n.all),
                   selected: _kindFilter == null,
                   onSelected: (_) => _selectKind(null),
                 ),
@@ -436,7 +444,7 @@ class _ExplorePageState extends State<ExplorePage> {
                 padding: const EdgeInsets.only(right: 8),
                 child: ActionChip(
                   avatar: const Icon(Icons.category_outlined, size: 18),
-                  label: const Text('အမျိုးအစားအားလုံး'),
+                  label: Text(context.l10n.allKinds),
                   onPressed: _showKindPicker,
                 ),
               ),
@@ -450,8 +458,8 @@ class _ExplorePageState extends State<ExplorePage> {
             children: [
               Text(
                 widget.data.places.isEmpty
-                    ? '${TripSession.city.mmName} တွင် လည်ပတ်ကောင်းသော နေရာကို ထည့်ပြီး အားလုံး သို့မဟုတ် သူငယ်ချင်းများနှင့် မျှဝေပါ။ ဘုရား၊ စားသောက်ဆိုင်၊ ရှုခင်း၊ ကစားကွင်း စသဖြင့် ထည့်နိုင်သည်။'
-                    : 'နေရာတစ်ခုကို ဖွင့်ပြီး မျှဝေနိုင်သည်။ မရောက်ဖူးသေးသော နေရာများကို ရှာကြည့်ပါ။',
+                    ? context.l10n.exploreEmptyCityHint(TripSession.city.mmName)
+                    : context.l10n.exploreHint,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
@@ -460,7 +468,7 @@ class _ExplorePageState extends State<ExplorePage> {
                 child: FilledButton.tonalIcon(
                   onPressed: _addPlace,
                   icon: const Icon(Icons.add_location_alt_outlined),
-                  label: const Text('နေရာထည့်ရန်'),
+                  label: Text(context.l10n.addPlace),
                 ),
               ),
             ],
@@ -485,8 +493,8 @@ class _ExplorePageState extends State<ExplorePage> {
                       children: [
                         Text(
                           _hasActiveFilters
-                              ? 'စစ်ထုတ်မှုနှင့် ကိုက်ညီသော နေရာမရှိပါ။ အခြေအနေ သို့မဟုတ် အမျိုးအစား ပြောင်းကြည့်ပါ။'
-                              : 'ဤမြို့တွင် နေရာမရှိသေးပါ။ လည်ပတ်ကောင်းတဲ့ နေရာ ထည့်ပြီး အသုံးပြုသူများ သို့မဟုတ် သူငယ်ချင်းများနှင့် မျှဝေပါ။',
+                              ? context.l10n.exploreNoFilteredPlaces
+                              : context.l10n.exploreNoPlaces,
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 16),
@@ -495,14 +503,14 @@ class _ExplorePageState extends State<ExplorePage> {
                           FilledButton.tonalIcon(
                             onPressed: _clearFilters,
                             icon: const Icon(Icons.filter_alt_off),
-                            label: const Text('စစ်ထုတ်မှု ရှင်းရန်'),
+                            label: Text(context.l10n.clearFilters),
                           ),
                           const SizedBox(height: 8),
                         ],
                         FilledButton.icon(
                           onPressed: _addPlace,
                           icon: const Icon(Icons.add_location_alt_outlined),
-                          label: const Text('နေရာထည့်ရန်'),
+                          label: Text(context.l10n.addPlace),
                         ),
                       ],
                     ),
@@ -539,13 +547,13 @@ class _ExplorePageState extends State<ExplorePage> {
                       _journey,
                       PlaceStateFilter.wantToGo,
                     ))
-                      PlaceStateFilter.wantToGo.label,
+                      context.l10n.wantToGo,
                     if (placeMatchesState(
                       place,
                       _journey,
                       PlaceStateFilter.visited,
                     ))
-                      PlaceStateFilter.visited.label,
+                      context.l10n.visited,
                     if (place.isShared && place.authorName.isNotEmpty)
                       place.authorName,
                     place.engName,
@@ -560,22 +568,22 @@ class _ExplorePageState extends State<ExplorePage> {
                       _journey,
                       PlaceStateFilter.wantToGo,
                     ))
-                      const Icon(
+                      Icon(
                         Icons.bookmark,
                         size: 18,
                         color: Colors.amber,
-                        semanticLabel: 'သွားချင်',
+                        semanticLabel: context.l10n.wantToGo,
                       ),
                     if (placeMatchesState(
                       place,
                       _journey,
                       PlaceStateFilter.visited,
                     ))
-                      const Icon(
+                      Icon(
                         Icons.check_circle,
                         size: 18,
                         color: Colors.green,
-                        semanticLabel: 'ရောက်ပြီး',
+                        semanticLabel: context.l10n.visited,
                       ),
                     const Icon(Icons.chevron_right),
                   ],

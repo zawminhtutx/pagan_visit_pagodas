@@ -1,0 +1,382 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
+import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/services/services.dart';
+import 'package:bagan_pilgrimage/screens/trips/trip_tracking_page.dart';
+import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
+
+/// "Start a trip from here" section: a prominent start button (shown even
+/// with zero trips, any selected city or none, logged in or guest) and,
+/// while a trip is ongoing, a card with finish/cancel. Shared by the
+/// trips tab (RoutesPage) and trip history (TripLogsPage) so the button
+/// is visible where users look for trips. The trip ends only when the
+/// user taps finish.
+class StartTripSection extends StatefulWidget {
+  const StartTripSection({super.key, required this.data, this.onChanged});
+
+  final BaganData data;
+
+  /// Called after a trip is started/finished/cancelled so the host page
+  /// can refresh its own lists.
+  final VoidCallback? onChanged;
+
+  @override
+  State<StartTripSection> createState() => _StartTripSectionState();
+}
+
+class _StartTripSectionState extends State<StartTripSection> {
+  final _store = JourneyStore();
+  late Future<AppUserData> _app = JourneyStore.loadApp();
+  Timer? _clock;
+  DateTime _now = DateTime.now();
+  bool _starting = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+    LiveTripTracker.instance.addListener(_onTracker);
+    unawaited(() async {
+      await FreeTripService.retryPending();
+      await FreeTripService.reconcileActive();
+      if (mounted) _refreshSelf();
+    }());
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    LiveTripTracker.instance.removeListener(_onTracker);
+    super.dispose();
+  }
+
+  void _onTracker() {
+    if (mounted) setState(() {});
+  }
+
+  void _refreshSelf() {
+    if (!mounted) return;
+    setState(() {
+      _app = JourneyStore.loadApp();
+    });
+    widget.onChanged?.call();
+  }
+
+  List<Pagoda> _placesFor(TravelRoute route, UserJourney journey) {
+    final extras = journey.customPlaces.map(Pagoda.fromLocalJson).toList();
+    return widget.data.uniquePlaces(route.placeIds, extra: extras);
+  }
+
+  TravelRoute _routeOf(TripLog log, UserJourney journey) {
+    for (final route in widget.data.routes) {
+      if (route.id == log.routeId) return route;
+    }
+    for (final raw in journey.customRoutes) {
+      final route = TravelRoute.fromLocalJson(raw);
+      if (route.id == log.routeId) return route;
+    }
+    return TravelRoute(
+      id: log.routeId,
+      name: log.routeName,
+      description: '',
+      placeIds: const [],
+    );
+  }
+
+  Future<void> _openTracking(TripLog log, String cityId, AppUserData app) async {
+    final journey = app.journeyFor(cityId);
+    final route = _routeOf(log, journey);
+    await LiveTripTracker.instance.attach(log, cityId: cityId);
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => TripTrackingPage(
+          route: route,
+          places: _placesFor(route, journey),
+        ),
+      ),
+    );
+    _refreshSelf();
+  }
+
+  Future<void> _startFromHere(AppUserData app) async {
+    if (_starting || _busy) return;
+    final l10n = context.l10n;
+    if (app.openTripRef != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.tripAlreadyOngoing)));
+      return;
+    }
+    setState(() => _starting = true);
+    // GPS and reverse geocoding are best-effort: permission denied or no
+    // fix still allows starting, with the current city as place fallback.
+    final point = await FreeTripService.currentPointOrNull();
+    var placeName = await FreeTripService.placeNameFor(point);
+    if (placeName.isEmpty && TripSession.hasCity) {
+      final city = TripSession.city;
+      placeName = AppSettings.instance.localeCode == 'en'
+          ? city.engName
+          : city.mmName;
+    }
+    if (!mounted) return;
+    setState(() => _starting = false);
+    // No pre-selection: the user does not pick a trip, route or city
+    // first. Tapping start begins immediately from the current
+    // location with a default title (private); the trip is only
+    // defined/recorded as a trip when the user taps finish.
+    final date = FreeTripService.dateLabel(DateTime.now());
+    final title = placeName.isEmpty
+        ? l10n.defaultFreeTripTitleNoPlace(date)
+        : l10n.defaultFreeTripTitle(placeName, date);
+    setState(() => _busy = true);
+    try {
+      final log = await FreeTripService.startHere(
+        store: _store,
+        title: title,
+        startPoint: point,
+        startPlaceName: placeName,
+        visibility: PostVisibility.private.apiValue,
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
+      final refreshed = await JourneyStore.loadApp();
+      if (!mounted) return;
+      await _openTracking(log, _store.cityId, refreshed);
+    } on StateError {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.tripAlreadyOngoing)));
+      _refreshSelf();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+      _refreshSelf();
+    }
+  }
+
+  Future<void> _finishOngoing(LiveTripRef ongoing) async {
+    if (_busy) return;
+    final l10n = context.l10n;
+    final ok = await confirmAction(
+      context,
+      title: l10n.finishTripConfirmTitle,
+      message: l10n.finishTripConfirmMessage,
+      confirmLabel: l10n.finishTrip,
+      destructive: false,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    final done = await FreeTripService.finishHere(
+      log: ongoing.log,
+      store: JourneyStore(ongoing.cityId),
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${l10n.tripFinished}  •  '
+          '${TripLog.formatClock(done.elapsedDurationAt(DateTime.now()))}  •  '
+          '${TripLog.formatKm(done.distanceMeters)}',
+        ),
+      ),
+    );
+    _refreshSelf();
+  }
+
+  Future<void> _cancelOngoing(LiveTripRef ongoing) async {
+    if (_busy) return;
+    final l10n = context.l10n;
+    final ok = await confirmAction(
+      context,
+      title: l10n.cancelTripConfirmTitle,
+      message: l10n.cancelTripConfirmMessage,
+      confirmLabel: l10n.cancelTrip,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    await FreeTripService.cancelHere(
+      log: ongoing.log,
+      store: JourneyStore(ongoing.cityId),
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.tripCancelled)));
+    _refreshSelf();
+  }
+
+  String _timeLabel(DateTime time) =>
+      '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+
+  Widget _ongoingCard(LiveTripRef ongoing, AppUserData app) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    // Prefer the tracker's live copy (distance/track) when it is this trip.
+    final trackerLog = LiveTripTracker.instance.log;
+    final log = trackerLog?.id == ongoing.log.id ? trackerLog! : ongoing.log;
+    return Card(
+      color: theme.colorScheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(child: Icon(log.mode.icon)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.ongoingTrip,
+                        style: theme.textTheme.labelLarge,
+                      ),
+                      Text(
+                        log.routeName,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      TripLog.formatClock(log.elapsedDurationAt(_now)),
+                      style: theme.textTheme.titleLarge,
+                    ),
+                    Text(
+                      l10n.elapsedTime,
+                      style: theme.textTheme.labelSmall,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              [
+                if (log.startPlaceName.isNotEmpty)
+                  l10n.tripStartedFrom(log.startPlaceName)
+                else if (log.startPoint != null)
+                  l10n.tripStartedFrom(
+                    '${log.startLatitude!.toStringAsFixed(4)}, '
+                    '${log.startLongitude!.toStringAsFixed(4)}',
+                  ),
+                l10n.tripStartedAt(_timeLabel(log.startedAt)),
+                TripLog.formatKm(log.distanceMeters),
+                if (log.needsSync) l10n.tripSyncPending,
+              ].join('  •  '),
+            ),
+            if (LiveTripTracker.instance.error != null &&
+                trackerLog?.id == log.id) ...[
+              const SizedBox(height: 8),
+              Text(
+                LiveTripTracker.instance.error!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _busy ? null : () => _finishOngoing(ongoing),
+                    icon: const Icon(Icons.stop_rounded),
+                    label: Text(l10n.finishTrip),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => _openTracking(log, ongoing.cityId, app),
+                  icon: const Icon(Icons.map_outlined),
+                  label: Text(l10n.openTripMap),
+                ),
+                IconButton(
+                  tooltip: l10n.cancelTrip,
+                  onPressed: _busy ? null : () => _cancelOngoing(ongoing),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _startButton(AppUserData app) {
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 56,
+          child: FilledButton.icon(
+            onPressed: (_starting || _busy) ? null : () => _startFromHere(app),
+            icon: _starting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.play_arrow_rounded),
+            label: Text(
+              _starting ? l10n.locating : l10n.startTripFromHere,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          l10n.startTripFromHereHint,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<AppUserData>(
+    future: _app,
+    builder: (context, snapshot) {
+      if (!snapshot.hasData) {
+        // Keep the button visible while local data loads; starting is
+        // disabled until we know whether a trip is already ongoing.
+        return const SizedBox(
+          height: 56,
+          child: FilledButton(onPressed: null, child: Text('…')),
+        );
+      }
+      final app = snapshot.data!;
+      final ongoing = app.openTripRef;
+      return ongoing != null ? _ongoingCard(ongoing, app) : _startButton(app);
+    },
+  );
+}

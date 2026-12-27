@@ -233,7 +233,7 @@ class _BaganHomePageState extends State<BaganHomePage> {
                 onQueryChanged: (value) => setState(() => _query = value),
               )
             : locationMap(),
-        TripSession.hasCity ? RoutesPage(data: data) : locationMap(),
+        RoutesPage(data: data),
         MyJourneyPage(data: data),
       ];
       final live = LiveTripTracker.instance.log;

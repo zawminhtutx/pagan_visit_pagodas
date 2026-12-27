@@ -1,0 +1,306 @@
+import 'package:latlong2/latlong.dart';
+
+import 'package:bagan_pilgrimage/services/location_service.dart';
+
+class CatalogRegistry {
+  static Set<String> ids = {'bagan'};
+  static List<TripCity> cities = const [];
+
+  static bool has(String id) => ids.contains(id);
+
+  static void reset() {
+    ids = {'bagan'};
+    cities = const [];
+  }
+
+  static void apply(Iterable<TripCity> catalogCities) {
+    final builtIn = {for (final city in myanmarTripCities) city.id};
+    ids = {'bagan', for (final city in catalogCities) city.id};
+    cities = [
+      for (final city in catalogCities)
+        if (city.id.isNotEmpty && !builtIn.contains(city.id)) city,
+    ];
+  }
+}
+
+class TripCity {
+  const TripCity({
+    required this.id,
+    required this.mmName,
+    required this.engName,
+    required this.latitude,
+    required this.longitude,
+    bool available = false,
+  }) : listed = available;
+
+  final String id;
+  final String mmName;
+  final String engName;
+  final double latitude;
+  final double longitude;
+  final bool listed;
+
+  bool get available => listed || hasCatalog;
+
+  LatLng get point => LatLng(latitude, longitude);
+
+  bool get hasCatalog => CatalogRegistry.has(id);
+
+  bool get isCustom {
+    for (final city in myanmarTripCities) {
+      if (city.id == id) return false;
+    }
+    for (final city in CatalogRegistry.cities) {
+      if (city.id == id) return false;
+    }
+    return true;
+  }
+
+  bool matches(String query) {
+    final normalized = query.trim().toLowerCase();
+    if (normalized.isEmpty) return true;
+    return mmName.toLowerCase().contains(normalized) ||
+        engName.toLowerCase().contains(normalized);
+  }
+
+  factory TripCity.fromLocalJson(Map<String, dynamic> json) => TripCity(
+    id: json['id']?.toString() ?? '',
+    mmName: json['mmName']?.toString() ?? '',
+    engName: json['engName']?.toString() ?? '',
+    latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
+    longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+  );
+
+  Map<String, dynamic> toLocalJson() => {
+    'id': id,
+    'mmName': mmName,
+    'engName': engName,
+    'latitude': latitude,
+    'longitude': longitude,
+  };
+}
+
+class CityRegistry {
+  static List<TripCity> custom = const [];
+
+  static List<TripCity> get all => [
+    ...myanmarTripCities,
+    ...CatalogRegistry.cities,
+    ...custom,
+  ];
+
+  static void setCustom(Iterable<TripCity> cities) {
+    custom = [
+      for (final city in cities)
+        if (city.id.isNotEmpty && city.isCustom) city,
+    ];
+  }
+}
+
+class TripSession {
+  static const hereId = 'here';
+  static TripCity? _selected;
+  static LatLng? here;
+
+  static bool get hasCity => _selected != null;
+
+  static TripCity get city => _selected ?? hereCity;
+
+  static set city(TripCity value) {
+    if (value.id == hereId) {
+      _selected = null;
+      return;
+    }
+    _selected = value;
+  }
+
+  static void clearCity() {
+    _selected = null;
+  }
+
+  static TripCity get hereCity => TripCity(
+    id: hereId,
+    mmName: 'လက်ရှိနေရာ',
+    engName: 'Here',
+    latitude: here?.latitude ?? 19.75,
+    longitude: here?.longitude ?? 96.10,
+  );
+}
+
+TripCity? cityById(String id) {
+  for (final city in CityRegistry.all) {
+    if (city.id == id) return city;
+  }
+  return null;
+}
+
+TripCity? cityByName(String name) {
+  final normalized = name.trim().toLowerCase();
+  if (normalized.isEmpty) return null;
+  for (final city in CityRegistry.all) {
+    if (city.id.toLowerCase() == normalized ||
+        city.mmName.toLowerCase() == normalized ||
+        city.engName.toLowerCase() == normalized) {
+      return city;
+    }
+  }
+  return null;
+}
+
+const myanmarTripCities = <TripCity>[
+  TripCity(
+    id: 'yangon',
+    mmName: 'ရန်ကုန်',
+    engName: 'Yangon',
+    latitude: 16.8409,
+    longitude: 96.1735,
+  ),
+  TripCity(
+    id: 'mandalay',
+    mmName: 'မန္တလေး',
+    engName: 'Mandalay',
+    latitude: 21.9588,
+    longitude: 96.0891,
+  ),
+  TripCity(
+    id: 'bagan',
+    mmName: 'ပုဂံ',
+    engName: 'Bagan',
+    latitude: 21.1717,
+    longitude: 94.8585,
+    available: true,
+  ),
+  TripCity(
+    id: 'inle',
+    mmName: 'အင်းလေး',
+    engName: 'Inle Lake',
+    latitude: 20.55,
+    longitude: 96.91,
+  ),
+  TripCity(
+    id: 'taunggyi',
+    mmName: 'တောင်ကြီး',
+    engName: 'Taunggyi',
+    latitude: 20.7892,
+    longitude: 97.0378,
+  ),
+  TripCity(
+    id: 'kalaw',
+    mmName: 'ကလော',
+    engName: 'Kalaw',
+    latitude: 20.633,
+    longitude: 96.57,
+  ),
+  TripCity(
+    id: 'pyinoolwin',
+    mmName: 'ပြင်ဦးလွင်',
+    engName: 'Pyin Oo Lwin',
+    latitude: 22.035,
+    longitude: 96.457,
+  ),
+  TripCity(
+    id: 'ngapali',
+    mmName: 'ငပလီ',
+    engName: 'Ngapali',
+    latitude: 18.4135,
+    longitude: 94.3376,
+  ),
+  TripCity(
+    id: 'ngwesaung',
+    mmName: 'ငွေဆောင်',
+    engName: 'Ngwe Saung',
+    latitude: 16.862,
+    longitude: 94.389,
+  ),
+  TripCity(
+    id: 'chaungtha',
+    mmName: 'ချောင်းသာ',
+    engName: 'Chaung Tha',
+    latitude: 16.953,
+    longitude: 94.442,
+  ),
+  TripCity(
+    id: 'hpaan',
+    mmName: 'ဘားအံ',
+    engName: 'Hpa-An',
+    latitude: 16.8906,
+    longitude: 97.6378,
+  ),
+  TripCity(
+    id: 'mawlamyine',
+    mmName: 'မော်လမြိုင်',
+    engName: 'Mawlamyine',
+    latitude: 16.4905,
+    longitude: 97.628,
+  ),
+  TripCity(
+    id: 'bago',
+    mmName: 'ပဲခူး',
+    engName: 'Bago',
+    latitude: 17.335,
+    longitude: 96.4797,
+  ),
+  TripCity(
+    id: 'kyaiktiyo',
+    mmName: 'ကျိုက်ထီးရိုး',
+    engName: 'Kyaiktiyo',
+    latitude: 17.481,
+    longitude: 97.098,
+  ),
+  TripCity(
+    id: 'mrauku',
+    mmName: 'မြောက်ဦး',
+    engName: 'Mrauk U',
+    latitude: 20.599,
+    longitude: 93.194,
+  ),
+  TripCity(
+    id: 'naypyitaw',
+    mmName: 'နေပြည်တော်',
+    engName: 'Naypyidaw',
+    latitude: 19.7633,
+    longitude: 96.0785,
+  ),
+  TripCity(
+    id: 'pathein',
+    mmName: 'ပုသိမ်',
+    engName: 'Pathein',
+    latitude: 16.779,
+    longitude: 94.732,
+  ),
+  TripCity(
+    id: 'monywa',
+    mmName: 'မုံရွာ',
+    engName: 'Monywa',
+    latitude: 22.1086,
+    longitude: 95.1358,
+  ),
+  TripCity(
+    id: 'dawei',
+    mmName: 'ထားဝယ်',
+    engName: 'Dawei',
+    latitude: 14.073,
+    longitude: 98.194,
+  ),
+  TripCity(
+    id: 'myeik',
+    mmName: 'မြိတ်',
+    engName: 'Myeik',
+    latitude: 12.439,
+    longitude: 98.6,
+  ),
+];
+
+List<TripCity> citiesMatching(String query, {LatLng? origin}) {
+  final matches = [
+    for (final city in CityRegistry.all)
+      if (city.matches(query)) city,
+  ];
+  if (origin == null) return matches;
+  return [...matches]..sort(
+    (a, b) => LocationService.metersBetween(
+      origin,
+      a.point,
+    ).compareTo(LocationService.metersBetween(origin, b.point)),
+  );
+}

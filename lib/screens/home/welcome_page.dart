@@ -1,0 +1,319 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/screens/social/comments_sheet.dart';
+import 'package:bagan_pilgrimage/screens/social/compose_post_page.dart';
+import 'package:bagan_pilgrimage/services/services.dart';
+import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
+import 'package:bagan_pilgrimage/widgets/story_publish_banner.dart';
+import 'package:bagan_pilgrimage/widgets/story_strip.dart';
+import 'package:bagan_pilgrimage/widgets/travel_post_card.dart';
+
+class WelcomeHomePage extends StatefulWidget {
+  const WelcomeHomePage({super.key, required this.data});
+
+  final BaganData data;
+
+  @override
+  State<WelcomeHomePage> createState() => _WelcomeHomePageState();
+}
+
+class _WelcomeHomePageState extends State<WelcomeHomePage> {
+  static const _muted = Color(0xFF65676B);
+
+  List<TravelPost> _posts = const [];
+  List<StoryItem> _stories = const [];
+  String _avatarUrl = '';
+  String _name = 'ခရီးသည်';
+  bool _loading = true;
+  bool _wasOnline = JourneySync.online;
+  String? _shownPublishMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    JourneySync.instance.addListener(_onSync);
+    StoryPublishQueue.instance.addListener(_onPublish);
+    _loadProfile();
+    _loadStories();
+    _loadPosts();
+  }
+
+  @override
+  void dispose() {
+    JourneySync.instance.removeListener(_onSync);
+    StoryPublishQueue.instance.removeListener(_onPublish);
+    super.dispose();
+  }
+
+  void _onSync() {
+    if (!mounted) return;
+    final online = JourneySync.online;
+    if (online == _wasOnline) return;
+    _wasOnline = online;
+    if (online) {
+      unawaited(StoryPublishQueue.instance.pump());
+      _refresh();
+    } else {
+      setState(() {});
+    }
+  }
+
+  void _onPublish() {
+    if (!mounted) return;
+    final queue = StoryPublishQueue.instance;
+    final message = queue.lastMessage;
+    if (message == null || message == _shownPublishMessage) return;
+    _shownPublishMessage = message;
+    if (!queue.isBusy && !queue.lastFailed) _loadStories();
+  }
+
+  Future<void> _loadPosts() async {
+    final posts = await SocialService.instance.allPosts();
+    if (!mounted) return;
+    setState(() {
+      _posts = posts;
+      _loading = false;
+    });
+  }
+
+  void _refresh() {
+    _loadProfile();
+    _loadPosts();
+    _loadStories();
+  }
+
+  Future<void> _loadProfile() async {
+    final app = await JourneyStore.loadApp();
+    if (!mounted) return;
+    setState(() {
+      _avatarUrl = app.profile.avatarUrl;
+      _name = app.profile.shortName;
+    });
+  }
+
+  Future<void> _compose() async {
+    final created = await Navigator.of(context).push<TravelPost>(
+      MaterialPageRoute(
+        builder: (_) => ComposePostPage(data: widget.data),
+      ),
+    );
+    if (created != null && mounted) _refresh();
+  }
+
+  Future<void> _loadStories() async {
+    if (!AppSettings.instance.isLoggedIn || !JourneySync.online) {
+      if (mounted) setState(() => _stories = const []);
+      return;
+    }
+    try {
+      final stories = await ApiClient.instance.stories();
+      if (mounted) setState(() => _stories = stories);
+    } catch (_) {
+      if (mounted) setState(() => _stories = const []);
+    }
+  }
+
+  void _replace(TravelPost next) {
+    setState(() {
+      _posts = [
+        for (final post in _posts)
+          if (post.id == next.id ||
+              (post.engagementId.isNotEmpty &&
+                  post.engagementId == next.engagementId))
+            next
+          else
+            post,
+      ];
+    });
+  }
+
+  Future<void> _like(TravelPost post, [String reaction = '👍']) async {
+    if (post.fromServer && !AppSettings.instance.isLoggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Like ပေးရန် အကောင့်ဝင်ပါ။')),
+      );
+      return;
+    }
+    final next = await SocialService.instance.react(post, reaction: reaction);
+    if (mounted) _replace(next);
+  }
+
+  Future<void> _comment(TravelPost post) async {
+    if (!JourneySync.online) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('မှတ်ချက် ရေးရန် internet လိုပါသည်။')),
+      );
+      return;
+    }
+    if (!post.fromServer) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Server ပို့စ်မှသာ မှတ်ချက် ရေးနိုင်သည်။')),
+      );
+      return;
+    }
+    await showCommentsSheet(context, post);
+    _refresh();
+  }
+
+  Future<void> _edit(TravelPost post) async {
+    final saved = await Navigator.of(context).push<TravelPost>(
+      MaterialPageRoute(
+        builder: (_) => ComposePostPage(data: widget.data, existing: post),
+      ),
+    );
+    if (saved != null && mounted) _refresh();
+  }
+
+  Future<void> _delete(TravelPost post) async {
+    final ok = await confirmAction(
+      context,
+      title: 'ဤပို့စ် ဖျက်မည်လား',
+      message: post.title,
+    );
+    if (!ok) return;
+    try {
+      await SocialService.instance.deletePost(post);
+      if (!mounted) return;
+      setState(() {
+        _posts = [
+          for (final item in _posts)
+            if (item.id != post.id && item.engagementId != post.engagementId)
+              item,
+        ];
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final online = JourneySync.online;
+    return Scaffold(
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: () async {
+                await _loadProfile();
+                await _loadPosts();
+                await _loadStories();
+              },
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  if (!online)
+                    const SliverToBoxAdapter(
+                      child: Material(
+                        color: Color(0xFFFFF3E0),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          child: Text('Offline  •  သိမ်းထားသော ပို့စ်များကို ပြနေသည်'),
+                        ),
+                      ),
+                    ),
+                  const SliverToBoxAdapter(child: StoryPublishBanner()),
+                  SliverToBoxAdapter(
+                    child: StoryStrip(
+                      stories: _stories,
+                      onChanged: _loadStories,
+                    ),
+                  ),
+                  SliverToBoxAdapter(child: _shareBar()),
+                  if (_posts.isEmpty)
+                    const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(32),
+                          child: Text(
+                            'လည်ပတ်ကောင်းတဲ့ နေရာတွေကို မျှဝေပါ။\nဘုရား၊ စားသောက်ဆိုင်၊ ရှုခင်း၊ ကစားကွင်း စသဖြင့် မြို့တွင်း နေရာများကို အားလုံး သို့မဟုတ် သူငယ်ချင်းများနှင့် မျှဝေနိုင်သည်။',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 88),
+                      sliver: SliverList.builder(
+                        itemCount: _posts.length,
+                        itemBuilder: (context, index) {
+                          final post = _posts[index];
+                          return TravelPostCard(
+                            key: ValueKey(
+                              post.engagementId.isNotEmpty
+                                  ? post.engagementId
+                                  : post.id,
+                            ),
+                            post: post,
+                            onEdit: () => _edit(post),
+                            onDelete: () => _delete(post),
+                            onLike: () => _like(post),
+                            onReact: (reaction) => _like(post, reaction),
+                            onComment: () => _comment(post),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _compose,
+        icon: const Icon(Icons.edit_outlined),
+        label: const Text('ပို့စ်'),
+      ),
+    );
+  }
+
+  Widget _shareBar() {
+    final avatar = ProfilePhoto.provider(_avatarUrl);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+      child: Material(
+        color: Colors.white,
+        elevation: 0.4,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: _compose,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundImage: avatar,
+                  child: avatar == null
+                      ? Text(_name.characters.first)
+                      : null,
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'လည်ပတ်ကောင်းတဲ့ နေရာ မျှဝေမည်',
+                    style: TextStyle(color: _muted, fontSize: 16),
+                  ),
+                ),
+                IconButton(
+                  color: const Color(0xFF45BD62),
+                  onPressed: _compose,
+                  icon: const Icon(Icons.photo_library_outlined),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

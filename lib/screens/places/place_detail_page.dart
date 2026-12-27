@@ -1,0 +1,394 @@
+import 'package:flutter/material.dart';
+
+import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/services/services.dart';
+import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
+import 'package:bagan_pilgrimage/screens/routes/navigation_route_page.dart';
+import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
+import 'package:bagan_pilgrimage/screens/social/compose_post_page.dart';
+
+class PlaceDetailPage extends StatefulWidget {
+  const PlaceDetailPage({super.key, required this.place});
+  final Pagoda place;
+
+  @override
+  State<PlaceDetailPage> createState() => _PlaceDetailPageState();
+}
+
+class _PlaceDetailPageState extends State<PlaceDetailPage> {
+  final _store = JourneyStore();
+  late Pagoda _place = widget.place;
+
+  Future<void> _share() async {
+    if (!AppSettings.instance.isLoggedIn) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const SignupPage()),
+      );
+      if (!mounted || !AppSettings.instance.isLoggedIn) return;
+    }
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Text(
+                'မည်သူ့ကို မျှဝေမည်',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+            ),
+            for (final item in [
+              PostVisibility.public,
+              PostVisibility.friends,
+            ])
+              ListTile(
+                leading: Icon(item.icon),
+                title: Text(item.label),
+                subtitle: Text(item.hint),
+                onTap: () => Navigator.pop(context, item.apiValue),
+              ),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('ပို့စ်အဖြစ် ရေးမည်'),
+              onTap: () => Navigator.pop(context, 'POST'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'POST') {
+      final data = await BaganRepository.loadLocal();
+      if (!mounted) return;
+      await Navigator.of(context).push<TravelPost>(
+        MaterialPageRoute(
+          builder: (_) => ComposePostPage(data: data, place: _place),
+        ),
+      );
+      return;
+    }
+    try {
+      final saved = await ApiClient.instance.publishSharedPlace({
+        ..._place.toLocalJson(),
+        'visibility': choice,
+      });
+      if (!mounted) return;
+      setState(() => _place = Pagoda.fromSharedJson({
+        ...saved,
+        'clientId': _place.clientId.isEmpty ? _place.id : _place.clientId,
+      }));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            choice == 'FRIENDS'
+                ? '${_place.mmName} ကို သူငယ်ချင်းများသို့ မျှဝေပြီးပါပြီ။'
+                : '${_place.mmName} ကို အားလုံးသို့ မျှဝေပြီးပါပြီ။',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
+  }
+
+  Future<void> _edit() async {
+    if (!_place.ownedBy(AppSettings.instance.authUserId)) return;
+    final result = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (_) => AddCustomPlacePage(existing: _place),
+      ),
+    );
+    if (result == null) return;
+    if (_place.isCustom) {
+      await _store.updateCustomPlace(const UserJourney.empty(), result);
+    } else if (_place.isShared) {
+      try {
+        await ApiClient.instance.updateSharedPlace(_place.id, {
+          ...result,
+          'visibility': _place.visibility,
+        });
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString().replaceFirst('Exception: ', '')),
+          ),
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _place = Pagoda.fromLocalJson({
+      ...result,
+      'id': _place.id,
+      'authorId': _place.authorId,
+      'authorName': _place.authorName,
+      'visibility': _place.visibility,
+    }));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${_place.mmName} ကို ပြင်ပြီးပါပြီ။')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final place = _place;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(place.mmName),
+        actions: [
+          IconButton(
+            tooltip: 'မျှဝေမည်',
+            onPressed: _share,
+            icon: const Icon(Icons.share_outlined),
+          ),
+          if (place.ownedBy(AppSettings.instance.authUserId))
+            IconButton(
+              tooltip: 'ပြင်ဆင်ရန်',
+              onPressed: _edit,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Icon(place.kind.icon, size: 56, color: place.kind.color),
+          const SizedBox(height: 8),
+          Text(place.kind.label, style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 8),
+          Text(place.mmName, style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 4),
+          Text(place.engName, style: Theme.of(context).textTheme.titleMedium),
+          if (place.authorName.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'မျှဝေသူ  •  ${place.authorName}',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
+          const SizedBox(height: 24),
+          LocationCard(place: place),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _share,
+            icon: const Icon(Icons.share_outlined),
+            label: const Text('အားလုံး / သူငယ်ချင်းများသို့ မျှဝေမည်'),
+          ),
+          const SizedBox(height: 12),
+          PlaceActions(placeId: place.id),
+          const SizedBox(height: 24),
+          PersonalContent(place: place),
+        ],
+      ),
+    );
+  }
+}
+
+class PersonalContent extends StatefulWidget {
+  const PersonalContent({super.key, required this.place});
+  final Pagoda place;
+
+  @override
+  State<PersonalContent> createState() => _PersonalContentState();
+}
+
+class _PersonalContentState extends State<PersonalContent> {
+  final _store = JourneyStore();
+  UserJourney? _journey;
+
+  @override
+  void initState() {
+    super.initState();
+    _store.load().then((journey) {
+      if (mounted) setState(() => _journey = journey);
+    });
+  }
+
+  Future<void> _edit({required bool history}) async {
+    final current = _journey;
+    if (current == null) return;
+    final controller = TextEditingController(
+      text: history
+          ? current.historyOverrides[widget.place.id] ??
+                widget.place.description ??
+                ''
+          : current.notes[widget.place.id] ?? '',
+    );
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(history ? 'သမိုင်းပြင်ဆင်ရန်' : 'ကိုယ်ပိုင်မှတ်စု'),
+        content: TextField(
+          controller: controller,
+          maxLines: 8,
+          decoration: const InputDecoration(border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('မလုပ်တော့ပါ'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('သိမ်းမည်'),
+          ),
+        ],
+      ),
+    );
+    if (result == null) return;
+    final updated = history
+        ? await _store.saveHistoryOverride(current, widget.place.id, result)
+        : await _store.saveNote(current, widget.place.id, result);
+    if (mounted) setState(() => _journey = updated);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final journey = _journey;
+    if (journey == null) return const SizedBox.shrink();
+    final history =
+        journey.historyOverrides[widget.place.id] ?? widget.place.description;
+    final note = journey.notes[widget.place.id];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'သမိုင်းနှင့် အကြောင်းအရာ',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const Spacer(),
+            IconButton(
+              onPressed: () => _edit(history: true),
+              icon: const Icon(Icons.edit_outlined),
+              tooltip: 'သမိုင်းပြင်ဆင်ရန်',
+            ),
+          ],
+        ),
+        Text(
+          history?.trim().isNotEmpty == true
+              ? history!
+              : 'ဤနေရာအတွက် သမိုင်းအချက်အလက် မထည့်သွင်းရသေးပါ။',
+        ),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Text(
+              'ကိုယ်ပိုင်မှတ်စု',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const Spacer(),
+            IconButton(
+              onPressed: () => _edit(history: false),
+              icon: const Icon(Icons.edit_note),
+              tooltip: 'မှတ်စုရေးရန်',
+            ),
+          ],
+        ),
+        Text(note?.trim().isNotEmpty == true ? note! : 'မှတ်စုမရှိသေးပါ။'),
+      ],
+    );
+  }
+}
+
+class PlaceActions extends StatefulWidget {
+  const PlaceActions({super.key, required this.placeId});
+  final String placeId;
+
+  @override
+  State<PlaceActions> createState() => _PlaceActionsState();
+}
+
+class _PlaceActionsState extends State<PlaceActions> {
+  final _store = JourneyStore();
+  UserJourney? _journey;
+
+  @override
+  void initState() {
+    super.initState();
+    _store.load().then((journey) {
+      if (mounted) setState(() => _journey = journey);
+    });
+  }
+
+  Future<void> _toggle({required bool visited}) async {
+    final current = _journey;
+    if (current == null) return;
+    final updated = visited
+        ? await _store.toggleVisited(current, widget.placeId)
+        : await _store.toggleFavorite(current, widget.placeId);
+    if (mounted) setState(() => _journey = updated);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final journey = _journey;
+    if (journey == null) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(8),
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+    final visited = journey.isVisited(widget.placeId);
+    final favorite = journey.isFavorite(widget.placeId);
+    return Row(
+      children: [
+        Expanded(
+          child: FilledButton.tonalIcon(
+            onPressed: () => _toggle(visited: true),
+            icon: Icon(
+              visited ? Icons.check_circle : Icons.check_circle_outline,
+            ),
+            label: Text(visited ? 'ရောက်ပြီး' : 'ရောက်ပြီးဟု မှတ်မည်'),
+          ),
+        ),
+        const SizedBox(width: 12),
+        IconButton.filledTonal(
+          tooltip: favorite ? 'သိမ်းထားမှုဖျက်ရန်' : 'သိမ်းရန်',
+          onPressed: () => _toggle(visited: false),
+          icon: Icon(favorite ? Icons.favorite : Icons.favorite_border),
+        ),
+      ],
+    );
+  }
+}
+
+class LocationCard extends StatelessWidget {
+  const LocationCard({super.key, required this.place});
+  final Pagoda place;
+  @override
+  Widget build(BuildContext context) {
+    final text = place.hasLocation
+        ? '${place.latitude!.toStringAsFixed(5)}, ${place.longitude!.toStringAsFixed(5)}'
+        : 'တည်နေရာအချက်အလက် မရရှိသေးပါ';
+    return Card(
+      child: ListTile(
+        leading: Icon(
+          place.hasLocation
+              ? Icons.location_on_outlined
+              : Icons.location_off_outlined,
+        ),
+        title: const Text('တည်နေရာ'),
+        subtitle: Text(text),
+        trailing: place.hasLocation ? const Icon(Icons.directions) : null,
+        onTap: place.hasLocation
+            ? () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => NavigationRoutePage(destination: place),
+                ),
+              )
+            : null,
+      ),
+    );
+  }
+}

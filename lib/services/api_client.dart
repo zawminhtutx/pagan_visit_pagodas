@@ -1,0 +1,714 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
+
+import 'package:bagan_pilgrimage/models/business_page.dart';
+import 'package:bagan_pilgrimage/models/city_catalog.dart';
+import 'package:bagan_pilgrimage/models/social.dart';
+import 'package:bagan_pilgrimage/models/travel_post.dart';
+import 'package:bagan_pilgrimage/models/user_journey.dart';
+import 'package:bagan_pilgrimage/models/user_profile.dart';
+import 'package:bagan_pilgrimage/services/app_settings.dart';
+
+class ApiException implements Exception {
+  ApiException(this.message, {this.statusCode});
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
+class ApiClient {
+  ApiClient._();
+  static final ApiClient instance = ApiClient._();
+
+  final _settings = AppSettings.instance;
+  final _http = http.Client();
+
+  bool get isLoggedIn => _settings.authToken.isNotEmpty;
+
+  Uri _uri(String path) {
+    final base = _settings.apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+    if (base.isEmpty) {
+      throw ApiException('Settings တွင် server လိပ်စာ ထည့်ပါ။');
+    }
+    final suffix = path.startsWith('/') ? path : '/$path';
+    return Uri.parse('$base$suffix');
+  }
+
+  Map<String, String> _headers({bool auth = true, bool jsonBody = false}) => {
+    if (jsonBody) 'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    'User-Agent': 'com.baganpilgrimage.bagan_pilgrimage',
+    if (auth && _settings.authToken.isNotEmpty)
+      'Authorization': 'Bearer ${_settings.authToken}',
+  };
+
+  Future<Map<String, dynamic>> register({
+    required String email,
+    required String password,
+    String? name,
+  }) => _auth('/auth/register', {
+    'email': email,
+    'password': password,
+    if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+  });
+
+  Future<Map<String, dynamic>> login({
+    required String email,
+    required String password,
+  }) => _auth('/auth/login', {'email': email, 'password': password});
+
+  Future<Map<String, dynamic>> loginGoogle({
+    String? idToken,
+    String? accessToken,
+  }) => _auth('/auth/google', {
+    if (idToken != null && idToken.isNotEmpty) 'idToken': idToken,
+    if (accessToken != null && accessToken.isNotEmpty) 'accessToken': accessToken,
+  });
+
+  Future<void> logout() => _settings.clearSession();
+
+  Future<Map<String, dynamic>> getJourney() async {
+    final decoded = await _send('GET', '/me/journey');
+    return decoded;
+  }
+
+  Future<Map<String, dynamic>> putJourney(AppUserData data) async {
+    return _send(
+      'PUT',
+      '/me/journey',
+      body: {
+        'data': data.toJson(),
+        'clientUpdatedAt': DateTime.now().toUtc().toIso8601String(),
+      },
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> myPlaces({String cityId = ''}) async {
+    final suffix = cityId.isEmpty
+        ? '/me/places'
+        : '/me/places?cityId=${Uri.encodeQueryComponent(cityId)}';
+    return _sendList('GET', suffix);
+  }
+
+  Future<Map<String, dynamic>> upsertUserPlace(Map<String, dynamic> place) {
+    final body = {
+      'clientId': place['id']?.toString() ?? place['clientId']?.toString() ?? '',
+      'cityId': place['cityId']?.toString() ?? '',
+      'mmName': place['mmName']?.toString() ?? '',
+      'engName': place['engName']?.toString() ?? '',
+      'kind': place['kind']?.toString() ?? 'other',
+      'description': place['description']?.toString() ?? '',
+      'latitude': place['latitude'],
+      'longitude': place['longitude'],
+      if (place['images'] is List) 'images': place['images'],
+    };
+    return _send('POST', '/me/places', body: body);
+  }
+
+  Future<void> deleteUserPlace(String id) async {
+    if (id.isEmpty) return;
+    await _send('DELETE', '/me/places/$id');
+  }
+
+  Future<List<Map<String, dynamic>>> sharedPlaces({
+    String cityId = '',
+    String kind = '',
+    String q = '',
+  }) async {
+    final params = <String, String>{
+      if (cityId.isNotEmpty) 'cityId': cityId,
+      if (kind.isNotEmpty) 'kind': kind,
+      if (q.isNotEmpty) 'q': q,
+    };
+    final query = params.isEmpty
+        ? ''
+        : '?${Uri(queryParameters: params).query}';
+    return _sendList('GET', '/places$query', auth: isLoggedIn);
+  }
+
+  Future<Map<String, dynamic>?> publishSharedPlaceIfVisible(
+    Map<String, dynamic> place,
+  ) async {
+    final visibility = place['visibility']?.toString() ?? '';
+    if (visibility != 'PUBLIC' && visibility != 'FRIENDS') return null;
+    if (!isLoggedIn) return null;
+    return publishSharedPlace(place);
+  }
+
+  Future<Map<String, dynamic>> publishSharedPlace(Map<String, dynamic> place) {
+    return _send(
+      'POST',
+      '/places',
+      body: {
+        'clientId':
+            place['id']?.toString() ?? place['clientId']?.toString() ?? '',
+        'cityId': place['cityId']?.toString() ?? '',
+        'mmName': place['mmName']?.toString() ?? '',
+        'engName': place['engName']?.toString() ?? '',
+        'kind': place['kind']?.toString() ?? 'other',
+        'description': place['description']?.toString() ?? '',
+        'latitude': place['latitude'],
+        'longitude': place['longitude'],
+        'visibility': place['visibility']?.toString() ?? 'PUBLIC',
+        if (place['images'] is List) 'images': place['images'],
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> updateSharedPlace(
+    String id,
+    Map<String, dynamic> place,
+  ) {
+    return _send('PATCH', '/places/$id', body: {
+      'mmName': place['mmName']?.toString() ?? '',
+      'engName': place['engName']?.toString() ?? '',
+      'kind': place['kind']?.toString() ?? 'other',
+      'description': place['description']?.toString() ?? '',
+      'latitude': place['latitude'],
+      'longitude': place['longitude'],
+      'visibility': place['visibility'] ?? 'PUBLIC',
+      if (place['images'] is List) 'images': place['images'],
+    });
+  }
+
+  Future<void> deleteSharedPlace(String id) async {
+    if (id.isEmpty) return;
+    await _send('DELETE', '/places/$id');
+  }
+
+  Future<List<Map<String, dynamic>>> myRoutes({String cityId = ''}) async {
+    final suffix = cityId.isEmpty
+        ? '/me/routes'
+        : '/me/routes?cityId=${Uri.encodeQueryComponent(cityId)}';
+    return _sendList('GET', suffix);
+  }
+
+  Future<Map<String, dynamic>> upsertUserRoute(Map<String, dynamic> route) {
+    return _send(
+      'POST',
+      '/me/routes',
+      body: {
+        'clientId':
+            route['id']?.toString() ?? route['clientId']?.toString() ?? '',
+        'cityId': route['cityId']?.toString() ?? '',
+        'name': route['name']?.toString() ?? '',
+        'description': route['description']?.toString() ?? '',
+        'placeIds': [
+          for (final id in route['placeIds'] as List? ?? const []) id.toString(),
+        ],
+      },
+    );
+  }
+
+  Future<void> deleteUserRoute(String id) async {
+    if (id.isEmpty) return;
+    await _send('DELETE', '/me/routes/$id');
+  }
+
+  Future<UserProfileData> getProfile() async {
+    final decoded = await _send('GET', '/me/profile');
+    return UserProfileData.fromJson(decoded);
+  }
+
+  Future<UserProfileData> patchProfile(UserProfileData profile) async {
+    final decoded = await _send('PATCH', '/me/profile', body: profile.toApiBody());
+    return UserProfileData.fromJson(decoded);
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _send(
+      'POST',
+      '/me/password',
+      body: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+    );
+  }
+
+  Future<List<BusinessPage>> myPages() async {
+    final items = await _sendList('GET', '/pages/mine');
+    return [for (final item in items) BusinessPage.fromJson(item)];
+  }
+
+  Future<BusinessPage> createPage(Map<String, dynamic> body) async {
+    final decoded = await _send('POST', '/pages', body: body);
+    return BusinessPage.fromJson(decoded);
+  }
+
+  Future<BusinessPage> updatePage(String id, Map<String, dynamic> body) async {
+    final decoded = await _send('PATCH', '/pages/$id', body: body);
+    return BusinessPage.fromJson(decoded);
+  }
+
+  Future<void> deletePage(String id) async {
+    await _send('DELETE', '/pages/$id');
+  }
+
+  Future<PagePlace> addPagePlace(String pageId, Map<String, dynamic> body) async {
+    final decoded = await _send('POST', '/pages/$pageId/places', body: body);
+    return PagePlace.fromJson(decoded);
+  }
+
+  Future<void> deletePagePlace(String pageId, String placeId) async {
+    await _send('DELETE', '/pages/$pageId/places/$placeId');
+  }
+
+  Future<PageRouteItem> addPageRoute(
+    String pageId,
+    Map<String, dynamic> body,
+  ) async {
+    final decoded = await _send('POST', '/pages/$pageId/routes', body: body);
+    return PageRouteItem.fromJson(decoded);
+  }
+
+  Future<void> deletePageRoute(String pageId, String routeId) async {
+    await _send('DELETE', '/pages/$pageId/routes/$routeId');
+  }
+
+  Future<List<CityCatalog>> catalogs() async {
+    final items = await _sendList('GET', '/catalogs', auth: false);
+    return [for (final item in items) CityCatalog.fromJson(item)];
+  }
+
+  Future<List<TravelPost>> publicFeed() async {
+    final items = await _sendList('GET', '/feed/public', auth: isLoggedIn);
+    return [for (final item in items) TravelPost.fromServerTrip(item)];
+  }
+
+  Future<List<TravelPost>> friendsFeed() async {
+    final items = await _sendList('GET', '/feed/friends');
+    return [for (final item in items) TravelPost.fromServerTrip(item)];
+  }
+
+  Future<List<TravelPost>> myTrips() async {
+    final items = await _sendList('GET', '/trips');
+    return [for (final item in items) TravelPost.fromServerTrip(item)];
+  }
+
+  Future<void> likeTrip(String tripId) async {
+    await _send('POST', '/trips/$tripId/like');
+  }
+
+  Future<void> unlikeTrip(String tripId) async {
+    await _send('DELETE', '/trips/$tripId/like');
+  }
+
+  Future<void> updatePost({
+    required String tripId,
+    String? title,
+    String? caption,
+    String? visibility,
+  }) async {
+    await _send(
+      'PATCH',
+      '/trips/$tripId/post',
+      body: {
+        if (title != null) 'title': title,
+        if (caption != null) 'caption': caption,
+        if (visibility != null) 'visibility': visibility,
+      },
+    );
+  }
+
+  Future<void> deleteTrip(String tripId) async {
+    await _send('DELETE', '/trips/$tripId');
+  }
+
+  Future<void> addTripMedia(String tripId, PostMedia media) async {
+    await _send(
+      'POST',
+      '/trips/$tripId/media',
+      body: {
+        'url': media.url,
+        'type': media.isVideo ? 'VIDEO' : 'IMAGE',
+      },
+    );
+  }
+
+  Future<List<StoryItem>> stories() async {
+    final items = await _sendList('GET', '/stories');
+    return [for (final item in items) StoryItem.fromJson(item)];
+  }
+
+  Future<({String mediaUrl, bool isVideo})> uploadStoryMedia({
+    required String filePath,
+    required bool isVideo,
+  }) async {
+    final uri = _uri('/stories/media');
+    final request = http.MultipartRequest('POST', uri);
+    request.headers.addAll(_headers());
+    request.fields['type'] = isVideo ? 'VIDEO' : 'IMAGE';
+    request.files.add(
+      await http.MultipartFile.fromPath(
+        'file',
+        filePath,
+        filename: isVideo ? 'story.mp4' : 'story.jpg',
+        contentType: MediaType(
+          isVideo ? 'video' : 'image',
+          isVideo ? 'mp4' : 'jpeg',
+        ),
+      ),
+    );
+    late http.Response response;
+    try {
+      final streamed = await request.send().timeout(const Duration(seconds: 120));
+      response = await http.Response.fromStream(streamed);
+    } catch (_) {
+      throw ApiException('Story တင်ရန် server ချိတ်ဆက်မရပါ။');
+    }
+    dynamic decoded;
+    if (response.body.isNotEmpty) {
+      try {
+        decoded = jsonDecode(response.body);
+      } catch (_) {
+        throw ApiException('Server တုံ့ပြန်ချက် ပုံစံမမှန်ပါ။');
+      }
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = decoded is Map ? decoded['error']?.toString() : null;
+      throw ApiException(
+        message ?? 'Story တင်မရပါ (${response.statusCode})',
+        statusCode: response.statusCode,
+      );
+    }
+    final url = decoded is Map ? decoded['mediaUrl']?.toString() ?? '' : '';
+    if (url.isEmpty) throw ApiException('Story URL မရရှိပါ။');
+    final type = decoded is Map ? decoded['type']?.toString() ?? '' : '';
+    return (
+      mediaUrl: url,
+      isVideo: type == 'VIDEO' || (type != 'IMAGE' && isVideo),
+    );
+  }
+
+  Future<StoryItem> createStory({
+    required String mediaUrl,
+    required bool isVideo,
+    String caption = '',
+    String visibility = 'FRIENDS',
+  }) async {
+    final decoded = await _send(
+      'POST',
+      '/stories',
+      body: {
+        'mediaUrl': mediaUrl,
+        'type': isVideo ? 'VIDEO' : 'IMAGE',
+        'caption': caption,
+        'visibility': visibility,
+      },
+    );
+    return StoryItem.fromJson(decoded);
+  }
+
+  Future<void> viewStory(String storyId) async {
+    await _send('POST', '/stories/$storyId/view');
+  }
+
+  Future<void> deleteStory(String storyId) async {
+    await _send('DELETE', '/stories/$storyId');
+  }
+
+  Future<void> followUser(String userId) async {
+    await _send('POST', '/follow/$userId');
+  }
+
+  Future<void> unfollowUser(String userId) async {
+    await _send('DELETE', '/follow/$userId');
+  }
+
+  Future<List<SocialUser>> following() async {
+    final items = await _sendList('GET', '/following');
+    return [for (final item in items) SocialUser.fromJson(item)];
+  }
+
+  Future<List<TripComment>> tripComments(String tripId) async {
+    final items = await _sendList(
+      'GET',
+      '/trips/$tripId/comments',
+      auth: isLoggedIn,
+    );
+    return [for (final item in items) TripComment.fromJson(item)];
+  }
+
+  Future<TripComment> addComment(String tripId, String text) async {
+    final decoded = await _send(
+      'POST',
+      '/trips/$tripId/comments',
+      body: {'text': text},
+    );
+    return TripComment.fromJson(decoded);
+  }
+
+  Future<List<SocialUser>> searchPeople(String query) async {
+    final items = await _sendList(
+      'GET',
+      '/friends/search?q=${Uri.encodeQueryComponent(query)}',
+    );
+    return [for (final item in items) SocialUser.fromJson(item)];
+  }
+
+  Future<List<FriendRequest>> friendRequests() async {
+    final items = await _sendList('GET', '/friends/requests');
+    return [for (final item in items) FriendRequest.fromJson(item)];
+  }
+
+  Future<List<Friendship>> friends() async {
+    final items = await _sendList('GET', '/friends');
+    return [
+      for (final item in items)
+        Friendship.fromJson(
+          item,
+          myId: _settings.authUserId,
+          myEmail: _settings.authEmail,
+        ),
+    ];
+  }
+
+  Future<void> sendFriendRequest(String userId) async {
+    await _send('POST', '/friends/request', body: {'userId': userId});
+  }
+
+  Future<void> acceptFriendRequest(String requestId) async {
+    await _send('POST', '/friends/requests/$requestId/accept');
+  }
+
+  Future<void> declineFriendRequest(String requestId) async {
+    await _send('POST', '/friends/requests/$requestId/decline');
+  }
+
+  Future<String> createTrip({
+    required String title,
+    required String mode,
+  }) async {
+    final created = await _send(
+      'POST',
+      '/trips',
+      body: {'title': title, 'mode': mode},
+    );
+    final id = created['id']?.toString() ?? '';
+    if (id.isEmpty) throw ApiException('ခရီးစဉ် ID မရရှိပါ။');
+    return id;
+  }
+
+  Future<void> startTrip(String tripId) async {
+    await _send('POST', '/trips/$tripId/start');
+  }
+
+  Future<Map<String, dynamic>> startLiveBroadcast({
+    required String tripId,
+    required PostVisibility visibility,
+    double? latitude,
+    double? longitude,
+  }) {
+    return _send(
+      'POST',
+      '/trips/$tripId/live/broadcast',
+      body: {
+        'visibility': visibility.apiValue == 'FRIENDS' ? 'FRIENDS' : 'PUBLIC',
+        'latitude': ?latitude,
+        'longitude': ?longitude,
+      },
+    );
+  }
+
+  Future<void> updateLiveLocation({
+    required String sessionId,
+    required double latitude,
+    required double longitude,
+  }) async {
+    await _send(
+      'PATCH',
+      '/live/$sessionId/location',
+      body: {'latitude': latitude, 'longitude': longitude},
+    );
+  }
+
+  Future<void> endLive(String sessionId) async {
+    await _send('POST', '/live/$sessionId/end');
+  }
+
+  Future<List<LiveSharePoint>> publicLive() async {
+    final items = await _sendList('GET', '/live/public', auth: false);
+    return [for (final item in items) LiveSharePoint.fromJson(item)];
+  }
+
+  Future<List<LiveSharePoint>> friendsLive() async {
+    final items = await _sendList('GET', '/live/friends');
+    return [for (final item in items) LiveSharePoint.fromJson(item)];
+  }
+
+  Future<String> publishTrip(TravelPost post) async {
+    final created = await _send(
+      'POST',
+      '/trips',
+      body: {
+        'title': post.title,
+        'mode': post.apiMode,
+        'caption': post.caption,
+      },
+    );
+    final id = created['id']?.toString() ?? '';
+    if (id.isEmpty) throw ApiException('ခရီးစဉ် ID မရရှိပါ။');
+    await _send(
+      'POST',
+      '/trips/$id/finish',
+      body: {
+        'distanceM': post.distanceMeters,
+        'durationSec': post.durationSec,
+      },
+    );
+    await _send(
+      'PATCH',
+      '/trips/$id/visibility',
+      body: {'visibility': post.visibility.apiValue},
+    );
+    for (final stop in post.stops.take(12)) {
+      final name = stop.name.trim();
+      if (name.isEmpty) continue;
+      try {
+        await _send('POST', '/trips/$id/tags', body: {'name': name});
+      } catch (_) {}
+    }
+    final track = [
+      for (final point in PostPathPoint.sample(post.displayPath, max: 80))
+        if (point.isValid) point,
+    ];
+    if (track.isNotEmpty) {
+      try {
+        await _send(
+          'POST',
+          '/trips/$id/track-points/batch',
+          body: {
+            'points': [
+              for (final point in track)
+                {
+                  'latitude': point.latitude,
+                  'longitude': point.longitude,
+                },
+            ],
+          },
+        );
+      } catch (_) {}
+    }
+    for (final item in post.media.take(8)) {
+      if (item.url.isEmpty) continue;
+      try {
+        await addTripMedia(id, item);
+      } catch (_) {}
+    }
+    return id;
+  }
+
+  Future<Map<String, dynamic>> _auth(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    final decoded = await _send('POST', path, body: body, auth: false);
+    final token = decoded['token']?.toString() ?? '';
+    if (token.isEmpty) throw ApiException('Token မရရှိပါ။');
+    final user = decoded['user'] is Map
+        ? Map<String, dynamic>.from(decoded['user'] as Map)
+        : <String, dynamic>{};
+    await _settings.setSession(
+      token: token,
+      email: user['email']?.toString() ?? body['email']?.toString() ?? '',
+      name: user['name']?.toString() ?? '',
+      userId: user['id']?.toString() ?? '',
+      provider: body.containsKey('idToken') || body.containsKey('accessToken')
+          ? 'google'
+          : 'email',
+    );
+    return decoded;
+  }
+
+  Future<Map<String, dynamic>> _send(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    bool auth = true,
+  }) async {
+    final raw = await _request(method, path, body: body, auth: auth);
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return {};
+  }
+
+  Future<List<Map<String, dynamic>>> _sendList(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    bool auth = true,
+  }) async {
+    final raw = await _request(method, path, body: body, auth: auth);
+    if (raw is List) {
+      return [
+        for (final item in raw)
+          if (item is Map) Map<String, dynamic>.from(item),
+      ];
+    }
+    return [];
+  }
+
+  Future<dynamic> _request(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    bool auth = true,
+  }) async {
+    final uri = _uri(path);
+    late http.Response response;
+    try {
+      final encoded = body == null ? null : jsonEncode(body);
+      final headers = _headers(auth: auth, jsonBody: encoded != null);
+      response = switch (method) {
+        'GET' => await _http.get(uri, headers: headers).timeout(
+          const Duration(seconds: 50),
+        ),
+        'PUT' => await _http
+            .put(uri, headers: headers, body: encoded)
+            .timeout(const Duration(seconds: 50)),
+        'PATCH' => await _http
+            .patch(uri, headers: headers, body: encoded)
+            .timeout(const Duration(seconds: 50)),
+        'DELETE' => await _http
+            .delete(uri, headers: headers)
+            .timeout(const Duration(seconds: 50)),
+        _ => await _http
+            .post(uri, headers: headers, body: encoded)
+            .timeout(const Duration(seconds: 50)),
+      };
+    } catch (_) {
+      throw ApiException('Server ချိတ်ဆက်မရပါ။ လိပ်စာနှင့် ကွန်ရက်ကို စစ်ပါ။');
+    }
+    dynamic decoded;
+    if (response.body.isNotEmpty) {
+      try {
+        decoded = jsonDecode(response.body);
+      } catch (_) {
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          throw ApiException(
+            'Server အမှား (${response.statusCode})',
+            statusCode: response.statusCode,
+          );
+        }
+        throw ApiException('Server တုံ့ပြန်ချက် ပုံစံမမှန်ပါ။');
+      }
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = decoded is Map
+          ? decoded['error']?.toString()
+          : null;
+      throw ApiException(
+        message ?? 'Server အမှား (${response.statusCode})',
+        statusCode: response.statusCode,
+      );
+    }
+    return decoded;
+  }
+}

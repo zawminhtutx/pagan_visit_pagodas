@@ -1,0 +1,1517 @@
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/screens/auth/account_change_page.dart';
+import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
+import 'package:bagan_pilgrimage/screens/social/comments_sheet.dart';
+import 'package:bagan_pilgrimage/screens/social/compose_post_page.dart';
+import 'package:bagan_pilgrimage/screens/social/compose_story_page.dart';
+import 'package:bagan_pilgrimage/screens/social/friends_page.dart';
+import 'package:bagan_pilgrimage/screens/social/story_viewer_page.dart';
+import 'package:bagan_pilgrimage/screens/trips/trip_log_detail_page.dart';
+import 'package:bagan_pilgrimage/services/services.dart';
+import 'package:bagan_pilgrimage/widgets/account_switcher.dart';
+import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
+import 'package:bagan_pilgrimage/widgets/post_media_strip.dart';
+import 'package:bagan_pilgrimage/widgets/story_publish_banner.dart';
+import 'package:bagan_pilgrimage/widgets/story_strip.dart';
+import 'package:bagan_pilgrimage/theme/brand.dart';
+import 'package:bagan_pilgrimage/widgets/travel_post_card.dart';
+
+const _chipGrey = Color(0xFFE4E6EB);
+const _muted = Color(0xFF65676B);
+
+class ProfilePage extends StatefulWidget {
+  const ProfilePage({super.key, this.data});
+
+  final BaganData? data;
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  final _settings = AppSettings.instance;
+  UserProfileData _profile = const UserProfileData.empty();
+  List<TravelPost> _posts = const [];
+  List<Friendship> _friends = const [];
+  List<StoryItem> _stories = const [];
+  List<TripLog> _events = const [];
+  PostVisibility? _postFilter;
+  BaganData _data = BaganData(places: const [], routes: const []);
+  bool _loading = true;
+  bool _busy = false;
+  String? _shownPublishMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _data = widget.data ?? _data;
+    StoryPublishQueue.instance.addListener(_onPublish);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    StoryPublishQueue.instance.removeListener(_onPublish);
+    super.dispose();
+  }
+
+  void _onPublish() {
+    if (!mounted) return;
+    final queue = StoryPublishQueue.instance;
+    final message = queue.lastMessage;
+    if (message == null || message == _shownPublishMessage) return;
+    _shownPublishMessage = message;
+    if (!queue.isBusy && !queue.lastFailed) _load();
+  }
+
+  Future<void> _load() async {
+    final profile = await SocialService.instance.loadProfile();
+    final catalog = widget.data ?? await BaganRepository.loadLocal();
+    final posts = await SocialService.instance.myTimeline();
+    final app = await JourneyStore.loadApp();
+    final events = [
+      for (final journey in app.cities.values)
+        for (final log in journey.tripLogs)
+          if (!log.isOpen) log,
+    ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    var friends = const <Friendship>[];
+    var stories = const <StoryItem>[];
+    if (_settings.isLoggedIn) {
+      try {
+        friends = await ApiClient.instance.friends();
+      } catch (_) {}
+      try {
+        stories = [
+          for (final item in await ApiClient.instance.stories())
+            if (item.mine) item,
+        ];
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _profile = profile.displayName.isNotEmpty
+          ? profile
+          : profile.copyWith(displayName: _settings.authName);
+      _data = catalog;
+      _posts = posts;
+      _friends = friends;
+      _stories = stories;
+      _events = events;
+      _loading = false;
+    });
+  }
+
+  Future<void> _saveProfile(UserProfileData next) async {
+    setState(() {
+      _profile = next;
+      _busy = true;
+    });
+    try {
+      final saved = await SocialService.instance.saveProfile(next);
+      if (mounted) setState(() => _profile = saved);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<ImageSource?> _photoSource({required String title}) {
+    return showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Text(
+                title,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('ကင်မရာ'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('ဓာတ်ပုံခွေ'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAvatar() async {
+    try {
+      final source = await _photoSource(title: 'ပရိုဖိုင်ပုံ');
+      if (source == null) return;
+      final path = await ProfilePhoto.pickAndStore(source: source);
+      await ProfilePhoto.provider(path)?.evict();
+      await _saveProfile(_profile.copyWith(avatarUrl: path));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
+  }
+
+  Future<void> _pickCover() async {
+    try {
+      final source = await _photoSource(title: 'Cover photo');
+      if (source == null) return;
+      final path = await ProfilePhoto.pickCoverAndStore(source: source);
+      await ProfilePhoto.provider(path)?.evict();
+      await _saveProfile(_profile.copyWith(coverUrl: path));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
+  }
+
+  Future<void> _editBio() async {
+    final controller = TextEditingController(text: _profile.bio);
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('ကိုယ်ရေး'),
+        content: TextField(
+          controller: controller,
+          maxLines: 5,
+          maxLength: 500,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'မိမိအကြောင်း ရေးပါ',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('မလုပ်တော့'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('သိမ်းမည်'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (saved != null) await _saveProfile(_profile.copyWith(bio: saved));
+  }
+
+  Future<void> _editProfile() async {
+    final saved = await Navigator.of(context).push<UserProfileData>(
+      MaterialPageRoute(builder: (_) => _EditProfilePage(profile: _profile)),
+    );
+    if (saved != null && mounted) setState(() => _profile = saved);
+  }
+
+  Future<void> _addStory() async {
+    if (!_settings.isLoggedIn) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const SignupPage()),
+      );
+      return;
+    }
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const ComposeStoryPage()),
+    );
+    if (created == true && mounted) _load();
+  }
+
+  Future<void> _compose() async {
+    final created = await Navigator.of(context).push<TravelPost>(
+      MaterialPageRoute(builder: (_) => ComposePostPage(data: _data)),
+    );
+    if (created != null && mounted) _load();
+  }
+
+  void _replace(TravelPost next) {
+    setState(() {
+      _posts = [
+        for (final post in _posts)
+          if (post.id == next.id ||
+              (post.engagementId.isNotEmpty &&
+                  post.engagementId == next.engagementId))
+            next
+          else
+            post,
+      ];
+    });
+  }
+
+  Future<void> _like(TravelPost post, [String reaction = '👍']) async {
+    final next = await SocialService.instance.react(post, reaction: reaction);
+    if (mounted) _replace(next);
+  }
+
+  Future<void> _comment(TravelPost post) async {
+    if (!post.fromServer) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Server ပို့စ်မှသာ မှတ်ချက် ရေးနိုင်သည်။')),
+      );
+      return;
+    }
+    await showCommentsSheet(context, post);
+    _load();
+  }
+
+  Future<void> _editPost(TravelPost post) async {
+    final saved = await Navigator.of(context).push<TravelPost>(
+      MaterialPageRoute(
+        builder: (_) => ComposePostPage(data: _data, existing: post),
+      ),
+    );
+    if (saved != null && mounted) _load();
+  }
+
+  Future<void> _deletePost(TravelPost post) async {
+    final ok = await confirmAction(
+      context,
+      title: 'ဤပို့စ် ဖျက်မည်လား',
+      message: post.title,
+    );
+    if (!ok) return;
+    try {
+      await SocialService.instance.deletePost(post);
+      if (!mounted) return;
+      setState(() {
+        _posts = [
+          for (final item in _posts)
+            if (item.id != post.id && item.engagementId != post.engagementId)
+              item,
+        ];
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
+  }
+
+  List<TravelPost> get _visiblePosts {
+    final filter = _postFilter;
+    if (filter == null) return _posts;
+    return [for (final post in _posts) if (post.visibility == filter) post];
+  }
+
+  List<_GalleryItem> get _photos {
+    final items = <_GalleryItem>[
+      for (final story in _stories)
+        if (story.mediaUrl.isNotEmpty)
+          _GalleryItem(
+            url: story.mediaUrl,
+            isVideo: story.isVideo,
+            story: story,
+          ),
+      for (final post in _posts)
+        for (final item in post.media)
+          if (item.url.isNotEmpty)
+            _GalleryItem(url: item.url, isVideo: item.isVideo),
+    ];
+    return items;
+  }
+
+  List<_GalleryItem> get _stillPhotos => [
+    for (final item in _photos)
+      if (!item.isVideo) item,
+  ];
+
+  List<_GalleryItem> get _reels => [
+    for (final item in _photos)
+      if (item.isVideo) item,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    return DefaultTabController(
+      length: 6,
+      child: Scaffold(
+        body: NestedScrollView(
+          headerSliverBuilder: (context, inner) => [
+            SliverAppBar(
+              pinned: true,
+              title: Text(_profile.shortName),
+              actions: [
+                IconButton(
+                  tooltip: 'ပိုမို',
+                  onPressed: _more,
+                  icon: const Icon(Icons.more_horiz),
+                ),
+              ],
+            ),
+            SliverToBoxAdapter(child: _header()),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PinnedTabBar(
+                TabBar(
+                  labelColor: Brand.terracotta,
+                  unselectedLabelColor: _muted,
+                  indicatorColor: Brand.terracotta,
+                  indicatorWeight: 3,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: [
+                    const Tab(text: 'မှတ်တမ်း'),
+                    const Tab(text: 'အကြောင်း'),
+                    Tab(text: 'Travel Clips ${_reels.length}'),
+                    Tab(text: 'ပုံများ ${_stillPhotos.length}'),
+                    Tab(text: 'ခရီးထွက် ${_events.length}'),
+                    const Tab(text: 'ကိုယ်ရေး'),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          body: TabBarView(
+            children: [
+              _postsTab(),
+              _aboutTab(),
+              _reelsTab(),
+              _photosTab(),
+              _eventsTab(),
+              _bioTab(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header() {
+    final cover = ProfilePhoto.provider(_profile.coverUrl);
+    final avatar = ProfilePhoto.provider(_profile.avatarUrl);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 236,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 180,
+                child: GestureDetector(
+                  onTap: _pickCover,
+                  child: ColoredBox(
+                    color: const Color(0xFF3A3B3C),
+                    child: cover == null
+                        ? const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFF4B4F56), Color(0xFF242526)],
+                              ),
+                            ),
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.photo_camera_outlined,
+                                    color: Colors.white,
+                                    size: 32,
+                                  ),
+                                  SizedBox(height: 8),
+                                  Text(
+                                    'Cover photo ထည့်မည်',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : Image(
+                            image: cover,
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            height: double.infinity,
+                          ),
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 12,
+                top: 128,
+                child: FilledButton.tonalIcon(
+                  onPressed: _busy ? null : _pickCover,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: Colors.black,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: const Icon(Icons.camera_alt, size: 16),
+                  label: Text(cover == null ? 'Cover ထည့်မည်' : 'Cover ပြင်မည်'),
+                ),
+              ),
+              Positioned(
+                left: 16,
+                top: 112,
+                child: Stack(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: _stories.isEmpty
+                            ? null
+                            : Border.all(color: Brand.terracotta, width: 3),
+                      ),
+                      child: GestureDetector(
+                        onTap: _stories.isEmpty
+                            ? null
+                            : () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      StoryViewerPage(stories: _stories),
+                                ),
+                              ),
+                        child: CircleAvatar(
+                          radius: 72,
+                          backgroundColor: const Color(0xFFCCD0D5),
+                          backgroundImage: avatar,
+                          child: avatar == null
+                              ? Text(
+                                  _profile.shortName.characters.first,
+                                  style: const TextStyle(
+                                    fontSize: 40,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : null,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 4,
+                      bottom: 4,
+                      child: _camButton(onTap: _pickAvatar),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _profile.shortName,
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  height: 1.15,
+                ),
+              ),
+              if (_profile.handle.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    _profile.handle,
+                    style: const TextStyle(color: _muted, fontSize: 15),
+                  ),
+                ),
+              if (_friends.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: InkWell(
+                    onTap: _openFriendsGrid,
+                    child: Text(
+                      'သူငယ်ချင်း ${_friends.length} ဦး',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: InkWell(
+                  onTap: _editBio,
+                  child: _profile.bio.isEmpty
+                      ? const Text(
+                          'ကိုယ်ရေး ထည့်မည်',
+                          style: TextStyle(
+                            color: Brand.terracotta,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                      : Text(
+                          _profile.bio,
+                          style: const TextStyle(fontSize: 15),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: _addStory,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Brand.terracotta,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Story ထည့်မည်'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.tonal(
+                      onPressed: _editProfile,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _chipGrey,
+                        foregroundColor: Colors.black,
+                      ),
+                      child: const Text('ပရိုဖိုင် ပြင်မည်'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+      ],
+    );
+  }
+
+  Widget _camButton({required VoidCallback onTap}) {
+    return Material(
+      color: _chipGrey,
+      shape: const CircleBorder(),
+      elevation: 1,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: _busy ? null : onTap,
+        child: const Padding(
+          padding: EdgeInsets.all(8),
+          child: Icon(Icons.camera_alt, size: 18),
+        ),
+      ),
+    );
+  }
+
+  Widget _postsTab() {
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          child: Material(
+            color: Colors.white,
+            elevation: 0.4,
+            borderRadius: BorderRadius.circular(8),
+            child: InkWell(
+              onTap: _compose,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 20,
+                      backgroundImage: ProfilePhoto.provider(_profile.avatarUrl),
+                      child: ProfilePhoto.provider(_profile.avatarUrl) == null
+                          ? Text(_profile.shortName.characters.first)
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'လည်ပတ်ကောင်းတဲ့ နေရာ မျှဝေမည်',
+                        style: TextStyle(color: _muted, fontSize: 16),
+                      ),
+                    ),
+                    IconButton(
+                      color: const Color(0xFF45BD62),
+                      onPressed: _compose,
+                      icon: const Icon(Icons.photo_library_outlined),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const StoryPublishBanner(),
+        StoryStrip(stories: _stories, onChanged: _load),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+          child: Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: Text('အားလုံး (${_posts.length})'),
+                selected: _postFilter == null,
+                onSelected: (_) => setState(() => _postFilter = null),
+              ),
+              for (final item in PostVisibility.values)
+                ChoiceChip(
+                  avatar: Icon(item.icon, size: 16),
+                  label: Text(
+                    '${item.label} (${_posts.where((post) => post.visibility == item).length})',
+                  ),
+                  selected: _postFilter == item,
+                  onSelected: (_) => setState(() => _postFilter = item),
+                ),
+            ],
+          ),
+        ),
+        if (_friends.isNotEmpty) _friendsPreview(),
+        if (_introTiles().isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Card(
+              margin: EdgeInsets.zero,
+              elevation: 0.4,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'မိတ်ဆက်',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ..._introTiles(),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: _editProfile,
+                        child: const Text('အကြောင်းအရာ ပြင်မည်'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (_visiblePosts.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(
+              child: Text(
+                'လည်ပတ်ကောင်းတဲ့ နေရာကို မျှဝေပါ။',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Column(
+              children: [
+                for (final post in _visiblePosts)
+                  TravelPostCard(
+                    key: ValueKey(post.engagementId),
+                    post: post,
+                    compact: true,
+                    onEdit: () => _editPost(post),
+                    onDelete: () => _deletePost(post),
+                    onLike: () => _like(post),
+                    onReact: (reaction) => _like(post, reaction),
+                    onComment: () => _comment(post),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _friendsPreview() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Card(
+        margin: EdgeInsets.zero,
+        elevation: 0.4,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'သူငယ်ချင်းများ',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _openFriendsGrid,
+                    child: const Text('အားလုံး'),
+                  ),
+                ],
+              ),
+              Text(
+                '${_friends.length} ဦး',
+                style: const TextStyle(color: _muted),
+              ),
+              const SizedBox(height: 10),
+              GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: 3,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 0.78,
+                children: [
+                  for (final item in _friends.take(6)) _friendTile(item.peer),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openFriendsGrid() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('သူငယ်ချင်းများ')),
+          body: _friendsTab(),
+        ),
+      ),
+    );
+    if (mounted) _load();
+  }
+
+  Widget _friendsTab() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            'သူငယ်ချင်း ${_friends.length} ဦး',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+          trailing: TextButton(
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const FriendsPage()),
+              );
+              if (mounted) _load();
+            },
+            child: const Text('ရှာမည် / ထည့်မည်'),
+          ),
+        ),
+        if (_friends.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 24),
+            child: Center(child: Text('သူငယ်ချင်း မရှိသေးပါ။')),
+          )
+        else
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 3,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 0.72,
+            children: [
+              for (final item in _friends) _friendTile(item.peer),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _friendTile(SocialUser user) {
+    final avatar = ProfilePhoto.provider(user.avatarUrl);
+    return Column(
+      children: [
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: ColoredBox(
+              color: const Color(0xFFCCD0D5),
+              child: avatar == null
+                  ? Center(
+                      child: Text(
+                        user.initial,
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    )
+                  : Image(
+                      image: avatar,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                    ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          user.displayName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+        ),
+      ],
+    );
+  }
+
+  Widget _aboutTab() {
+    final tiles = _introTiles();
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'အကြောင်း',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 12),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.info_outline),
+          title: Text(
+            _profile.bio.isEmpty ? 'ကိုယ်ရေး မထည့်ရသေးပါ' : _profile.bio,
+          ),
+          subtitle: const Text('ကိုယ်ရေး'),
+          trailing: IconButton(
+            onPressed: _editBio,
+            icon: const Icon(Icons.edit_outlined),
+          ),
+        ),
+        if (tiles.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('အလုပ်၊ မြို့ စသည် မထည့်ရသေးပါ။'),
+          )
+        else
+          ...tiles,
+        const SizedBox(height: 12),
+        FilledButton.tonal(
+          onPressed: _editProfile,
+          child: const Text('အချက်အလက် ပြင်မည်'),
+        ),
+        if (!_settings.isLoggedIn) ...[
+          const SizedBox(height: 16),
+          const Text('Server သို့ ပို့စ်တင်ရန် အကောင့်ဝင်ပါ။'),
+          TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SignupPage()),
+            ),
+            child: const Text('အကောင့်ဝင်မည်'),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _photosTab() {
+    final photos = _stillPhotos;
+    if (photos.isEmpty) {
+      return const Center(child: Text('ဓာတ်ပုံ မရှိသေးပါ။'));
+    }
+    return GridView.builder(
+      padding: const EdgeInsets.all(4),
+      itemCount: photos.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        mainAxisSpacing: 2,
+        crossAxisSpacing: 2,
+      ),
+      itemBuilder: (context, index) {
+        final item = photos[index];
+        final image = ProfilePhoto.provider(item.url);
+        return InkWell(
+          onTap: () => _openPhoto(item),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(
+                color: const Color(0xFFCCD0D5),
+                child: image == null || item.isVideo
+                    ? Icon(
+                        item.isVideo ? Icons.videocam : Icons.image,
+                        color: Colors.white70,
+                      )
+                    : Image(image: image, fit: BoxFit.cover),
+              ),
+              if (item.isVideo)
+                const Center(
+                  child: Icon(Icons.play_circle, color: Colors.white, size: 36),
+                ),
+              if (item.story != null)
+                const Positioned(
+                  left: 6,
+                  bottom: 6,
+                  child: Text(
+                    'Story',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _reelsTab() {
+    final reels = _reels;
+    if (reels.isEmpty) {
+      return const Center(child: Text('Travel Clips မရှိသေးပါ။'));
+    }
+    return GridView.builder(
+      padding: const EdgeInsets.all(4),
+      itemCount: reels.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 4,
+        crossAxisSpacing: 4,
+        childAspectRatio: 9 / 16,
+      ),
+      itemBuilder: (context, index) {
+        final item = reels[index];
+        return InkWell(
+          onTap: () => _openPhoto(item),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: ColoredBox(
+              color: Colors.black,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  MediaFill(url: item.url, isVideo: true),
+                  const Center(
+                    child: Icon(Icons.play_circle, color: Colors.white, size: 44),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _eventsTab() {
+    if (_events.isEmpty) {
+      return const Center(child: Text('ခရီးစဉ် / ပွဲ မရှိသေးပါ။'));
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+      itemCount: _events.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final log = _events[index];
+        final ended = log.endedAt ?? log.startedAt;
+        return Card(
+          elevation: 0.4,
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: Brand.terracotta,
+              child: Icon(log.mode.icon, color: Colors.white),
+            ),
+            title: Text(
+              log.routeName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              '${ended.year}-${ended.month.toString().padLeft(2, '0')}-${ended.day.toString().padLeft(2, '0')}  ·  ${TripLog.formatKm(log.distanceMeters)}  ·  ${TripLog.formatClock(log.movingDurationAt(ended))}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => TripLogDetailPage(
+                  log: log,
+                  route: TravelRoute(
+                    id: log.routeId,
+                    name: log.routeName,
+                    description: '',
+                    placeIds: const [],
+                  ),
+                  data: _data,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _bioTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'ကိုယ်ရေး',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 12),
+        if (_profile.bio.isEmpty)
+          const Text('မိမိအကြောင်း မရေးရသေးပါ။')
+        else
+          Text(_profile.bio, style: const TextStyle(fontSize: 16, height: 1.4)),
+        const SizedBox(height: 16),
+        FilledButton.tonalIcon(
+          onPressed: _editBio,
+          icon: const Icon(Icons.edit_outlined),
+          label: Text(_profile.bio.isEmpty ? 'ကိုယ်ရေး ထည့်မည်' : 'ကိုယ်ရေး ပြင်မည်'),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openPhoto(_GalleryItem item) async {
+    if (item.story != null) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => StoryViewerPage(stories: _stories),
+        ),
+      );
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(backgroundColor: Colors.black),
+          body: Center(
+            child: MediaFill(url: item.url, isVideo: item.isVideo, autoplay: true),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _introTiles() {
+    final tiles = <Widget>[];
+    if (_profile.occupation.isNotEmpty) {
+      tiles.add(
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.work_outline),
+          title: Text(_profile.occupation),
+          subtitle: const Text('အလုပ်အကိုင်'),
+        ),
+      );
+    }
+    if (_profile.city.isNotEmpty) {
+      tiles.add(
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.home_outlined),
+          title: Text('${_profile.city} တွင် နေသည်'),
+        ),
+      );
+    }
+    final from = [
+      if (_profile.region.isNotEmpty) _profile.region,
+      if (_profile.country.isNotEmpty) _profile.country,
+    ].join(', ');
+    if (from.isNotEmpty) {
+      tiles.add(
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.location_on_outlined),
+          title: Text('$from မှ'),
+        ),
+      );
+    }
+    if (_profile.gender.isNotEmpty) {
+      tiles.add(
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.person_outline),
+          title: Text(_genderLabel(_profile.gender)),
+        ),
+      );
+    }
+    return tiles;
+  }
+
+  String _genderLabel(String raw) => switch (raw) {
+    'male' => 'ကျား',
+    'female' => 'မ',
+    'other' => 'အခြား',
+    _ => raw,
+  };
+
+  Future<void> _openAccounts({bool fromLogout = false}) async {
+    await _settings.rememberAccount(avatarUrl: _profile.avatarUrl);
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AccountChangePage(fromLogout: fromLogout),
+      ),
+    );
+  }
+
+  Future<void> _more() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.group_outlined),
+              title: const Text('သူငယ်ချင်းများ'),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const FriendsPage()),
+                );
+              },
+            ),
+            if (_settings.isLoggedIn)
+              ListTile(
+                leading: const Icon(Icons.storefront_outlined),
+                title: const Text('လုပ်ငန်း Page'),
+                onTap: () {
+                  Navigator.pop(context);
+                  openPagesApp(context);
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('ပရိုဖိုင် ပြင်မည်'),
+              onTap: () {
+                Navigator.pop(context);
+                _editProfile();
+              },
+            ),
+            if (_settings.isLoggedIn) ...[
+              ListTile(
+                leading: const Icon(Icons.sync_alt),
+                title: const Text('အကောင့်ပြောင်းမည်'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openAccounts();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.logout),
+                title: const Text('ထွက်မည်'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openAccounts(fromLogout: true);
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GalleryItem {
+  const _GalleryItem({
+    required this.url,
+    this.isVideo = false,
+    this.story,
+  });
+
+  final String url;
+  final bool isVideo;
+  final StoryItem? story;
+}
+
+class _PinnedTabBar extends SliverPersistentHeaderDelegate {
+  _PinnedTabBar(this.tabBar);
+  final TabBar tabBar;
+
+  @override
+  double get minExtent => tabBar.preferredSize.height;
+  @override
+  double get maxExtent => tabBar.preferredSize.height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      elevation: overlapsContent ? 1 : 0,
+      child: tabBar,
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _PinnedTabBar oldDelegate) =>
+      tabBar != oldDelegate.tabBar;
+}
+
+class _EditProfilePage extends StatefulWidget {
+  const _EditProfilePage({required this.profile});
+  final UserProfileData profile;
+
+  @override
+  State<_EditProfilePage> createState() => _EditProfilePageState();
+}
+
+class _EditProfilePageState extends State<_EditProfilePage> {
+  final _settings = AppSettings.instance;
+  late final _displayName = TextEditingController(
+    text: widget.profile.displayName,
+  );
+  late final _username = TextEditingController(text: widget.profile.username);
+  late final _bio = TextEditingController(text: widget.profile.bio);
+  late final _city = TextEditingController(text: widget.profile.city);
+  late final _region = TextEditingController(text: widget.profile.region);
+  late final _country = TextEditingController(text: widget.profile.country);
+  late final _occupation = TextEditingController(
+    text: widget.profile.occupation,
+  );
+  final _currentPassword = TextEditingController();
+  final _newPassword = TextEditingController();
+  late String _gender = widget.profile.gender;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _displayName.dispose();
+    _username.dispose();
+    _bio.dispose();
+    _city.dispose();
+    _region.dispose();
+    _country.dispose();
+    _occupation.dispose();
+    _currentPassword.dispose();
+    _newPassword.dispose();
+    super.dispose();
+  }
+
+  UserProfileData _draft() => widget.profile.copyWith(
+    displayName: _displayName.text,
+    username: _username.text,
+    bio: _bio.text,
+    city: _city.text,
+    region: _region.text,
+    country: _country.text,
+    occupation: _occupation.text,
+    gender: _gender,
+  );
+
+  Future<void> _save() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final saved = await SocialService.instance.saveProfile(_draft());
+      if (!mounted) return;
+      Navigator.of(context).pop(saved);
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _changePassword() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ApiClient.instance.changePassword(
+        currentPassword: _currentPassword.text,
+        newPassword: _newPassword.text,
+      );
+      _currentPassword.clear();
+      _newPassword.clear();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('စကားဝှက် ပြောင်းပြီးပါပြီ။')),
+      );
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('ပရိုဖိုင် ပြင်မည်'),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : _save,
+            child: const Text('သိမ်းမည်'),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (_busy) const LinearProgressIndicator(),
+          TextField(
+            controller: _displayName,
+            decoration: const InputDecoration(
+              labelText: 'အမည်',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _username,
+            decoration: const InputDecoration(
+              labelText: 'Username',
+              hintText: 'a-z, 0-9, _',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _bio,
+            maxLines: 4,
+            maxLength: 500,
+            decoration: const InputDecoration(
+              labelText: 'မိတ်ဆက်',
+              hintText: 'မိမိအကြောင်း ရေးပါ',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _gender.isEmpty ? null : _gender,
+            decoration: const InputDecoration(
+              labelText: 'ကျား / မ',
+              border: OutlineInputBorder(),
+            ),
+            items: const [
+              DropdownMenuItem(value: 'male', child: Text('ကျား')),
+              DropdownMenuItem(value: 'female', child: Text('မ')),
+              DropdownMenuItem(value: 'other', child: Text('အခြား')),
+            ],
+            onChanged: (value) => setState(() => _gender = value ?? ''),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _occupation,
+            decoration: const InputDecoration(
+              labelText: 'အလုပ်အကိုင်',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _city,
+            decoration: const InputDecoration(
+              labelText: 'မြို့',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _region,
+            decoration: const InputDecoration(
+              labelText: 'တိုင်း / ပြည်နယ်',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _country,
+            decoration: const InputDecoration(
+              labelText: 'နိုင်ငံ',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          if (_settings.isLoggedIn && !_settings.isGoogleAccount) ...[
+            const Divider(height: 40),
+            const Text(
+              'စကားဝှက်',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _currentPassword,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'လက်ရှိ စကားဝှက်',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _newPassword,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'စကားဝှက် အသစ် (၈ လုံးနှင့်အထက်)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: _busy ? null : _changePassword,
+              child: const Text('စကားဝှက် ပြောင်းမည်'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,389 @@
+import 'package:bagan_pilgrimage/models/travel_post.dart';
+import 'package:bagan_pilgrimage/models/trip_video.dart';
+import 'package:bagan_pilgrimage/models/user_profile.dart';
+import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/app_settings.dart';
+import 'package:bagan_pilgrimage/services/journey_store.dart';
+import 'package:bagan_pilgrimage/services/journey_sync.dart';
+import 'package:bagan_pilgrimage/services/profile_photo.dart';
+
+class SocialService {
+  SocialService._();
+  static final SocialService instance = SocialService._();
+
+  final _api = ApiClient.instance;
+  final _settings = AppSettings.instance;
+
+  Future<UserProfileData> loadProfile() async {
+    final local = (await JourneyStore.loadApp()).profile;
+    if (!_settings.isLoggedIn) return local;
+    try {
+      final remote = await _api.getProfile();
+      final merged = remote.copyWith(
+        avatarUrl: ProfilePhoto.preferLocalFile(
+          local.avatarUrl,
+          remote.avatarUrl,
+        ),
+        coverUrl: ProfilePhoto.preferLocalFile(
+          local.coverUrl,
+          remote.coverUrl,
+        ),
+      );
+      await JourneyStore.saveProfile(merged);
+      if (merged.displayName.trim().isNotEmpty) {
+        await _settings.setSession(
+          token: _settings.authToken,
+          email: _settings.authEmail,
+          name: merged.displayName,
+        );
+      }
+      return merged;
+    } catch (_) {
+      return local;
+    }
+  }
+
+  Future<UserProfileData> saveProfile(UserProfileData profile) async {
+    final saved = await JourneyStore.saveProfile(profile);
+    if (!_settings.isLoggedIn) return saved;
+    final apiAvatar = await ProfilePhoto.toApiUrl(profile.avatarUrl);
+    final apiCover = await ProfilePhoto.toApiUrl(profile.coverUrl);
+    if (profile.coverUrl.isNotEmpty &&
+        !profile.coverUrl.startsWith('http') &&
+        !profile.coverUrl.startsWith('data:') &&
+        apiCover == null) {
+      throw Exception('Cover ပုံကို server သို့ မတင်နိုင်ပါ။');
+    }
+    final remote = await _api.patchProfile(
+      saved.copyWith(
+        avatarUrl: apiAvatar ?? '',
+        coverUrl: apiCover ?? '',
+      ),
+    );
+    await JourneyStore.saveProfile(
+      saved.copyWith(
+        displayName: remote.displayName.isNotEmpty
+            ? remote.displayName
+            : saved.displayName,
+        username: remote.username.isNotEmpty
+            ? remote.username
+            : saved.username,
+      ),
+    );
+    await _settings.setSession(
+      token: _settings.authToken,
+      email: _settings.authEmail,
+      name: remote.displayName,
+    );
+    return saved;
+  }
+
+  Future<List<TravelPost>> friendsPosts() async {
+    if (!_settings.isLoggedIn) return const [];
+    try {
+      return await _api.friendsFeed();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<TravelPost> react(TravelPost post, {String reaction = '👍'}) async {
+    if (post.liked && post.reaction == reaction) {
+      return toggleLike(post, reaction: reaction);
+    }
+    if (post.liked) {
+      final next = post.copyWith(reaction: reaction);
+      await _remember(next);
+      return next;
+    }
+    return toggleLike(post, reaction: reaction);
+  }
+
+  Future<TravelPost> toggleLike(TravelPost post, {String reaction = '👍'}) async {
+    final id = post.engagementId;
+    final liked = post.liked;
+    if (_settings.isLoggedIn && id.isNotEmpty) {
+      try {
+        if (liked) {
+          await _api.unlikeTrip(id);
+        } else {
+          await _api.likeTrip(id);
+        }
+      } catch (_) {}
+    }
+    final next = post.copyWith(
+      liked: !liked,
+      likeCount: (post.likeCount + (liked ? -1 : 1)).clamp(0, 999999),
+      reaction: liked ? '' : reaction,
+    );
+    await _remember(next);
+    return next;
+  }
+
+  Future<void> _remember(TravelPost post) async {
+    final id = post.engagementId;
+    if (id.isEmpty) return;
+    await _settings.setPostReaction(id, post.liked ? post.reaction : '');
+    await JourneyStore.touchPost(post);
+  }
+
+  TravelPost applyMyReaction(TravelPost post) {
+    final stored = _settings.postReactions[post.engagementId];
+    if (stored == null) {
+      if (post.liked && post.reaction.isEmpty) {
+        return post.copyWith(reaction: '👍');
+      }
+      return post;
+    }
+    final liked = stored.isNotEmpty;
+    return post.copyWith(
+      liked: liked,
+      reaction: stored,
+      likeCount: liked && post.likeCount < 1 ? 1 : post.likeCount,
+    );
+  }
+
+  List<TravelPost> applyMyReactions(List<TravelPost> posts) => [
+    for (final post in posts) applyMyReaction(post),
+  ];
+
+  Future<List<TravelPost>> allPosts() async {
+    final app = await JourneyStore.loadApp();
+    final online = await JourneySync.refreshOnline();
+    if (!online) {
+      return applyMyReactions(
+        _merge(app.cachedFeed, app.posts, publicOnly: false),
+      );
+    }
+    List<TravelPost> public = const [];
+    List<TravelPost> friends = const [];
+    List<TravelPost> mine = const [];
+    try {
+      public = await _api.publicFeed();
+    } catch (_) {}
+    if (_settings.isLoggedIn) {
+      try {
+        friends = await _api.friendsFeed();
+      } catch (_) {}
+      try {
+        mine = await _api.myTrips();
+      } catch (_) {}
+    }
+    final remote = _merge(
+      [...public, ...friends, ...mine],
+      const [],
+      publicOnly: false,
+    );
+    if (remote.isNotEmpty) {
+      await JourneyStore.saveCachedFeed(remote);
+    }
+    return applyMyReactions(
+      _merge(
+        remote.isEmpty ? app.cachedFeed : remote,
+        app.posts,
+        publicOnly: false,
+      ),
+    );
+  }
+
+  Future<List<TravelPost>> publicPosts() async {
+    return allPosts();
+  }
+
+  Future<List<TravelPost>> videoPosts({required bool following}) async {
+    if (following) {
+      return [
+        for (final post in await friendsPosts())
+          if (post.displayPath.length >= 2) post,
+      ];
+    }
+    final posts = [
+      for (final post in await allPosts())
+        if (post.displayPath.length >= 2) post,
+    ];
+    final seen = {
+      for (final post in posts)
+        if (post.tripLogId != null && post.tripLogId!.isNotEmpty)
+          post.tripLogId!,
+    };
+    final app = await JourneyStore.loadApp();
+    final extras = <TravelPost>[];
+    for (final journey in app.cities.values) {
+      for (final log in journey.tripLogs) {
+        if (log.isOpen || log.track.length < 2) continue;
+        if (seen.contains(log.id)) continue;
+        extras.add(
+          TripVideoSource.fromLog(
+            log,
+            profile: app.profile,
+            authorId: _settings.authUserId,
+          ).toPost(),
+        );
+      }
+    }
+    extras.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return [...extras, ...posts];
+  }
+
+  Future<List<TravelPost>> myTimeline() async {
+    final app = await JourneyStore.loadApp();
+    final uid = _settings.authUserId;
+    List<TravelPost> remote = const [];
+    if (_settings.isLoggedIn) {
+      try {
+        remote = await _api.myTrips();
+      } catch (_) {}
+    }
+    final local = [
+      for (final post in app.posts)
+        if (!post.fromServer && post.ownedBy(uid)) post,
+    ];
+    return applyMyReactions(_merge(remote, local, publicOnly: false));
+  }
+
+  Future<List<TravelPost>> privateTimeline() async {
+    final app = await JourneyStore.loadApp();
+    final mine = [
+      for (final post in app.posts)
+        if (!post.fromServer && post.visibility == PostVisibility.private) post,
+    ];
+    List<TravelPost> remote = const [];
+    if (_settings.isLoggedIn) {
+      try {
+        remote = [
+          for (final post in await _api.myTrips())
+            if (post.visibility == PostVisibility.private) post,
+        ];
+      } catch (_) {}
+    }
+    return applyMyReactions(_merge(remote, mine, publicOnly: false));
+  }
+
+  Future<TravelPost> publish(TravelPost post) async {
+    var saved = await JourneyStore.upsertPost(post);
+    if (_settings.isLoggedIn) {
+      try {
+        final serverId = await _api.publishTrip(saved);
+        saved = saved.copyWith(
+          serverTripId: serverId,
+          fromServer: true,
+          authorId: _settings.authUserId,
+        );
+        await JourneyStore.upsertPost(saved);
+      } catch (_) {}
+    }
+    return saved;
+  }
+
+  Future<TravelPost> updatePost(TravelPost post) async {
+    final saved = await JourneyStore.upsertPost(post);
+    final id = saved.engagementId;
+    if (_settings.isLoggedIn && saved.fromServer && id.isNotEmpty) {
+      try {
+        await _api.updatePost(
+          tripId: id,
+          title: saved.title,
+          caption: saved.caption,
+          visibility: saved.visibility.apiValue,
+        );
+        for (final item in saved.media.where((media) => media.id.isEmpty)) {
+          await _api.addTripMedia(id, item);
+        }
+      } catch (_) {}
+    }
+    return saved;
+  }
+
+  Future<void> deletePost(TravelPost post) async {
+    final ids = <String>{
+      post.id,
+      post.engagementId,
+      if (post.serverTripId != null && post.serverTripId!.isNotEmpty)
+        post.serverTripId!,
+    }..removeWhere((id) => id.isEmpty);
+    if (_settings.isLoggedIn && ids.isNotEmpty) {
+      Object? lastError;
+      var removed = !post.fromServer && post.serverTripId == null;
+      for (final id in ids) {
+        try {
+          await _api.deleteTrip(id);
+          removed = true;
+          break;
+        } catch (error) {
+          lastError = error;
+          if (error is ApiException && error.statusCode == 404) {
+            removed = true;
+            break;
+          }
+        }
+      }
+      if (!removed && lastError != null) throw lastError;
+    }
+    for (final id in ids) {
+      await JourneyStore.deletePost(id);
+    }
+  }
+
+  Future<void> flushPending() async {
+    if (!_settings.isLoggedIn) return;
+    final app = await JourneyStore.loadApp();
+    for (final post in app.posts) {
+      if (!post.needsSync) continue;
+      try {
+        final serverId = await _api.publishTrip(post);
+        await JourneyStore.upsertPost(
+          post.copyWith(serverTripId: serverId, fromServer: true),
+        );
+      } catch (_) {}
+    }
+  }
+
+  Future<void> syncPosts() async {
+    if (!_settings.isLoggedIn) return;
+    await flushPending();
+    List<TravelPost> public = const [];
+    List<TravelPost> friends = const [];
+    List<TravelPost> mine = const [];
+    try {
+      public = await _api.publicFeed();
+    } catch (_) {}
+    try {
+      friends = await _api.friendsFeed();
+    } catch (_) {}
+    try {
+      mine = await _api.myTrips();
+    } catch (_) {}
+    await JourneyStore.saveCachedFeed(
+      _merge([...public, ...friends, ...mine], const [], publicOnly: false),
+    );
+  }
+
+  List<TravelPost> _merge(
+    List<TravelPost> remote,
+    List<TravelPost> local, {
+    required bool publicOnly,
+  }) {
+    final seen = <String>{};
+    final merged = <TravelPost>[];
+    void add(TravelPost post) {
+      if (publicOnly && !post.isPublic) return;
+      final keys = [
+        post.id,
+        if (post.serverTripId != null && post.serverTripId!.isNotEmpty)
+          post.serverTripId!,
+      ];
+      if (keys.any(seen.contains)) return;
+      seen.addAll(keys);
+      merged.add(post);
+    }
+
+    for (final post in remote) {
+      add(post);
+    }
+    for (final post in local) {
+      add(post);
+    }
+    merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return merged;
+  }
+}

@@ -1,0 +1,302 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:bagan_pilgrimage/models/travel_post.dart';
+import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/journey_sync.dart';
+
+enum StoryPublishStatus { queued, uploading, failed, done }
+
+class StoryPublishJob {
+  StoryPublishJob({
+    required this.id,
+    required this.filePath,
+    required this.isVideo,
+    required this.caption,
+    required this.visibility,
+    this.status = StoryPublishStatus.queued,
+    this.error,
+  });
+
+  final String id;
+  final String filePath;
+  final bool isVideo;
+  final String caption;
+  final String visibility;
+  StoryPublishStatus status;
+  String? error;
+
+  bool get isActive =>
+      status == StoryPublishStatus.queued ||
+      status == StoryPublishStatus.uploading;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'filePath': filePath,
+    'isVideo': isVideo,
+    'caption': caption,
+    'visibility': visibility,
+    'status': status.name,
+    'error': error,
+  };
+
+  factory StoryPublishJob.fromJson(Map<String, dynamic> json) =>
+      StoryPublishJob(
+        id: json['id']?.toString() ?? '',
+        filePath: json['filePath']?.toString() ?? '',
+        isVideo: json['isVideo'] == true,
+        caption: json['caption']?.toString() ?? '',
+        visibility: json['visibility']?.toString() ?? 'FRIENDS',
+        status: StoryPublishStatus.values.firstWhere(
+          (item) => item.name == json['status']?.toString(),
+          orElse: () => StoryPublishStatus.queued,
+        ),
+        error: json['error']?.toString(),
+      );
+}
+
+class StoryPublishQueue extends ChangeNotifier {
+  StoryPublishQueue._();
+  static final StoryPublishQueue instance = StoryPublishQueue._();
+
+  static const _prefsKey = 'story_publish_queue';
+
+  final List<StoryPublishJob> jobs = [];
+  String? lastMessage;
+  bool lastFailed = false;
+  bool _pumping = false;
+  bool _netHooked = false;
+
+  StoryPublishJob? get current {
+    for (final job in jobs) {
+      if (job.status == StoryPublishStatus.uploading) return job;
+    }
+    for (final job in jobs) {
+      if (job.status == StoryPublishStatus.queued) return job;
+    }
+    return null;
+  }
+
+  List<StoryPublishJob> get failed => [
+    for (final job in jobs)
+      if (job.status == StoryPublishStatus.failed) job,
+  ];
+
+  bool get isBusy => current != null;
+
+  Future<void> restore() async {
+    _hookNetwork();
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_prefsKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      jobs
+        ..clear()
+        ..addAll([
+          for (final item in decoded)
+            if (item is Map)
+              StoryPublishJob.fromJson(Map<String, dynamic>.from(item)),
+        ]);
+      for (final job in jobs) {
+        if (job.status == StoryPublishStatus.uploading) {
+          job.status = StoryPublishStatus.queued;
+        }
+      }
+      notifyListeners();
+    } catch (_) {
+      return;
+    }
+    unawaited(pump());
+  }
+
+  void _hookNetwork() {
+    if (_netHooked) return;
+    _netHooked = true;
+    var wasOnline = JourneySync.online;
+    JourneySync.instance.addListener(() {
+      final online = JourneySync.online;
+      final recovered = online && !wasOnline;
+      wasOnline = online;
+      if (!recovered) return;
+      _requeueInternetFailures();
+      unawaited(pump());
+    });
+  }
+
+  void _requeueInternetFailures() {
+    for (final job in jobs) {
+      if (job.status != StoryPublishStatus.failed) continue;
+      if (!(job.error ?? '').contains('Internet')) continue;
+      job.status = StoryPublishStatus.queued;
+      job.error = null;
+    }
+  }
+
+  Future<void> enqueue({
+    required PostMedia media,
+    String caption = '',
+    String visibility = 'FRIENDS',
+  }) async {
+    final path = await _copyOutgoing(media);
+    jobs.add(
+      StoryPublishJob(
+        id: 'story-${DateTime.now().microsecondsSinceEpoch}',
+        filePath: path,
+        isVideo: media.isVideo,
+        caption: caption,
+        visibility: visibility,
+      ),
+    );
+    lastMessage = 'Story နောက်ကွယ်မှ တင်နေပါသည်။';
+    lastFailed = false;
+    _hookNetwork();
+    await _persist();
+    notifyListeners();
+    unawaited(pump());
+  }
+
+  Future<void> retryFailed() async {
+    var changed = false;
+    for (final job in jobs) {
+      if (job.status != StoryPublishStatus.failed) continue;
+      job.status = StoryPublishStatus.queued;
+      job.error = null;
+      changed = true;
+    }
+    if (!changed) return;
+    lastMessage = 'Story ပြန်တင်နေပါသည်။';
+    lastFailed = false;
+    await _persist();
+    notifyListeners();
+    unawaited(pump());
+  }
+
+  Future<void> pump() async {
+    if (_pumping) return;
+    _pumping = true;
+    try {
+      while (true) {
+        StoryPublishJob? next;
+        for (final job in jobs) {
+          if (job.status == StoryPublishStatus.queued) {
+            next = job;
+            break;
+          }
+        }
+        if (next == null) break;
+        await _upload(next);
+      }
+    } finally {
+      _pumping = false;
+    }
+  }
+
+  Future<void> _upload(StoryPublishJob job) async {
+    job.status = StoryPublishStatus.uploading;
+    job.error = null;
+    lastMessage = 'Story တင်နေပါသည်…';
+    lastFailed = false;
+    notifyListeners();
+    try {
+      if (!File(job.filePath).existsSync()) {
+        throw ApiException('Story ဖိုင် မရှိတော့ပါ။ ပြန်ရွေးပါ။');
+      }
+      await JourneySync.refreshOnline();
+      if (!JourneySync.online) {
+        throw ApiException('Internet ပြတ်နေလို့ Story မတင်ရသေးပါ။');
+      }
+      final uploaded = await ApiClient.instance.uploadStoryMedia(
+        filePath: job.filePath,
+        isVideo: job.isVideo,
+      );
+      await ApiClient.instance.createStory(
+        mediaUrl: uploaded.mediaUrl,
+        isVideo: uploaded.isVideo,
+        caption: job.caption,
+        visibility: job.visibility,
+      );
+      job.status = StoryPublishStatus.done;
+      lastMessage = 'Story တင်ပြီးပါပြီ။';
+      lastFailed = false;
+      jobs.removeWhere((item) => item.id == job.id);
+      unawaited(_deleteFile(job.filePath));
+    } catch (error) {
+      job.status = StoryPublishStatus.failed;
+      job.error = _friendly(error);
+      lastMessage = job.error;
+      lastFailed = true;
+    }
+    await _persist();
+    notifyListeners();
+  }
+
+  String _friendly(Object error) {
+    final raw = error.toString().replaceFirst('Exception: ', '');
+    final lower = raw.toLowerCase();
+    if (lower.contains('not found') || lower.contains('404')) {
+      return 'Story တင်မရပါ။ ခဏနေမှ ပြန်ကြိုးစားပါ။';
+    }
+    if (lower.contains('image or video')) {
+      return 'Story အတွက် ပုံ သို့မဟုတ် ဗီဒီယို ပြန်ရွေးပါ။';
+    }
+    if (lower.contains('ချိတ်ဆက်') ||
+        lower.contains('socket') ||
+        lower.contains('network') ||
+        lower.contains('internet') ||
+        lower.contains('timed out') ||
+        lower.contains('timeout')) {
+      return 'Internet ပြတ်နေလို့ Story မတင်ရသေးပါ။';
+    }
+    return raw;
+  }
+
+  Future<void> _persist() async {
+    final prefs = await SharedPreferences.getInstance();
+    final pending = [
+      for (final job in jobs)
+        if (job.status != StoryPublishStatus.done) job.toJson(),
+    ];
+    await prefs.setString(_prefsKey, jsonEncode(pending));
+  }
+
+  Future<String> _copyOutgoing(PostMedia media) async {
+    final directory = await getApplicationDocumentsDirectory();
+    final folder = Directory('${directory.path}${Platform.pathSeparator}story_outgoing');
+    await folder.create(recursive: true);
+    final ext = media.isVideo ? 'mp4' : 'jpg';
+    final dest = File(
+      '${folder.path}${Platform.pathSeparator}story_${DateTime.now().microsecondsSinceEpoch}.$ext',
+    );
+    if (media.url.startsWith('file:')) {
+      await File(media.url.substring(5)).copy(dest.path);
+      return dest.path;
+    }
+    if (media.url.startsWith('data:')) {
+      final comma = media.url.indexOf(',');
+      await dest.writeAsBytes(
+        base64Decode(media.url.substring(comma + 1)),
+        flush: true,
+      );
+      return dest.path;
+    }
+    if (File(media.url).existsSync()) {
+      await File(media.url).copy(dest.path);
+      return dest.path;
+    }
+    throw ApiException('Story ဖိုင် ဖတ်မရပါ။');
+  }
+
+  Future<void> _deleteFile(String path) async {
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } catch (_) {}
+  }
+}

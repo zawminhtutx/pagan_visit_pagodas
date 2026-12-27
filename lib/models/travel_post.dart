@@ -1,0 +1,438 @@
+import 'package:flutter/material.dart';
+
+import 'package:bagan_pilgrimage/models/transport_mode.dart';
+
+enum PostVisibility { public, friends, private }
+
+extension PostVisibilityUi on PostVisibility {
+  String get label => switch (this) {
+    PostVisibility.public => 'အားလုံး',
+    PostVisibility.friends => 'သူငယ်ချင်း',
+    PostVisibility.private => 'ကိုယ်ပိုင်',
+  };
+
+  String get hint => switch (this) {
+    PostVisibility.public => 'မြို့တွင်း အသုံးပြုသူများ မြင်ရသည်',
+    PostVisibility.friends => 'သူငယ်ချင်းများသာ မြင်ရသည်',
+    PostVisibility.private => 'ကိုယ်တိုင်သာ မြင်ရသည်',
+  };
+
+  IconData get icon => switch (this) {
+    PostVisibility.public => Icons.public,
+    PostVisibility.friends => Icons.group,
+    PostVisibility.private => Icons.lock,
+  };
+
+  String get apiValue => switch (this) {
+    PostVisibility.public => 'PUBLIC',
+    PostVisibility.friends => 'FRIENDS',
+    PostVisibility.private => 'PRIVATE',
+  };
+
+  static PostVisibility fromRaw(String? raw) {
+    switch (raw?.toLowerCase()) {
+      case 'public':
+        return PostVisibility.public;
+      case 'friends':
+      case 'group':
+        return PostVisibility.friends;
+      default:
+        return PostVisibility.private;
+    }
+  }
+}
+
+class PostMedia {
+  const PostMedia({
+    required this.url,
+    this.id = '',
+    this.isVideo = false,
+  });
+
+  factory PostMedia.fromJson(Map<String, dynamic> json) => PostMedia(
+    id: json['id']?.toString() ?? '',
+    url: json['url']?.toString() ?? '',
+    isVideo:
+        json['isVideo'] == true ||
+        json['type']?.toString().toUpperCase() == 'VIDEO',
+  );
+
+  final String id;
+  final String url;
+  final bool isVideo;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'url': url,
+    'isVideo': isVideo,
+    'type': isVideo ? 'VIDEO' : 'IMAGE',
+  };
+}
+
+class PostPathPoint {
+  const PostPathPoint({required this.latitude, required this.longitude});
+
+  factory PostPathPoint.fromJson(Map<String, dynamic> json) => PostPathPoint(
+    latitude:
+        (json['latitude'] as num?)?.toDouble() ??
+        (json['lat'] as num?)?.toDouble() ??
+        0,
+    longitude:
+        (json['longitude'] as num?)?.toDouble() ??
+        (json['lng'] as num?)?.toDouble() ??
+        0,
+  );
+
+  final double latitude;
+  final double longitude;
+
+  bool get isValid => latitude.abs() > 0.0001 && longitude.abs() > 0.0001;
+
+  Map<String, dynamic> toJson() => {'lat': latitude, 'lng': longitude};
+
+  static List<PostPathPoint> parse(dynamic raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final item in raw)
+        if (item is Map)
+          PostPathPoint.fromJson(Map<String, dynamic>.from(item)),
+    ].where((point) => point.isValid).toList(growable: false);
+  }
+
+  static List<PostPathPoint> sample(
+    List<PostPathPoint> points, {
+    int max = 80,
+  }) {
+    if (points.length <= max) return points;
+    final last = points.length - 1;
+    return [
+      for (var i = 0; i < max; i++)
+        points[((i * last) / (max - 1)).round()],
+    ];
+  }
+}
+
+class ItineraryStop {
+  const ItineraryStop({
+    required this.id,
+    required this.name,
+    this.subtitle = '',
+    this.latitude,
+    this.longitude,
+  });
+
+  factory ItineraryStop.fromJson(Map<String, dynamic> json) => ItineraryStop(
+    id: json['id']?.toString() ?? '',
+    name: json['name']?.toString() ?? '',
+    subtitle: json['subtitle']?.toString() ?? '',
+    latitude: (json['latitude'] as num?)?.toDouble() ??
+        (json['lat'] as num?)?.toDouble(),
+    longitude: (json['longitude'] as num?)?.toDouble() ??
+        (json['lng'] as num?)?.toDouble(),
+  );
+
+  final String id;
+  final String name;
+  final String subtitle;
+  final double? latitude;
+  final double? longitude;
+
+  bool get hasLocation =>
+      latitude != null &&
+      longitude != null &&
+      latitude!.abs() > 0.0001 &&
+      longitude!.abs() > 0.0001;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'subtitle': subtitle,
+    if (latitude != null) 'latitude': latitude,
+    if (longitude != null) 'longitude': longitude,
+  };
+}
+
+class TravelPost {
+  const TravelPost({
+    required this.id,
+    required this.title,
+    required this.visibility,
+    required this.createdAt,
+    required this.mode,
+    this.caption = '',
+    this.cityId = '',
+    this.cityName = '',
+    this.routeId = '',
+    this.routeName = '',
+    this.stops = const [],
+    this.distanceMeters = 0,
+    this.durationSec = 0,
+    this.authorName = '',
+    this.authorUsername = '',
+    this.authorId = '',
+    this.authorAvatar = '',
+    this.tripLogId,
+    this.serverTripId,
+    this.fromServer = false,
+    this.liked = false,
+    this.likeCount = 0,
+    this.commentCount = 0,
+    this.reaction = '',
+    this.media = const [],
+    this.path = const [],
+  });
+
+  factory TravelPost.fromJson(Map<String, dynamic> json) => TravelPost(
+    id: json['id']?.toString() ?? '',
+    title: json['title']?.toString() ?? '',
+    caption: json['caption']?.toString() ?? '',
+    visibility: PostVisibilityUi.fromRaw(json['visibility']?.toString()),
+    createdAt:
+        DateTime.tryParse(json['createdAt']?.toString() ?? '')?.toLocal() ??
+        DateTime.fromMillisecondsSinceEpoch(0),
+    mode: TransportMode.fromId(json['mode']?.toString()),
+    cityId: json['cityId']?.toString() ?? '',
+    cityName: json['cityName']?.toString() ?? '',
+    routeId: json['routeId']?.toString() ?? '',
+    routeName: json['routeName']?.toString() ?? '',
+    stops: [
+      for (final item in json['stops'] as List? ?? const [])
+        if (item is Map) ItineraryStop.fromJson(Map<String, dynamic>.from(item)),
+    ],
+    distanceMeters: (json['distanceMeters'] as num?)?.toDouble() ?? 0,
+    durationSec: (json['durationSec'] as num?)?.toInt() ?? 0,
+    authorName: json['authorName']?.toString() ?? '',
+    authorUsername: json['authorUsername']?.toString() ?? '',
+    authorId: json['authorId']?.toString() ?? '',
+    authorAvatar: json['authorAvatar']?.toString() ?? '',
+    tripLogId: json['tripLogId']?.toString(),
+    serverTripId: json['serverTripId']?.toString(),
+    fromServer: json['fromServer'] == true,
+    liked: json['liked'] == true,
+    likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
+    commentCount: (json['commentCount'] as num?)?.toInt() ?? 0,
+    reaction: json['reaction']?.toString() ?? '',
+    media: [
+      for (final item in json['media'] as List? ?? const [])
+        if (item is Map) PostMedia.fromJson(Map<String, dynamic>.from(item)),
+    ],
+    path: PostPathPoint.parse(json['path'] ?? json['trackPoints']),
+  );
+
+  factory TravelPost.fromServerTrip(Map<String, dynamic> json) {
+    final user = json['user'] is Map
+        ? Map<String, dynamic>.from(json['user'] as Map)
+        : <String, dynamic>{};
+    final tags = json['tags'] is List ? json['tags'] as List : const [];
+    final title = json['title']?.toString() ?? 'ခရီးစဉ်';
+    final stops = <ItineraryStop>[
+      for (final tag in tags)
+        if (tag is Map && (tag['name']?.toString().isNotEmpty ?? false))
+          ItineraryStop(
+            id: tag['id']?.toString() ?? tag['name'].toString(),
+            name: tag['name'].toString(),
+          ),
+    ];
+    if (stops.isEmpty && title.isNotEmpty) {
+      stops.add(ItineraryStop(id: json['id']?.toString() ?? title, name: title));
+    }
+    final profile = user['profile'] is Map
+        ? Map<String, dynamic>.from(user['profile'] as Map)
+        : <String, dynamic>{};
+    return TravelPost(
+      id: json['id']?.toString() ?? '',
+      title: title,
+      caption: json['caption']?.toString() ?? '',
+      visibility: PostVisibilityUi.fromRaw(json['visibility']?.toString()),
+      createdAt:
+          DateTime.tryParse(
+            json['updatedAt']?.toString() ?? json['createdAt']?.toString() ?? '',
+          )?.toLocal() ??
+          DateTime.now(),
+      mode: TransportMode.fromId(_modeFromApi(json['mode']?.toString())),
+      cityName: json['city']?.toString() ?? '',
+      routeName: title,
+      stops: stops,
+      distanceMeters: (json['distanceM'] as num?)?.toDouble() ?? 0,
+      durationSec: (json['durationSec'] as num?)?.toInt() ?? 0,
+      authorName:
+          profile['displayName']?.toString().isNotEmpty == true
+          ? profile['displayName'].toString()
+          : (user['name']?.toString() ?? 'ခရီးသည်'),
+      authorUsername: profile['username']?.toString() ?? '',
+      authorId: (user['id']?.toString().isNotEmpty == true)
+          ? user['id'].toString()
+          : (json['userId']?.toString() ?? ''),
+      authorAvatar: profile['avatarUrl']?.toString() ?? '',
+      serverTripId: json['id']?.toString(),
+      fromServer: true,
+      liked: json['liked'] == true,
+      likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
+      commentCount: (json['commentCount'] as num?)?.toInt() ?? 0,
+      reaction: json['reaction']?.toString() ??
+          json['myReaction']?.toString() ??
+          (json['liked'] == true ? '👍' : ''),
+      media: [
+        for (final item in json['media'] as List? ?? const [])
+          if (item is Map) PostMedia.fromJson(Map<String, dynamic>.from(item)),
+      ],
+      path: PostPathPoint.sample(
+        PostPathPoint.parse(json['trackPoints'] ?? json['path']),
+      ),
+    );
+  }
+
+  final String id;
+  final String title;
+  final String caption;
+  final PostVisibility visibility;
+  final DateTime createdAt;
+  final TransportMode mode;
+  final String cityId;
+  final String cityName;
+  final String routeId;
+  final String routeName;
+  final List<ItineraryStop> stops;
+  final double distanceMeters;
+  final int durationSec;
+  final String authorName;
+  final String authorUsername;
+  final String authorId;
+  final String authorAvatar;
+  final String? tripLogId;
+  final String? serverTripId;
+  final bool fromServer;
+  final bool liked;
+  final int likeCount;
+  final int commentCount;
+  final String reaction;
+  final List<PostMedia> media;
+  final List<PostPathPoint> path;
+
+  bool get isPublic => visibility == PostVisibility.public;
+  bool get isFriends => visibility == PostVisibility.friends;
+  bool get hasRouteMap => displayPath.isNotEmpty;
+  String get engagementId =>
+      (serverTripId != null && serverTripId!.isNotEmpty) ? serverTripId! : id;
+  bool get needsSync =>
+      !fromServer && (serverTripId == null || serverTripId!.isEmpty);
+  Duration get duration => Duration(seconds: durationSec < 0 ? 0 : durationSec);
+
+  List<PostPathPoint> get displayPath {
+    if (path.isNotEmpty) return path;
+    return [
+      for (final stop in stops)
+        if (stop.hasLocation)
+          PostPathPoint(latitude: stop.latitude!, longitude: stop.longitude!),
+    ];
+  }
+
+  String get apiMode => switch (mode) {
+    TransportMode.walk => 'WALK',
+    TransportMode.bicycle => 'BIKE',
+    TransportMode.motorcycle || TransportMode.eBike => 'MOTORCYCLE',
+    _ => 'CAR',
+  };
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'caption': caption,
+    'visibility': visibility.name,
+    'createdAt': createdAt.toUtc().toIso8601String(),
+    'mode': mode.id,
+    'cityId': cityId,
+    'cityName': cityName,
+    'routeId': routeId,
+    'routeName': routeName,
+    'stops': [for (final stop in stops) stop.toJson()],
+    'distanceMeters': distanceMeters,
+    'durationSec': durationSec,
+    'authorName': authorName,
+    'authorUsername': authorUsername,
+    'authorId': authorId,
+    'authorAvatar': authorAvatar,
+    'liked': liked,
+    'likeCount': likeCount,
+    'commentCount': commentCount,
+    'reaction': reaction,
+    'tripLogId': tripLogId,
+    'serverTripId': serverTripId,
+    'fromServer': fromServer,
+    'media': [for (final item in media) item.toJson()],
+    'path': [for (final point in path) point.toJson()],
+  };
+
+  bool ownedBy(String userId, {String name = ''}) {
+    if (userId.isNotEmpty && authorId.isNotEmpty && authorId == userId) {
+      return true;
+    }
+    if (!fromServer) return authorId.isEmpty || authorId == userId;
+    if (authorId.isEmpty &&
+        name.isNotEmpty &&
+        authorName.isNotEmpty &&
+        authorName == name) {
+      return true;
+    }
+    return false;
+  }
+
+  TravelPost copyWith({
+    String? title,
+    PostVisibility? visibility,
+    String? caption,
+    String? serverTripId,
+    String? authorName,
+    String? authorUsername,
+    String? authorId,
+    bool? liked,
+    int? likeCount,
+    int? commentCount,
+    String? reaction,
+    List<PostMedia>? media,
+    List<PostPathPoint>? path,
+    bool? fromServer,
+  }) => TravelPost(
+    id: id,
+    title: title ?? this.title,
+    caption: caption ?? this.caption,
+    visibility: visibility ?? this.visibility,
+    createdAt: createdAt,
+    mode: mode,
+    cityId: cityId,
+    cityName: cityName,
+    routeId: routeId,
+    routeName: routeName,
+    stops: stops,
+    distanceMeters: distanceMeters,
+    durationSec: durationSec,
+    authorName: authorName ?? this.authorName,
+    authorUsername: authorUsername ?? this.authorUsername,
+    authorId: authorId ?? this.authorId,
+    authorAvatar: authorAvatar,
+    tripLogId: tripLogId,
+    serverTripId: serverTripId ?? this.serverTripId,
+    fromServer: fromServer ?? this.fromServer,
+    liked: liked ?? this.liked,
+    likeCount: likeCount ?? this.likeCount,
+    commentCount: commentCount ?? this.commentCount,
+    reaction: reaction ?? this.reaction,
+    media: media ?? this.media,
+    path: path ?? this.path,
+  );
+
+  static String _modeFromApi(String? raw) {
+    switch (raw?.toUpperCase()) {
+      case 'WALK':
+      case 'HIKE':
+      case 'RUN':
+        return 'walk';
+      case 'BIKE':
+        return 'bicycle';
+      case 'MOTORCYCLE':
+        return 'motorcycle';
+      default:
+        return 'car';
+    }
+  }
+}

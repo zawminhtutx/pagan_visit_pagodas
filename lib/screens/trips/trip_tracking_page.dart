@@ -1,0 +1,759 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
+
+import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/services/services.dart';
+import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
+import 'package:bagan_pilgrimage/screens/trips/trip_media_viewer_page.dart';
+import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
+import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
+import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
+import 'package:bagan_pilgrimage/theme/brand.dart';
+import 'package:bagan_pilgrimage/widgets/map/pagoda_map_pin.dart';
+
+class TripTrackingPage extends StatefulWidget {
+  const TripTrackingPage({
+    super.key,
+    required this.route,
+    required this.places,
+  });
+
+  final TravelRoute route;
+  final List<Pagoda> places;
+
+  @override
+  State<TripTrackingPage> createState() => _TripTrackingPageState();
+}
+
+class _TripTrackingPageState extends State<TripTrackingPage> {
+  final _mapController = MapController();
+  final _picker = ImagePicker();
+  final _tracker = LiveTripTracker.instance;
+  final _settings = AppSettings.instance;
+  final _location = const LocationService();
+  Timer? _clock;
+  DateTime _now = DateTime.now();
+  bool _satellite = false;
+  bool _capturing = false;
+  bool _mapReady = false;
+  bool _locating = false;
+  LatLng? _current;
+  double _rotation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _tracker.addListener(_onTracker);
+    _settings.addListener(_onTracker);
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+    _goToMyLocation();
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    _tracker.removeListener(_onTracker);
+    _settings.removeListener(_onTracker);
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  void _onTracker() {
+    if (mounted) setState(() {});
+  }
+
+  void _moveToCurrent() {
+    final point = _tracker.log?.lastPoint ?? _current;
+    if (!_mapReady || point == null) return;
+    _mapController.move(point, 15);
+  }
+
+  Future<void> _goToMyLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      final current = await _location.current();
+      if (!mounted) return;
+      setState(() {
+        _current = current;
+        _locating = false;
+      });
+      _moveToCurrent();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _locating = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
+  }
+
+  void _resetNorth() {
+    _mapController.rotate(0);
+    setState(() => _rotation = 0);
+  }
+
+  void _toggleSatellite() {
+    final next = !_satellite;
+    setState(() => _satellite = next);
+    MapBasemap.clampZoom(_mapController, satellite: next);
+  }
+
+  Future<void> _capture({required bool video}) async {
+    if (_capturing) return;
+    final log = _tracker.log;
+    if (log == null || !log.hasStarted) return;
+    setState(() => _capturing = true);
+    try {
+      final picked = video
+          ? await _picker.pickVideo(
+              source: ImageSource.camera,
+              maxDuration: const Duration(minutes: 5),
+            )
+          : await _picker.pickImage(
+              source: ImageSource.camera,
+              imageQuality: 85,
+              maxWidth: 1920,
+            );
+      if (picked == null) return;
+      final relative = await TripMediaStore.import(
+        File(picked.path),
+        tripId: log.id,
+        extension: video ? 'mp4' : 'jpg',
+      );
+      final here = log.lastPoint;
+      await _tracker.addMedia(
+        TripMedia(
+          id: 'media-${DateTime.now().microsecondsSinceEpoch}',
+          kind: video ? TripMediaKind.video : TripMediaKind.photo,
+          relativePath: relative,
+          capturedAt: DateTime.now(),
+          latitude: here?.latitude,
+          longitude: here?.longitude,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _capturing = false);
+    }
+  }
+
+  Future<void> _finish() async {
+    final ok = await confirmAction(
+      context,
+      title: 'ခရီးစဉ် ပြီးမည်လား',
+      message: 'မှတ်တမ်းကို သိမ်းပြီး ဤခရီးကို ရပ်တန့်မည်။',
+      confirmLabel: 'ပြီးမည်',
+      destructive: false,
+    );
+    if (!ok) return;
+    final done = await _tracker.complete();
+    if (!mounted || done == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'ခရီးစဉ်ပြီးပါပြီ  •  ${TripLog.formatClock(done.movingDurationAt(DateTime.now()))}  •  ${TripLog.formatKm(done.distanceMeters)}',
+        ),
+      ),
+    );
+    Navigator.of(context).pop(done);
+  }
+
+  Future<void> _toggleLive(PostVisibility? visibility) async {
+    final live = LiveShare.instance;
+    if (visibility == null) {
+      await live.stop();
+      return;
+    }
+    if (!AppSettings.instance.isLoggedIn) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Live မျှဝေရန် အကောင့်ဝင်ပါ။')),
+      );
+      return;
+    }
+    final log = _tracker.log;
+    if (log == null || !log.hasStarted) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ခရီးစဉ် Start ပြီးမှ Live ပြနိုင်သည်။')),
+      );
+      return;
+    }
+    try {
+      await live.start(
+        title: log.routeName,
+        mode: TravelPost(
+          id: log.id,
+          title: log.routeName,
+          visibility: visibility,
+          createdAt: DateTime.now(),
+          mode: log.mode,
+        ).apiMode,
+        visibility: visibility,
+        here: log.lastPoint,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
+  }
+
+  Future<void> _openSettings() async {
+    final log = _tracker.log;
+    if (log == null) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => ListenableBuilder(
+        listenable: Listenable.merge([
+          _tracker,
+          _settings,
+          LiveShare.instance,
+        ]),
+        builder: (context, _) {
+          final current = _tracker.log ?? log;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('ခရီးစဉ် ဆက်တင်', style: Theme.of(context).textTheme.titleLarge),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Auto pause'),
+                  subtitle: const Text('ရပ်နားရင် ခရီးစဉ် ခဏရပ်မည်'),
+                  value: _settings.autoPause,
+                  onChanged: (value) async {
+                    await _settings.setAutoPause(value);
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Keep screen awake'),
+                  subtitle: const Text('သွားနေစဉ် စခရင် လင်းထားမည်'),
+                  value: _settings.keepAwake,
+                  onChanged: (value) async {
+                    await _settings.setKeepAwake(value);
+                    await _tracker.applySettings();
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.public),
+                  title: const Text('Public Live'),
+                  subtitle: const Text('လမ်းကြောင်းကို လူထုသို့ တိုက်ရိုက်ပြမည်'),
+                  value:
+                      LiveShare.instance.isSharing &&
+                      LiveShare.instance.visibility == PostVisibility.public,
+                  onChanged: (value) => _toggleLive(
+                    value ? PostVisibility.public : null,
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.group),
+                  title: const Text('Friends Live'),
+                  subtitle: const Text('သူငယ်ချင်းများနှင့် ခရီးစဉ် မျှဝေမည်'),
+                  value:
+                      LiveShare.instance.isSharing &&
+                      LiveShare.instance.visibility == PostVisibility.friends,
+                  onChanged: (value) => _toggleLive(
+                    value ? PostVisibility.friends : null,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text('Activity', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final mode in TransportMode.values)
+                      ChoiceChip(
+                        avatar: Icon(mode.icon, size: 18),
+                        label: Text(mode.label),
+                        selected: current.mode == mode,
+                        onSelected: (_) => _tracker.setMode(mode),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _controls(TripLog log) {
+    if (!log.hasStarted) {
+      return _TripControlButton(
+        kind: _TripControlKind.start,
+        onPressed: _tracker.begin,
+      );
+    }
+    return Row(
+      children: [
+        Expanded(
+          child: _TripControlButton(
+            kind: log.isPaused
+                ? _TripControlKind.start
+                : _TripControlKind.pause,
+            onPressed: log.isPaused
+                ? _tracker.resumeManual
+                : _tracker.pauseManual,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _TripControlButton(
+            kind: _TripControlKind.finish,
+            onPressed: _finish,
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final log = _tracker.log;
+    final theme = Theme.of(context);
+    if (log == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final mapped = widget.places.where((place) => place.hasLocation).toList();
+    final track = [for (final point in log.track) point.point];
+    final here = log.lastPoint ?? _current;
+    final center =
+        here ?? mapped.firstOrNull?.point ?? TripSession.city.point;
+    final paused = log.isPaused;
+    final statusLabel = log.isReady
+        ? 'စတင်ရန်'
+        : paused
+        ? 'ရပ်နား'
+        : 'သွားနေသည်';
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.route.name),
+        actions: [
+          IconButton(
+            tooltip: 'ဆက်တင်',
+            onPressed: _openSettings,
+            icon: const Icon(Icons.settings_outlined),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (paused)
+            MaterialBanner(
+              content: Text(
+                log.autoPaused
+                    ? 'ရပ်နားနေသည် — ခရီးစဉ်ကို အလိုအလျောက် ခဏရပ်ထားပါသည်။'
+                    : 'ခရီးစဉ် ခဏရပ်ထားပါသည်။',
+              ),
+              leading: Icon(log.mode.icon),
+              actions: [
+                TextButton(
+                  onPressed: _tracker.resumeManual,
+                  style: TextButton.styleFrom(
+                    foregroundColor: theme.colorScheme.primary,
+                  ),
+                  child: const Text('Start'),
+                ),
+              ],
+            ),
+          if (_tracker.error != null)
+            Material(
+              color: theme.colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(_tracker.error!),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Row(
+              children: [
+                CircleAvatar(child: Icon(log.mode.icon)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    '${log.mode.label}  •  $statusLabel',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Row(
+              children: [
+                _Stat(
+                  label: 'အကွာအဝေး',
+                  value: TripLog.formatKm(log.distanceMeters),
+                  align: TextAlign.left,
+                ),
+                _Stat(
+                  label: 'ကြာချိန်',
+                  value: TripLog.formatClock(log.movingDurationAt(_now)),
+                  align: TextAlign.center,
+                ),
+                _Stat(
+                  label: 'အရှိန်',
+                  value: !log.hasStarted || paused
+                      ? '0 km/h'
+                      : TripLog.formatKmh(_tracker.currentSpeedMps),
+                  align: TextAlign.right,
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Stack(
+              children: [
+                FlutterMap(
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: center,
+                    initialZoom: 15,
+                    maxZoom: MapBasemap.maxZoomFor(_satellite),
+                    onMapReady: () {
+                      _mapReady = true;
+                      _moveToCurrent();
+                    },
+                    onMapEvent: (event) {
+                      final next = event.camera.rotation;
+                      if ((next - _rotation).abs() > 0.2) {
+                        setState(() => _rotation = next);
+                      }
+                    },
+                  ),
+                  children: [
+                    MapBasemap.layer(satellite: _satellite),
+                    if (track.length > 1)
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: track,
+                            strokeWidth: 5,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ],
+                      ),
+                    MarkerLayer(
+                      markers: [
+                        for (final place in mapped)
+                          Marker(
+                            point: place.point!,
+                            width: 112,
+                            height: 24,
+                            alignment: Alignment.center,
+                            rotate: true,
+                            child: PagodaMapPin(
+                              name: place.mmName,
+                              icon: place.kind.icon,
+                              color: place.kind.color,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => PlaceDetailPage(place: place),
+                                ),
+                              ),
+                            ),
+                          ),
+                        for (final item in log.timeline)
+                          if (item.point != null)
+                            Marker(
+                              point: item.point!,
+                              width: 28,
+                              height: 28,
+                              child: Icon(
+                                item.isVideo
+                                    ? Icons.videocam
+                                    : Icons.photo_camera,
+                                color: theme.colorScheme.tertiary,
+                                size: 20,
+                              ),
+                            ),
+                        if (here != null)
+                          Marker(
+                            point: here,
+                            width: 40,
+                            height: 40,
+                            child: Icon(
+                              log.hasStarted ? log.mode.icon : Icons.my_location,
+                              color: Brand.terracotta,
+                              size: 32,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+                Positioned(
+                  right: 12,
+                  bottom: 16,
+                  child: Column(
+                    children: [
+                      SatelliteToggleButton(
+                        satellite: _satellite,
+                        heroTag: 'trip-satellite',
+                        onPressed: _toggleSatellite,
+                      ),
+                      const SizedBox(height: 12),
+                      CompassButton(
+                        rotation: _rotation,
+                        onPressed: _resetNorth,
+                      ),
+                      const SizedBox(height: 12),
+                      FloatingActionButton.small(
+                        heroTag: 'trip-gps',
+                        tooltip: 'လက်ရှိတည်နေရာ',
+                        onPressed: _locating ? null : _goToMyLocation,
+                        child: _locating
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.my_location),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (log.timeline.isNotEmpty)
+                    SizedBox(
+                      height: 72,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: log.timeline.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final item = log.timeline[index];
+                          return _MediaChip(
+                            item: item,
+                            index: index + 1,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => TripMediaViewerPage(
+                                  media: log.timeline,
+                                  initialIndex: index,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  _controls(log),
+                  if (log.hasStarted) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        IconButton.filledTonal(
+                          tooltip: 'ဓာတ်ပုံ',
+                          onPressed: _capturing
+                              ? null
+                              : () => _capture(video: false),
+                          icon: const Icon(Icons.photo_camera),
+                        ),
+                        IconButton.filledTonal(
+                          tooltip: 'ဗီဒီယို',
+                          onPressed: _capturing
+                              ? null
+                              : () => _capture(video: true),
+                          icon: const Icon(Icons.videocam),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _TripControlKind { start, pause, finish }
+
+class _TripControlButton extends StatelessWidget {
+  const _TripControlButton({required this.kind, required this.onPressed});
+
+  final _TripControlKind kind;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final (label, icon, background, foreground, border) = switch (kind) {
+      _TripControlKind.start => (
+        'Start',
+        Icons.play_arrow_rounded,
+        colors.primaryContainer,
+        colors.onPrimaryContainer,
+        null,
+      ),
+      _TripControlKind.pause => (
+        'Pause',
+        Icons.pause_rounded,
+        colors.secondaryContainer,
+        colors.onSecondaryContainer,
+        null,
+      ),
+      _TripControlKind.finish => (
+        'Finish',
+        Icons.stop_rounded,
+        colors.surfaceContainerHighest,
+        colors.primary,
+        colors.outlineVariant,
+      ),
+    };
+    return SizedBox(
+      height: 52,
+      width: double.infinity,
+      child: FilledButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 22),
+        label: Text(
+          label,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: background,
+          foregroundColor: foreground,
+          disabledBackgroundColor: colors.surfaceContainerHighest,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: border == null
+                ? BorderSide.none
+                : BorderSide(color: border),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({
+    required this.label,
+    required this.value,
+    this.align = TextAlign.center,
+  });
+  final String label;
+  final String value;
+  final TextAlign align;
+
+  @override
+  Widget build(BuildContext context) {
+    final cross = switch (align) {
+      TextAlign.left || TextAlign.start => CrossAxisAlignment.start,
+      TextAlign.right || TextAlign.end => CrossAxisAlignment.end,
+      _ => CrossAxisAlignment.center,
+    };
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: cross,
+        children: [
+          Text(
+            value,
+            textAlign: align,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          Text(
+            label,
+            textAlign: align,
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MediaChip extends StatelessWidget {
+  const _MediaChip({
+    required this.item,
+    required this.index,
+    required this.onTap,
+  });
+  final TripMedia item;
+  final int index;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<File>(
+      future: TripMediaStore.resolve(item.relativePath),
+      builder: (context, snapshot) {
+        final file = snapshot.data;
+        return InkWell(
+          onTap: onTap,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              width: 96,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (!item.isVideo && file != null && file.existsSync())
+                    Image.file(file, fit: BoxFit.cover)
+                  else
+                    ColoredBox(
+                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                      child: Icon(item.isVideo ? Icons.videocam : Icons.image),
+                    ),
+                  Positioned(
+                    left: 4,
+                    bottom: 4,
+                    child: Text(
+                      '$index',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        shadows: [Shadow(blurRadius: 4)],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

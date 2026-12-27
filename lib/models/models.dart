@@ -2,6 +2,7 @@ export 'app_version.dart';
 export 'bagan_data.dart';
 export 'business_page.dart';
 export 'city_catalog.dart';
+export 'country_catalog.dart';
 export 'osrm_route.dart';
 export 'pagoda.dart';
 export 'place_kind.dart';

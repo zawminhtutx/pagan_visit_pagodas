@@ -238,8 +238,8 @@ class _ExplorePageState extends State<ExplorePage> {
                                 ),
                             ],
                           if (kinds.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.all(24),
+                            Padding(
+                              padding: const EdgeInsets.all(24),
                               child: Text(
                                 _isMy ? 'ကိုက်ညီသော အမျိုးအစား မရှိပါ။' : 'No matching kind.',
                                 textAlign: TextAlign.center,

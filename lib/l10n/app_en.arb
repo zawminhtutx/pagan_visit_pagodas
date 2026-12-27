@@ -255,6 +255,7 @@
   "pickTripCity": "Pick a trip city",
   "travelCountry": "Travel country",
   "searchCityHint": "Search cities  (Bagan, Yangon, Inle)",
+  "searchCountryHint": "Search countries  (Thailand, ထိုင်း, TH)",
   "customCityHint": "You can add a city that is not in the list yourself and use it on this device.",
   "sortedNearestFirst": "Sorted by nearest to your current location.",
   "noCitiesInCountry": "No cities in this country yet.\nUse “Add a city” below to add one yourself.",

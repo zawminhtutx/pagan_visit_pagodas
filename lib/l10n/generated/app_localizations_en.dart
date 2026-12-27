@@ -470,6 +470,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchCityHint => 'Search cities  (Bagan, Yangon, Inle)';
 
   @override
+  String get searchCountryHint => 'Search countries  (Thailand, ထိုင်း, TH)';
+
+  @override
   String get customCityHint => 'You can add a city that is not in the list yourself and use it on this device.';
 
   @override

@@ -959,6 +959,12 @@ Share places around the city — pagodas, restaurants, viewpoints, playgrounds a
   /// **'Search cities  (Bagan, Yangon, Inle)'**
   String get searchCityHint;
 
+  /// No description provided for @{searchCountryHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Search countries  (Thailand, ထိုင်း, TH)'**
+  String get searchCountryHint;
+
   /// No description provided for @{customCityHint}.
   ///
   /// In en, this message translates to:

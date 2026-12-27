@@ -470,6 +470,9 @@ class AppLocalizationsMy extends AppLocalizations {
   String get searchCityHint => 'မြို့ရှာရန်  (ပုဂံ၊ ရန်ကုန်၊ အင်းလေး)';
 
   @override
+  String get searchCountryHint => 'နိုင်ငံရှာရန်  (ထိုင်း၊ Thailand, TH)';
+
+  @override
   String get customCityHint => 'စာရင်းမှာ မပါသော မြို့ကို ကိုယ်တိုင် ထည့်၍ ဤစက်တွင် သုံးနိုင်သည်။';
 
   @override

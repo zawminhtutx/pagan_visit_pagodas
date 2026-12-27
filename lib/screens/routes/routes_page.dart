@@ -4,6 +4,7 @@ import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/routes/create_custom_route_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/route_detail_page.dart';
+import 'package:bagan_pilgrimage/widgets/start_trip_section.dart';
 
 class RoutesPage extends StatefulWidget {
   const RoutesPage({super.key, required this.data});
@@ -74,6 +75,10 @@ class _RoutesPageState extends State<RoutesPage> {
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Start a trip from the current location, regardless of the
+          // selected city or whether any route/trip exists yet.
+          StartTripSection(data: widget.data, onChanged: _refresh),
+          const SizedBox(height: 24),
           if (widget.data.routes.isNotEmpty) ...[
             Text(
               'အကြံပြုခရီးစဉ်',

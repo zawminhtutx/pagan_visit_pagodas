@@ -245,6 +245,11 @@ class LocationAutoDetect {
       countryName: countryName,
     );
     if (country == null) {
+      // The user may have picked manually / disabled auto-detect while
+      // the requests above were in flight; then stay silent entirely.
+      if (!_stillAllowed(settings)) {
+        return const LocationAutoDetectResult.skipped();
+      }
       return LocationAutoDetectResult.countryUnavailable(countryName);
     }
 
@@ -261,17 +266,47 @@ class LocationAutoDetect {
       citiesMatching('', countryId: country.id),
     );
     final nearest = nearestCity(cities, origin);
+    return _commitSelection(
+      settings,
+      countryId: country.id,
+      city: nearest,
+      country: country,
+    );
+  }
 
-    await settings.setSelectedCountryId(country.id);
+  /// Whether auto-detect may still apply a result right now. Rechecked
+  /// before committing because the user can pick a country/city by hand,
+  /// or turn auto-detect off, while GPS/geocoding/catalog requests are
+  /// still in flight — that choice must win.
+  static bool _stillAllowed(AppSettings settings) =>
+      settings.autoDetectLocation &&
+      settings.manualCountryCitySelection != true;
+
+  static Future<LocationAutoDetectResult> _commitSelection(
+    AppSettings settings, {
+    required String countryId,
+    TripCity? city,
+    TravelCountry? country,
+  }) async {
+    if (!_stillAllowed(settings)) {
+      return const LocationAutoDetectResult.skipped();
+    }
+    await settings.setSelectedCountryId(countryId);
+    if (!_stillAllowed(settings)) {
+      return const LocationAutoDetectResult.skipped();
+    }
     // Record "not manual" so this auto selection is not later mistaken
     // for a pre-feature manual choice, and travel re-detects.
     await settings.setManualCountryCitySelection(false);
-    if (nearest == null) {
+    if (city == null) {
       return LocationAutoDetectResult.selected(country: country);
     }
-    TripSession.city = nearest;
-    await JourneyStore.setActiveCity(nearest.id);
-    return LocationAutoDetectResult.selected(city: nearest, country: country);
+    if (!_stillAllowed(settings)) {
+      return const LocationAutoDetectResult.skipped();
+    }
+    TripSession.city = city;
+    await JourneyStore.setActiveCity(city.id);
+    return LocationAutoDetectResult.selected(city: city, country: country);
   }
 
   /// Reverse geocoding gave no country: fall back to the nearest known
@@ -285,12 +320,9 @@ class LocationAutoDetect {
       maxDistanceMeters: 150000,
     );
     if (nearest == null) return const LocationAutoDetectResult.failed();
-    final settings = AppSettings.instance;
-    await settings.setSelectedCountryId(nearest.countryId);
-    await settings.setManualCountryCitySelection(false);
-    TripSession.city = nearest;
-    await JourneyStore.setActiveCity(nearest.id);
-    return LocationAutoDetectResult.selected(
+    return _commitSelection(
+      AppSettings.instance,
+      countryId: nearest.countryId,
       city: nearest,
       country: nearest.countryId == TravelCountry.defaultCountryId
           ? TravelCountry.myanmar

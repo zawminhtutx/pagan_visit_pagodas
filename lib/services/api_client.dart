@@ -9,6 +9,7 @@ import 'package:bagan_pilgrimage/models/pagoda.dart';
 import 'package:bagan_pilgrimage/models/city_catalog.dart';
 import 'package:bagan_pilgrimage/models/country_catalog.dart';
 import 'package:bagan_pilgrimage/models/trip_city.dart';
+import 'package:bagan_pilgrimage/models/place_duplicate.dart';
 import 'package:bagan_pilgrimage/models/place_review.dart';
 import 'package:bagan_pilgrimage/models/place_state.dart';
 import 'package:bagan_pilgrimage/models/social.dart';
@@ -145,6 +146,9 @@ class ApiClient {
     return publishSharedPlace(place);
   }
 
+  /// Publish a shared place. The response may include a
+  /// `possibleDuplicates` array (same shape as [checkPlaceDuplicates]) —
+  /// warning only, the place is already published.
   Future<Map<String, dynamic>> publishSharedPlace(Map<String, dynamic> place) {
     return _send(
       'POST',
@@ -193,6 +197,45 @@ class ApiClient {
       throw ApiException('နေရာကို ရှာမတွေ့ပါ။');
     }
     return Pagoda.fromSharedJson(decoded);
+  }
+
+  /// Possible duplicates of a place about to be published (နေရာထပ်မထပ်
+  /// စစ်ရန်, roadmap item 7). Warning only: callers must not block
+  /// publishing when this throws (old backend, offline, ...).
+  Future<List<PlaceDuplicate>> checkPlaceDuplicates({
+    required String cityId,
+    required double lat,
+    required double lng,
+    required String name,
+  }) async {
+    final params = <String, String>{
+      if (cityId.isNotEmpty) 'cityId': cityId,
+      'lat': lat.toString(),
+      'lng': lng.toString(),
+      if (name.isNotEmpty) 'name': name,
+    };
+    final query = Uri(queryParameters: params).query;
+    final raw = await _request(
+      'GET',
+      '/places/duplicates?$query',
+      auth: isLoggedIn,
+    );
+    if (raw is Map) return PlaceDuplicate.listFrom(raw['duplicates']);
+    return PlaceDuplicate.listFrom(raw);
+  }
+
+  /// Report a shared place (နေရာ တိုင်ကြားရန်). Login required.
+  /// [reason] is a [PlaceReportReason.apiValue]; [detail] is optional.
+  Future<void> reportPlace(String id, String reason, [String? detail]) async {
+    await _send(
+      'POST',
+      '/places/${Uri.encodeComponent(id)}/report',
+      body: {
+        'reason': reason,
+        if (detail != null && detail.trim().isNotEmpty)
+          'detail': detail.trim(),
+      },
+    );
   }
 
   /// In-app notifications, newest first (သူငယ်ချင်း နေရာမျှဝေမှု အပါအဝင်).

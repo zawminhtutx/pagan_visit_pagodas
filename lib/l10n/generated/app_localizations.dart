@@ -1101,7 +1101,7 @@ Use “Add a city” below to add one yourself.'**
   /// No description provided for @{startTripFromHereHint}.
   ///
   /// In en, this message translates to:
-  /// **'Start from where you are now. The trip ends only when you tap finish.'**
+  /// **'From your current location. Finish whenever you choose.'**
   String get startTripFromHereHint;
 
   /// No description provided for @{startTripButton}.

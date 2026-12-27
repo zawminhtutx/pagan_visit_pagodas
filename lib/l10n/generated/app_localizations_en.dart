@@ -545,7 +545,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get startTripFromHere => 'Start a trip';
 
   @override
-  String get startTripFromHereHint => 'Start from where you are now. The trip ends only when you tap finish.';
+  String get startTripFromHereHint => 'From your current location. Finish whenever you choose.';
 
   @override
   String get startTripButton => 'Start Trip';

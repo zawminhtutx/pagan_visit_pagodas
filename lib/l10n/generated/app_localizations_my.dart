@@ -545,7 +545,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get startTripFromHere => 'ခရီးစတင်မည်';
 
   @override
-  String get startTripFromHereHint => 'လက်ရှိနေရာကနေ စတင်ပြီး ပြီးဆုံးချိန်ကို ကိုယ်တိုင် နှိပ်မှသာ ရပ်မည်။';
+  String get startTripFromHereHint => 'From your current location. Finish whenever you choose.';
 
   @override
   String get startTripButton => 'Start Trip';

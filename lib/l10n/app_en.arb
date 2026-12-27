@@ -292,7 +292,7 @@
   },
   "yourCountry": "your country",
   "startTripFromHere": "Start a trip",
-  "startTripFromHereHint": "Start from where you are now. The trip ends only when you tap finish.",
+  "startTripFromHereHint": "From your current location. Finish whenever you choose.",
   "startTripButton": "Start Trip",
   "tripReadyTitle": "Ready to start",
   "tripReadyHint": "Showing where you are now. The trip begins only when you tap Start.",

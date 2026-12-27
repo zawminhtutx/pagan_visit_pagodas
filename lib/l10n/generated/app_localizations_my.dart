@@ -74,7 +74,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get navHome => 'ပင်မ';
 
   @override
-  String get navClips => 'Travel Clips';
+  String get navClips => 'Clips';
 
   @override
   String get navMap => 'မြေပုံ';

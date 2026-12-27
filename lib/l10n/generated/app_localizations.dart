@@ -229,7 +229,7 @@ abstract class AppLocalizations {
   /// No description provided for @{navClips}.
   ///
   /// In en, this message translates to:
-  /// **'Travel Clips'**
+  /// **'Clips'**
   String get navClips;
 
   /// No description provided for @{navMap}.

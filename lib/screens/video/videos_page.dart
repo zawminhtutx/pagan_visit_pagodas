@@ -121,7 +121,7 @@ class _VideosPageState extends State<VideosPage>
                   onIndex: (value) => setState(() => _forYouIndex = value),
                   onLike: (post) => _like(post, false),
                   onComment: _comment,
-                  empty: 'Travel Clips မရှိသေးပါ။',
+                  empty: 'Clips မရှိသေးပါ။',
                 ),
                 AppSettings.instance.isLoggedIn
                     ? _Feed(
@@ -131,7 +131,7 @@ class _VideosPageState extends State<VideosPage>
                             setState(() => _followingIndex = value),
                         onLike: (post) => _like(post, true),
                         onComment: _comment,
-                        empty: 'သူငယ်ချင်း Travel Clips မရှိသေးပါ။',
+                        empty: 'သူငယ်ချင်း Clips မရှိသေးပါ။',
                       )
                     : Center(
                         child: TextButton(

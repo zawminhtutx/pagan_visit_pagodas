@@ -1,0 +1,525 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for en.
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'Travel Note';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get languageSubtitle => 'Choose the app language';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get edit => 'Edit';
+
+  @override
+  String get share => 'Share';
+
+  @override
+  String get all => 'All';
+
+  @override
+  String get friends => 'Friends';
+
+  @override
+  String get currentLocation => 'Current location';
+
+  @override
+  String get currentPlace => 'Current place';
+
+  @override
+  String get addPlace => 'Add a place';
+
+  @override
+  String placeSaved(String name) {
+    return '$name saved.';
+  }
+
+  @override
+  String get signInWithGoogle => 'Sign in with Google';
+
+  @override
+  String get signUpWithGoogle => 'Sign up with Google';
+
+  @override
+  String get liveMap => 'Live map';
+
+  @override
+  String get pickCity => 'Pick a city';
+
+  @override
+  String get addCity => 'Add a city';
+
+  @override
+  String get open => 'Open';
+
+  @override
+  String get tripInProgress => 'Trip in progress';
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navClips => 'Travel Clips';
+
+  @override
+  String get navMap => 'Map';
+
+  @override
+  String get navExplore => 'Explore';
+
+  @override
+  String get navTrip => 'Trip';
+
+  @override
+  String get navRecords => 'Records';
+
+  @override
+  String cityMapTitle(String city) {
+    return '$city map';
+  }
+
+  @override
+  String cityTripTitle(String city) {
+    return '$city trip';
+  }
+
+  @override
+  String cityRecordsTitle(String city) {
+    return '$city records';
+  }
+
+  @override
+  String cityPlacesTitle(String city) {
+    return 'Places to visit in $city';
+  }
+
+  @override
+  String get traveler => 'Traveler';
+
+  @override
+  String get likeSignInPrompt => 'Sign in to like.';
+
+  @override
+  String get commentNeedsInternet => 'Internet is required to write a comment.';
+
+  @override
+  String get commentServerOnly => 'Only server posts can be commented on.';
+
+  @override
+  String get deletePostTitle => 'Delete this post?';
+
+  @override
+  String get offlineSavedPosts => 'Offline  •  Showing saved posts';
+
+  @override
+  String get emptyFeed => 'Share great places to visit.\nShare places around the city — pagodas, restaurants, viewpoints, playgrounds and more — with everyone or with friends.';
+
+  @override
+  String get post => 'Post';
+
+  @override
+  String get shareGreatPlace => 'Share a great place to visit';
+
+  @override
+  String get searchByPlaceName => 'Search by place name';
+
+  @override
+  String get nearby => 'Nearby';
+
+  @override
+  String placeCount(int count) {
+    return '$count places';
+  }
+
+  @override
+  String exploreEmptyCityHint(String city) {
+    return 'Add a great place to visit in $city and share it with everyone or with friends. You can add pagodas, restaurants, viewpoints, playgrounds and more.';
+  }
+
+  @override
+  String get exploreHint => 'Open a place to share it. Search for places you have not visited yet.';
+
+  @override
+  String get exploreNoPlaces => 'No places in this city yet. Add a great place to visit and share it with other users or friends.';
+  @override
+  String get notVisited => 'Not visited';
+  @override
+  String get allKinds => 'All kinds';
+  @override
+  String get chooseKind => 'Choose a kind';
+  @override
+  String get searchKind => 'Search kinds';
+  @override
+  String get noMatchingKind => 'No matching kind.';
+  @override
+  String get exploreNoFilteredPlaces => 'No places match these filters. Try a different state or kind.';
+  @override
+  String get clearFilters => 'Clear filters';
+
+  @override
+  String mapProgress(String label) {
+    return 'Progress $label';
+  }
+
+  @override
+  String get mapLongPressHint => 'Long-press the map to add a new place';
+
+  @override
+  String get shareWithWhom => 'Who do you want to share with?';
+
+  @override
+  String get writeAsPost => 'Write as a post';
+
+  @override
+  String sharedToFriends(String name) {
+    return '$name shared with friends.';
+  }
+
+  @override
+  String sharedToEveryone(String name) {
+    return '$name shared with everyone.';
+  }
+
+  @override
+  String placeUpdated(String name) {
+    return '$name updated.';
+  }
+
+  @override
+  String sharedBy(String name) {
+    return 'Shared by  •  $name';
+  }
+
+  @override
+  String get shareToEveryoneOrFriends => 'Share with everyone / friends';
+
+  @override
+  String get editHistory => 'Edit history';
+
+  @override
+  String get personalNote => 'Personal note';
+
+  @override
+  String get historyAndAbout => 'History and about';
+
+  @override
+  String get noHistoryYet => 'No history has been added for this place yet.';
+
+  @override
+  String get writeNote => 'Write a note';
+
+  @override
+  String get noNoteYet => 'No note yet.';
+
+  @override
+  String get visited => 'Visited';
+
+  @override
+  String get markVisited => 'Mark as visited';
+
+  @override
+  String get markedWantToGo => 'Marked as want to go';
+
+  @override
+  String get wantToGo => 'Want to go';
+
+  @override
+  String get noLocationYet => 'Location information not available yet';
+
+  @override
+  String get location => 'Location';
+
+  @override
+  String get wantToGoPeople => 'People who want to go';
+
+  @override
+  String get visitedPeople => 'People who have visited';
+
+  @override
+  String get enterMyanmarName => 'Please enter the Myanmar name.';
+
+  @override
+  String get enterLatLng => 'Please enter latitude and longitude.';
+
+  @override
+  String get myanmarNameLabel => 'Myanmar name *';
+
+  @override
+  String get englishNameLabel => 'English name';
+
+  @override
+  String get latitudeLabel => 'Latitude *';
+
+  @override
+  String get longitudeLabel => 'Longitude *';
+
+  @override
+  String get tappedPointHint => 'The tapped place is shown on the map. Tap the map to move it.';
+
+  @override
+  String get currentPointHint => 'Your current location is shown on the map. Tap the map to move it.';
+
+  @override
+  String get historyAboutLabel => 'History / about';
+
+  @override
+  String get shareVisibilityLoggedOut => 'Sign in so everyone / friends can see it.';
+
+  @override
+  String get addNewPlace => 'Add a new place';
+
+  @override
+  String get editPlace => 'Edit place';
+
+  @override
+  String get placeKind => 'Place type';
+
+  @override
+  String get searchPlaceKind => 'Search types  (coffee, hotel, hospital)';
+
+  @override
+  String get noMatchingKind => 'No matching type.';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get account => 'Account';
+
+  @override
+  String get profile => 'Profile';
+
+  @override
+  String get profileSubtitle => 'Edit name, photo and bio';
+
+  @override
+  String get hideEmail => 'Hide email';
+
+  @override
+  String get hideEmailSubtitle => 'Email is not shown in the profile menu.';
+
+  @override
+  String get businessPage => 'Business Page';
+
+  @override
+  String get businessPageLoggedIn => 'Open the Pages app directly with your user account';
+
+  @override
+  String get businessPageLoggedOut => 'You need a user account to open a Page';
+
+  @override
+  String get logOut => 'Log out';
+
+  @override
+  String get tripSection => 'Trip';
+
+  @override
+  String get autoPauseTitle => 'Auto pause when stopped';
+
+  @override
+  String get autoPauseSubtitle => 'Automatically pauses the trip when you stop.';
+
+  @override
+  String get keepAwakeTitle => 'Keep screen on';
+
+  @override
+  String get keepAwakeSubtitle => 'Prevent the screen from turning off while travelling.';
+
+  @override
+  String get lastTransport => 'Last selected transport';
+
+  @override
+  String get backup => 'Backup';
+
+  @override
+  String get exportBackup => 'Export backup';
+
+  @override
+  String get importBackup => 'Import';
+
+  @override
+  String get backupCopied => 'Backup copied to clipboard.';
+
+  @override
+  String get importBackupTitle => 'Import backup';
+
+  @override
+  String get importBackupHint => 'Paste the contents of bagan_user_data.json';
+
+  @override
+  String get importAction => 'Import';
+
+  @override
+  String get importBackupConfirmTitle => 'Import this backup?';
+
+  @override
+  String get importBackupConfirmMessage => 'Current records will be replaced with this backup.';
+
+  @override
+  String get backupImported => 'Backup imported.';
+
+  @override
+  String get backupInvalidJson => 'Invalid backup JSON format.';
+
+  @override
+  String get syncOffline => 'Offline. You can keep using the app on your phone.';
+
+  @override
+  String get syncOnlineHint => 'Online. Posts will be uploaded/downloaded automatically.';
+
+  @override
+  String lastSync(String time) {
+    return 'Last sync $time';
+  }
+
+  @override
+  String get settingsStorageNote => 'Stored on your phone; when signed in, posts are uploaded/downloaded automatically.';
+
+  @override
+  String versionLabel(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get signUpOrSignIn => 'Sign up / Sign in';
+
+  @override
+  String get signupIntro => 'Travel Note is for sharing great places to visit in your city and country with other users and friends. Search for places you have not visited yet — pagodas, restaurants, viewpoints, playgrounds and more — and share them.';
+
+  @override
+  String get googleSignInHint => 'Sign in with your Google account. Once signed in, you will not need to sign in again.';
+
+  @override
+  String get orEmail => 'or email';
+
+  @override
+  String get emailLabel => 'Email';
+
+  @override
+  String get passwordLabel => 'Password (at least 8 characters)';
+
+  @override
+  String get signIn => 'Sign in';
+
+  @override
+  String get signUp => 'Sign up';
+
+  @override
+  String get signupOfflineNote => 'With internet, posts can be uploaded to the Travel Note server. Without it, they are stored on your phone.';
+
+  @override
+  String get logOutOfAccount => 'Log out of account';
+
+  @override
+  String get switchAccount => 'Switch account';
+
+  @override
+  String get noOtherAccount => 'There is no other account on this phone yet. You can log out completely.';
+
+  @override
+  String get tapSavedAccount => 'Tap a saved account to switch to it.';
+
+  @override
+  String get currentAccount => 'Current account';
+
+  @override
+  String get addAccount => 'Add another account';
+
+  @override
+  String get logOutCompletely => 'Log out completely';
+
+  @override
+  String get logOutOfThisAccount => 'Log out of this account';
+
+  @override
+  String get logOutOfAll => 'Log out of all';
+
+  @override
+  String get travelPosts => 'Travel posts';
+
+  @override
+  String get emptySocialFeed => 'Share great places to visit. Share pagodas, restaurants, viewpoints, playgrounds and more with everyone or with friends.';
+
+  @override
+  String get pickTravelCountry => 'Pick a travel country';
+
+  @override
+  String cityCount(int count) {
+    return '$count cities';
+  }
+
+  @override
+  String get deleteCityTitle => 'Delete city';
+
+  @override
+  String deleteCityMessage(String city) {
+    return '$city and the records in this city will be deleted.';
+  }
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get pickTripCity => 'Pick a trip city';
+
+  @override
+  String get travelCountry => 'Travel country';
+
+  @override
+  String get searchCityHint => 'Search cities  (Bagan, Yangon, Inle)';
+
+  @override
+  String get customCityHint => 'You can add a city that is not in the list yourself and use it on this device.';
+
+  @override
+  String get sortedNearestFirst => 'Sorted by nearest to your current location.';
+
+  @override
+  String get noCitiesInCountry => 'No cities in this country yet.\nUse “Add a city” below to add one yourself.';
+
+  @override
+  String get hasRecommendedTrip => 'Recommended trip included';
+
+  @override
+  String get customCityStored => 'Custom city  •  Stored on this device';
+
+  @override
+  String get addOwnPlacesHint => 'Add your own places to use it';
+
+  @override
+  String get deleteAction => 'Delete';
+
+  @override
+  String get enterCityName => 'Please enter the city name.';
+
+  @override
+  String get pickLocationOnMap => 'Tap the map to pick a location.';
+
+  @override
+  String get editCity => 'Edit city';
+
+  @override
+  String get cityNameLabel => 'City name *';
+
+  @override
+  String get useCurrentLocation => 'Use current location';
+
+  @override
+  String get pickCityCenterHint => 'Tap the map to pick the city centre. It is stored only on this device.';
+
+}

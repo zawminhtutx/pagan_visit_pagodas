@@ -5,6 +5,7 @@ import 'package:http_parser/http_parser.dart';
 
 import 'package:bagan_pilgrimage/models/business_page.dart';
 import 'package:bagan_pilgrimage/models/city_catalog.dart';
+import 'package:bagan_pilgrimage/models/place_review.dart';
 import 'package:bagan_pilgrimage/models/social.dart';
 import 'package:bagan_pilgrimage/models/travel_post.dart';
 import 'package:bagan_pilgrimage/models/user_journey.dart';
@@ -444,6 +445,90 @@ class ApiClient {
       body: {'text': text},
     );
     return TripComment.fromJson(decoded);
+  }
+
+
+  // Place posts / reviews (နေရာပို့စ်) on a shared place.
+  Future<List<PlaceReview>> placeReviews(String placeId) async {
+    final items = await _sendList(
+      'GET',
+      '/places/$placeId/reviews',
+      auth: isLoggedIn,
+    );
+    return [for (final item in items) PlaceReview.fromJson(item)];
+  }
+
+  Future<PlaceReview> createPlaceReview(
+    String placeId, {
+    required String text,
+    List<String> images = const [],
+    int? rating,
+  }) async {
+    final decoded = await _send(
+      'POST',
+      '/places/$placeId/reviews',
+      body: {
+        'text': text,
+        'images': images,
+        if (rating != null) 'rating': rating,
+      },
+    );
+    return PlaceReview.fromJson(decoded);
+  }
+
+  Future<void> deletePlaceReview(String placeId, String reviewId) async {
+    await _send('DELETE', '/places/$placeId/reviews/$reviewId');
+  }
+
+  Future<({bool liked, int likeCount})> setPlaceReviewLike(
+    String placeId,
+    String reviewId, {
+    required bool liked,
+  }) async {
+    final decoded = await _send(
+      liked ? 'POST' : 'DELETE',
+      '/places/$placeId/reviews/$reviewId/like',
+    );
+    return (
+      liked: decoded['liked'] == true,
+      likeCount: (decoded['likeCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Future<List<PlaceReviewComment>> placeReviewComments(
+    String placeId,
+    String reviewId,
+  ) async {
+    final items = await _sendList(
+      'GET',
+      '/places/$placeId/reviews/$reviewId/comments',
+      auth: isLoggedIn,
+    );
+    return [for (final item in items) PlaceReviewComment.fromJson(item)];
+  }
+
+  Future<PlaceReviewComment> addPlaceReviewComment(
+    String placeId,
+    String reviewId,
+    String text,
+  ) async {
+    final decoded = await _send(
+      'POST',
+      '/places/$placeId/reviews/$reviewId/comments',
+      body: {'text': text},
+    );
+    return PlaceReviewComment.fromJson(decoded);
+  }
+
+  Future<void> deletePlaceReviewComment(
+    String placeId,
+    String reviewId,
+    String commentId,
+  ) async {
+    await _send(
+      'DELETE',
+      '/places/$placeId/reviews/$reviewId/comments/$commentId',
+    );
   }
 
   Future<List<SocialUser>> searchPeople(String query) async {

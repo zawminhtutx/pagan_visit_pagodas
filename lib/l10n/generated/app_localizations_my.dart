@@ -1,0 +1,525 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for my.
+class AppLocalizationsMy extends AppLocalizations {
+  AppLocalizationsMy([String locale = 'my']) : super(locale);
+
+  @override
+  String get appTitle => 'Travel Note';
+
+  @override
+  String get language => 'ဘာသာစကား';
+
+  @override
+  String get languageSubtitle => 'App ဘာသာစကား ရွေးရန်';
+
+  @override
+  String get cancel => 'မလုပ်တော့ပါ';
+
+  @override
+  String get save => 'သိမ်းမည်';
+
+  @override
+  String get edit => 'ပြင်ဆင်ရန်';
+
+  @override
+  String get share => 'မျှဝေမည်';
+
+  @override
+  String get all => 'အားလုံး';
+
+  @override
+  String get friends => 'သူငယ်ချင်းများ';
+
+  @override
+  String get currentLocation => 'လက်ရှိတည်နေရာ';
+
+  @override
+  String get currentPlace => 'လက်ရှိနေရာ';
+
+  @override
+  String get addPlace => 'နေရာထည့်ရန်';
+
+  @override
+  String placeSaved(String name) {
+    return '$name ကို သိမ်းပြီးပါပြီ။';
+  }
+
+  @override
+  String get signInWithGoogle => 'Google ဖြင့် ဝင်မည်';
+
+  @override
+  String get signUpWithGoogle => 'Google ဖြင့် စာရင်းသွင်း';
+
+  @override
+  String get liveMap => 'Live မြေပုံ';
+
+  @override
+  String get pickCity => 'မြို့ရွေးရန်';
+
+  @override
+  String get addCity => 'မြို့ထည့်ရန်';
+
+  @override
+  String get open => 'ဖွင့်မည်';
+
+  @override
+  String get tripInProgress => 'ခရီးစဉ် ဆက်လုပ်နေသည်';
+
+  @override
+  String get navHome => 'ပင်မ';
+
+  @override
+  String get navClips => 'Travel Clips';
+
+  @override
+  String get navMap => 'မြေပုံ';
+
+  @override
+  String get navExplore => 'လေ့လာရန်';
+
+  @override
+  String get navTrip => 'ခရီးစဉ်';
+
+  @override
+  String get navRecords => 'မှတ်တမ်း';
+
+  @override
+  String cityMapTitle(String city) {
+    return '$city မြေပုံ';
+  }
+
+  @override
+  String cityTripTitle(String city) {
+    return '$city ခရီးစဉ်';
+  }
+
+  @override
+  String cityRecordsTitle(String city) {
+    return '$city မှတ်တမ်း';
+  }
+
+  @override
+  String cityPlacesTitle(String city) {
+    return '$city လည်ပတ်စရာ';
+  }
+
+  @override
+  String get traveler => 'ခရီးသည်';
+
+  @override
+  String get likeSignInPrompt => 'Like ပေးရန် အကောင့်ဝင်ပါ။';
+
+  @override
+  String get commentNeedsInternet => 'မှတ်ချက် ရေးရန် internet လိုပါသည်။';
+
+  @override
+  String get commentServerOnly => 'Server ပို့စ်မှသာ မှတ်ချက် ရေးနိုင်သည်။';
+
+  @override
+  String get deletePostTitle => 'ဤပို့စ် ဖျက်မည်လား';
+
+  @override
+  String get offlineSavedPosts => 'Offline  •  သိမ်းထားသော ပို့စ်များကို ပြနေသည်';
+
+  @override
+  String get emptyFeed => 'လည်ပတ်ကောင်းတဲ့ နေရာတွေကို မျှဝေပါ။\nဘုရား၊ စားသောက်ဆိုင်၊ ရှုခင်း၊ ကစားကွင်း စသဖြင့် မြို့တွင်း နေရာများကို အားလုံး သို့မဟုတ် သူငယ်ချင်းများနှင့် မျှဝေနိုင်သည်။';
+
+  @override
+  String get post => 'ပို့စ်';
+
+  @override
+  String get shareGreatPlace => 'လည်ပတ်ကောင်းတဲ့ နေရာ မျှဝေမည်';
+
+  @override
+  String get searchByPlaceName => 'နေရာအမည်ဖြင့် ရှာရန်';
+
+  @override
+  String get nearby => 'အနီးအနား';
+
+  @override
+  String placeCount(int count) {
+    return '$count နေရာ';
+  }
+
+  @override
+  String exploreEmptyCityHint(String city) {
+    return '$city တွင် လည်ပတ်ကောင်းသော နေရာကို ထည့်ပြီး အားလုံး သို့မဟုတ် သူငယ်ချင်းများနှင့် မျှဝေပါ။ ဘုရား၊ စားသောက်ဆိုင်၊ ရှုခင်း၊ ကစားကွင်း စသဖြင့် ထည့်နိုင်သည်။';
+  }
+
+  @override
+  String get exploreHint => 'နေရာတစ်ခုကို ဖွင့်ပြီး မျှဝေနိုင်သည်။ မရောက်ဖူးသေးသော နေရာများကို ရှာကြည့်ပါ။';
+
+  @override
+  String get exploreNoPlaces => 'ဤမြို့တွင် နေရာမရှိသေးပါ။ လည်ပတ်ကောင်းတဲ့ နေရာ ထည့်ပြီး အသုံးပြုသူများ သို့မဟုတ် သူငယ်ချင်းများနှင့် မျှဝေပါ။';
+  @override
+  String get notVisited => 'မရောက်ဖူး';
+  @override
+  String get allKinds => 'အမျိုးအစားအားလုံး';
+  @override
+  String get chooseKind => 'အမျိုးအစား ရွေးရန်';
+  @override
+  String get searchKind => 'အမျိုးအစား ရှာရန်';
+  @override
+  String get noMatchingKind => 'ကိုက်ညီသော အမျိုးအစား မရှိပါ။';
+  @override
+  String get exploreNoFilteredPlaces => 'စစ်ထုတ်မှုနှင့် ကိုက်ညီသော နေရာမရှိပါ။ အခြေအနေ သို့မဟုတ် အမျိုးအစား ပြောင်းကြည့်ပါ။';
+  @override
+  String get clearFilters => 'စစ်ထုတ်မှု ရှင်းရန်';
+
+  @override
+  String mapProgress(String label) {
+    return 'တိုးတက်မှု $label';
+  }
+
+  @override
+  String get mapLongPressHint => 'နေရာအသစ်ထည့်ရန် မြေပုံပေါ် ကြာကြာနှိပ်ပါ';
+
+  @override
+  String get shareWithWhom => 'မည်သူ့ကို မျှဝေမည်';
+
+  @override
+  String get writeAsPost => 'ပို့စ်အဖြစ် ရေးမည်';
+
+  @override
+  String sharedToFriends(String name) {
+    return '$name ကို သူငယ်ချင်းများသို့ မျှဝေပြီးပါပြီ။';
+  }
+
+  @override
+  String sharedToEveryone(String name) {
+    return '$name ကို အားလုံးသို့ မျှဝေပြီးပါပြီ။';
+  }
+
+  @override
+  String placeUpdated(String name) {
+    return '$name ကို ပြင်ပြီးပါပြီ။';
+  }
+
+  @override
+  String sharedBy(String name) {
+    return 'မျှဝေသူ  •  $name';
+  }
+
+  @override
+  String get shareToEveryoneOrFriends => 'အားလုံး / သူငယ်ချင်းများသို့ မျှဝေမည်';
+
+  @override
+  String get editHistory => 'သမိုင်းပြင်ဆင်ရန်';
+
+  @override
+  String get personalNote => 'ကိုယ်ပိုင်မှတ်စု';
+
+  @override
+  String get historyAndAbout => 'သမိုင်းနှင့် အကြောင်းအရာ';
+
+  @override
+  String get noHistoryYet => 'ဤနေရာအတွက် သမိုင်းအချက်အလက် မထည့်သွင်းရသေးပါ။';
+
+  @override
+  String get writeNote => 'မှတ်စုရေးရန်';
+
+  @override
+  String get noNoteYet => 'မှတ်စုမရှိသေးပါ။';
+
+  @override
+  String get visited => 'ရောက်ပြီး';
+
+  @override
+  String get markVisited => 'ရောက်ပြီးဟု မှတ်မည်';
+
+  @override
+  String get markedWantToGo => 'သွားချင်ဟု မှတ်ထား';
+
+  @override
+  String get wantToGo => 'သွားချင်သည်';
+
+  @override
+  String get noLocationYet => 'တည်နေရာအချက်အလက် မရရှိသေးပါ';
+
+  @override
+  String get location => 'တည်နေရာ';
+
+  @override
+  String get wantToGoPeople => 'သွားချင်သူများ';
+
+  @override
+  String get visitedPeople => 'ရောက်ပြီးသူများ';
+
+  @override
+  String get enterMyanmarName => 'မြန်မာအမည် ထည့်ပါ။';
+
+  @override
+  String get enterLatLng => 'Latitude နှင့် Longitude ထည့်ပါ။';
+
+  @override
+  String get myanmarNameLabel => 'မြန်မာအမည် *';
+
+  @override
+  String get englishNameLabel => 'English အမည်';
+
+  @override
+  String get latitudeLabel => 'Latitude *';
+
+  @override
+  String get longitudeLabel => 'Longitude *';
+
+  @override
+  String get tappedPointHint => 'နှိပ်ထားသောနေရာကို မြေပုံပေါ်မှာ ပြထားသည်။ နေရာရွှေ့ချင်ရင် မြေပုံကို နှိပ်ပါ။';
+
+  @override
+  String get currentPointHint => 'လက်ရှိတည်နေရာကို မြေပုံပေါ်မှာ ပြထားသည်။ နေရာရွှေ့ချင်ရင် မြေပုံကို နှိပ်ပါ။';
+
+  @override
+  String get historyAboutLabel => 'သမိုင်း / အကြောင်းအရာ';
+
+  @override
+  String get shareVisibilityLoggedOut => 'အကောင့်ဝင်မှ အားလုံး / သူငယ်ချင်းများ မြင်ရမည်။';
+
+  @override
+  String get addNewPlace => 'နေရာအသစ်ထည့်ရန်';
+
+  @override
+  String get editPlace => 'နေရာပြင်ဆင်ရန်';
+
+  @override
+  String get placeKind => 'နေရာအမျိုးအစား';
+
+  @override
+  String get searchPlaceKind => 'အမျိုးအစားရှာရန်  (ကော်ဖီ၊ ဟိုတယ်၊ ဆေးရုံ)';
+
+  @override
+  String get noMatchingKind => 'ကိုက်ညီသောအမျိုးအစား မရှိပါ။';
+
+  @override
+  String get settings => 'ဆက်တင်';
+
+  @override
+  String get account => 'အကောင့်';
+
+  @override
+  String get profile => 'ပရိုဖိုင်';
+
+  @override
+  String get profileSubtitle => 'အမည်၊ ပုံ၊ bio တို့ကို ပြင်ဆင်ရန်';
+
+  @override
+  String get hideEmail => 'အီးမေးလ် ဖျောက်မည်';
+
+  @override
+  String get hideEmailSubtitle => 'Profile menu တွင် အီးမေးလ် မပြပါ။';
+
+  @override
+  String get businessPage => 'လုပ်ငန်း Page';
+
+  @override
+  String get businessPageLoggedIn => 'Pages app ကို user account နဲ့ တန်းဖွင့်မည်';
+
+  @override
+  String get businessPageLoggedOut => 'User account ရှိမှ Page ဖွင့်နိုင်သည်';
+
+  @override
+  String get logOut => 'ထွက်မည်';
+
+  @override
+  String get tripSection => 'ခရီးထွက်ခြင်း';
+
+  @override
+  String get autoPauseTitle => 'ရပ်နားချိန် auto pause';
+
+  @override
+  String get autoPauseSubtitle => 'ရပ်နေရင် ခရီးစဉ်ကို အလိုအလျောက် ခဏရပ်သည်။';
+
+  @override
+  String get keepAwakeTitle => 'မျက်နှာပြင် လင်းထားမည်';
+
+  @override
+  String get keepAwakeSubtitle => 'ခရီးသွားနေစဉ် စခရင် ပိတ်မသွားစေရန်။';
+
+  @override
+  String get lastTransport => 'နောက်ဆုံးရွေးထားသော ယာဉ်';
+
+  @override
+  String get backup => 'Backup';
+
+  @override
+  String get exportBackup => 'Backup ထုတ်ရန်';
+
+  @override
+  String get importBackup => 'ပြန်သွင်းရန်';
+
+  @override
+  String get backupCopied => 'Backup ကို clipboard သို့ ကူးယူပြီးပါပြီ။';
+
+  @override
+  String get importBackupTitle => 'Backup ပြန်သွင်းရန်';
+
+  @override
+  String get importBackupHint => 'bagan_user_data.json အကြောင်းအရာကို ကူးထည့်ပါ';
+
+  @override
+  String get importAction => 'သွင်းမည်';
+
+  @override
+  String get importBackupConfirmTitle => 'Backup ပြန်သွင်းမည်လား';
+
+  @override
+  String get importBackupConfirmMessage => 'လက်ရှိ မှတ်တမ်းများကို ဤ backup ဖြင့် အစားထိုးမည်။';
+
+  @override
+  String get backupImported => 'Backup ပြန်သွင်းပြီးပါပြီ။';
+
+  @override
+  String get backupInvalidJson => 'Backup JSON ပုံစံမမှန်ပါ။';
+
+  @override
+  String get syncOffline => 'Offline ဖြစ်နေသည်။ ဖုန်းထဲတွင် ဆက်သုံးနိုင်သည်။';
+
+  @override
+  String get syncOnlineHint => 'Internet ရှိသည်။ ပို့စ်များကို အလိုအလျောက် တင်/ဆွဲယူမည်။';
+
+  @override
+  String lastSync(String time) {
+    return 'နောက်ဆုံး sync $time';
+  }
+
+  @override
+  String get settingsStorageNote => 'ဖုန်းထဲတွင် သိမ်းပြီး၊ အကောင့်ဝင်ထားရင် ပို့စ်များကို အလိုအလျောက် တင်/ဆွဲယူသည်။';
+
+  @override
+  String versionLabel(String version) {
+    return 'ဗားရှင်း $version';
+  }
+
+  @override
+  String get signUpOrSignIn => 'စာရင်းသွင်း / ဝင်မည်';
+
+  @override
+  String get signupIntro => 'မိမိနေထိုင်ရာ မြို့၊ နိုင်ငံတွင်း လည်ပတ်ကောင်းသော နေရာများကို အသုံးပြုသူများနှင့် သူငယ်ချင်းများအား မျှဝေရန် Travel Note ဖြစ်သည်။ ဘုရား၊ စားသောက်ဆိုင်၊ ရှုခင်း၊ ကစားကွင်း စသဖြင့် မရောက်ဖူးသေးသော နေရာများကို ရှာပြီး မျှဝေနိုင်သည်။';
+
+  @override
+  String get googleSignInHint => 'Google အကောင့်ဖြင့် ဝင်ပါ။ တစ်ကြိမ်ဝင်ပြီးရင် နောက်တစ်ခါ ထပ်ဝင်စရာ မလိုပါ။';
+
+  @override
+  String get orEmail => 'သို့မဟုတ် email';
+
+  @override
+  String get emailLabel => 'Email';
+
+  @override
+  String get passwordLabel => 'Password (အနည်းဆုံး ၈ လုံး)';
+
+  @override
+  String get signIn => 'ဝင်မည်';
+
+  @override
+  String get signUp => 'စာရင်းသွင်း';
+
+  @override
+  String get signupOfflineNote => 'Internet မိနေရင် Travel Note server သို့ ပို့စ် တင်နိုင်သည်။ မရှိရင် ဖုန်းထဲတွင် သိမ်းထားမည်။';
+
+  @override
+  String get logOutOfAccount => 'အကောင့်မှ ထွက်မည်';
+
+  @override
+  String get switchAccount => 'အကောင့်ပြောင်းမည်';
+
+  @override
+  String get noOtherAccount => 'ဤဖုန်းတွင် အခြားအကောင့် မရှိသေးပါ။ အပြီးထွက်နိုင်သည်။';
+
+  @override
+  String get tapSavedAccount => 'သိမ်းထားသော အကောင့်ကို နှိပ်ပြီး ပြောင်းဝင်နိုင်သည်။';
+
+  @override
+  String get currentAccount => 'လက်ရှိအကောင့်';
+
+  @override
+  String get addAccount => 'အကောင့်ထပ်ထည့်မည်';
+
+  @override
+  String get logOutCompletely => 'အပြီးထွက်မည်';
+
+  @override
+  String get logOutOfThisAccount => 'ဤအကောင့်မှ ထွက်မည်';
+
+  @override
+  String get logOutOfAll => 'အားလုံးမှ ထွက်မည်';
+
+  @override
+  String get travelPosts => 'ခရီးပို့စ်';
+
+  @override
+  String get emptySocialFeed => 'လည်ပတ်ကောင်းတဲ့ နေရာတွေကို မျှဝေပါ။ ဘုရား၊ စားသောက်ဆိုင်၊ ရှုခင်း၊ ကစားကွင်း စသဖြင့် အားလုံး သို့မဟုတ် သူငယ်ချင်းများနှင့် မျှဝေနိုင်သည်။';
+
+  @override
+  String get pickTravelCountry => 'ခရီးသွားနိုင်ငံ ရွေးရန်';
+
+  @override
+  String cityCount(int count) {
+    return 'မြို့ $count မြို့';
+  }
+
+  @override
+  String get deleteCityTitle => 'မြို့ဖျက်မည်';
+
+  @override
+  String deleteCityMessage(String city) {
+    return '$city နှင့် ဤမြို့ထဲက မှတ်တမ်းများကို ဖျက်မည်။';
+  }
+
+  @override
+  String get delete => 'ဖျက်မည်';
+
+  @override
+  String get pickTripCity => 'ခရီးစဉ်မြို့ ရွေးရန်';
+
+  @override
+  String get travelCountry => 'ခရီးသွားနိုင်ငံ';
+
+  @override
+  String get searchCityHint => 'မြို့ရှာရန်  (ပုဂံ၊ ရန်ကုန်၊ အင်းလေး)';
+
+  @override
+  String get customCityHint => 'စာရင်းမှာ မပါသော မြို့ကို ကိုယ်တိုင် ထည့်၍ ဤစက်တွင် သုံးနိုင်သည်။';
+
+  @override
+  String get sortedNearestFirst => 'လက်ရှိနေရာနှင့် အနီးဆုံးက စီထားသည်။';
+
+  @override
+  String get noCitiesInCountry => 'ဤနိုင်ငံတွင် မြို့ မရှိသေးပါ။\nအောက်က “မြို့ထည့်ရန်” ဖြင့် ကိုယ်တိုင် ထည့်နိုင်သည်။';
+
+  @override
+  String get hasRecommendedTrip => 'အကြံပြုခရီးစဉ် ပါရှိသည်';
+
+  @override
+  String get customCityStored => 'ကိုယ်ထည့်မြို့  •  ဤစက်တွင် သိမ်းသည်';
+
+  @override
+  String get addOwnPlacesHint => 'ကိုယ်တိုင် နေရာထည့်၍ သုံးနိုင်သည်';
+
+  @override
+  String get deleteAction => 'ဖျက်ရန်';
+
+  @override
+  String get enterCityName => 'မြို့အမည် ထည့်ပါ။';
+
+  @override
+  String get pickLocationOnMap => 'မြေပုံပေါ် နှိပ်၍ တည်နေရာ ရွေးပါ။';
+
+  @override
+  String get editCity => 'မြို့ပြင်ဆင်ရန်';
+
+  @override
+  String get cityNameLabel => 'မြို့အမည် *';
+
+  @override
+  String get useCurrentLocation => 'လက်ရှိတည်နေရာ သုံးမည်';
+
+  @override
+  String get pickCityCenterHint => 'မြေပုံပေါ် နှိပ်၍ မြို့ဗဟို ရွေးပါ။ ဤစက်တွင်ပဲ သိမ်းမည်။';
+
+}

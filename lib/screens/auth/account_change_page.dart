@@ -74,7 +74,34 @@ class _AccountChangePageState extends State<AccountChangePage> {
     }
   }
 
+  Future<bool> _confirmLogout({required bool all}) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.l10n.logOutConfirmTitle),
+        content: Text(
+          all
+              ? context.l10n.logOutAllConfirmMessage
+              : context.l10n.logOutConfirmMessage,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(context.l10n.logOut),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
   Future<void> _logoutCurrent() async {
+    if (!await _confirmLogout(all: false)) return;
+    if (!mounted) return;
     await _run(() async {
       await _settings.rememberAccount();
       await GoogleAuth.signOut();
@@ -86,6 +113,8 @@ class _AccountChangePageState extends State<AccountChangePage> {
   }
 
   Future<void> _logoutAll() async {
+    if (!await _confirmLogout(all: true)) return;
+    if (!mounted) return;
     await _run(() => GoogleAuth.signOut(all: true));
     if (!mounted) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
@@ -222,3 +251,4 @@ class _AccountChangePageState extends State<AccountChangePage> {
     );
   }
 }
+

@@ -436,6 +436,17 @@ class AppLocalizationsMy extends AppLocalizations {
   String get logOutOfAll => 'အားလုံးမှ ထွက်မည်';
 
   @override
+  String get logOutConfirmTitle => 'ထွက်မည်လား?';
+
+  @override
+  String get logOutConfirmMessage =>
+      'ဤအကောင့်ကို ဤဖုန်းမှ ဖယ်ရှားမည်။ နောက်မှ ပြန်ဝင်နိုင်သည်။';
+
+  @override
+  String get logOutAllConfirmMessage =>
+      'သိမ်းထားသော အကောင့်အားလုံးကို ဤဖုန်းမှ ဖယ်ရှားမည်။ နောက်မှ ပြန်ဝင်နိုင်သည်။';
+
+  @override
   String get travelPosts => 'ခရီးပို့စ်';
 
   @override
@@ -531,3 +542,4 @@ class AppLocalizationsMy extends AppLocalizations {
   String get yourCountry => 'သင့်နိုင်ငံ';
 
 }
+

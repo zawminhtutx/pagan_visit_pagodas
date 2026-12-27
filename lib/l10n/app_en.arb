@@ -231,6 +231,9 @@
   "logOutCompletely": "Log out completely",
   "logOutOfThisAccount": "Log out of this account",
   "logOutOfAll": "Log out of all",
+  "logOutConfirmTitle": "Log out?",
+  "logOutConfirmMessage": "This account will be removed from this phone. You can sign in again anytime.",
+  "logOutAllConfirmMessage": "All saved accounts will be removed from this phone. You can sign in again anytime.",
   "travelPosts": "Travel posts",
   "emptySocialFeed": "Share great places to visit. Share pagodas, restaurants, viewpoints, playgrounds and more with everyone or with friends.",
   "pickTravelCountry": "Pick a travel country",
@@ -289,3 +292,4 @@
   },
   "yourCountry": "your country"
 }
+

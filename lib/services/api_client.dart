@@ -5,6 +5,8 @@ import 'package:http_parser/http_parser.dart';
 
 import 'package:bagan_pilgrimage/models/business_page.dart';
 import 'package:bagan_pilgrimage/models/city_catalog.dart';
+import 'package:bagan_pilgrimage/models/country_catalog.dart';
+import 'package:bagan_pilgrimage/models/trip_city.dart';
 import 'package:bagan_pilgrimage/models/place_review.dart';
 import 'package:bagan_pilgrimage/models/social.dart';
 import 'package:bagan_pilgrimage/models/travel_post.dart';
@@ -274,9 +276,48 @@ class ApiClient {
     await _send('DELETE', '/pages/$pageId/routes/$routeId');
   }
 
-  Future<List<CityCatalog>> catalogs() async {
-    final items = await _sendList('GET', '/catalogs', auth: false);
+  Future<List<CityCatalog>> catalogs({String countryId = ''}) async {
+    final suffix = countryId.isEmpty
+        ? '/catalogs'
+        : '/catalogs?countryId=${Uri.encodeQueryComponent(countryId)}';
+    final items = await _sendList('GET', suffix, auth: false);
     return [for (final item in items) CityCatalog.fromJson(item)];
+  }
+
+  /// Travel countries for the country -> city picker (နိုင်ငံ ရွေးရန်).
+  /// Throws on an old backend without the endpoint; callers fall back to
+  /// the built-in Myanmar-only list.
+  Future<List<TravelCountry>> countries() async {
+    final items = await _sendList('GET', '/countries', auth: false);
+    return [
+      for (final item in items)
+        if ((item['id']?.toString() ?? '').isNotEmpty)
+          TravelCountry.fromJson(item),
+    ];
+  }
+
+  /// Lightweight city summaries of one country for the picker.
+  Future<List<TripCity>> citiesByCountry(String countryId) async {
+    final items = await _sendList(
+      'GET',
+      '/countries/${Uri.encodeComponent(countryId)}/cities',
+      auth: false,
+    );
+    return [
+      for (final item in items)
+        if ((item['id']?.toString() ?? '').isNotEmpty)
+          TripCity(
+            id: item['id'].toString(),
+            mmName: item['mmName']?.toString() ?? '',
+            engName: item['engName']?.toString() ?? '',
+            latitude: (item['latitude'] as num?)?.toDouble() ?? 0,
+            longitude: (item['longitude'] as num?)?.toDouble() ?? 0,
+            countryId: item['countryId']?.toString().isNotEmpty == true
+                ? item['countryId'].toString()
+                : countryId,
+            available: true,
+          ),
+    ];
   }
 
   Future<List<TravelPost>> publicFeed() async {

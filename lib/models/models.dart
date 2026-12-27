@@ -15,3 +15,4 @@ export 'trip_log.dart';
 export 'user_journey.dart';
 export 'user_profile.dart';
 export 'place_review.dart';
+export 'place_state.dart';

@@ -107,38 +107,82 @@ class _CitySelectPageState extends State<CitySelectPage> {
   }
 
   Future<void> _pickCountry() async {
+    // The backend seeds every ISO country (~249), so the sheet needs
+    // search (English / Burmese / ISO code) and a scrollable list.
+    var query = '';
     final picked = await showModalBottomSheet<TravelCountry>(
       context: context,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(
-              title: Text(
-                context.l10n.pickTravelCountry,
-                style: const TextStyle(fontWeight: FontWeight.bold),
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final q = query.trim().toLowerCase();
+          final countries = q.isEmpty
+              ? _countries
+              : _countries
+                  .where(
+                    (country) =>
+                        country.engName.toLowerCase().contains(q) ||
+                        country.mmName.toLowerCase().contains(q) ||
+                        country.code.toLowerCase() == q ||
+                        country.id.contains(q),
+                  )
+                  .toList();
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.sizeOf(context).height * 0.8,
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text(
+                      context.l10n.pickTravelCountry,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: TextField(
+                      autofocus: true,
+                      onChanged: (value) =>
+                          setSheetState(() => query = value),
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search),
+                        hintText: context.l10n.searchCountryHint,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        for (final country in countries)
+                          ListTile(
+                            leading: const CircleAvatar(
+                              child: Icon(Icons.public),
+                            ),
+                            title: Text(country.displayName),
+                            subtitle: Text(
+                              [
+                                if (country.engName.isNotEmpty &&
+                                    country.engName != country.displayName)
+                                  country.engName,
+                                if (country.cityCount > 0)
+                                  context.l10n.cityCount(country.cityCount),
+                              ].join('  •  '),
+                            ),
+                            trailing: country.id == _countryId
+                                ? const Icon(Icons.check)
+                                : null,
+                            onTap: () =>
+                                Navigator.of(context).pop(country),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-            for (final country in _countries)
-              ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.public)),
-                title: Text(country.displayName),
-                subtitle: Text(
-                  [
-                    if (country.engName.isNotEmpty &&
-                        country.engName != country.displayName)
-                      country.engName,
-                    if (country.cityCount > 0)
-                      context.l10n.cityCount(country.cityCount),
-                  ].join('  •  '),
-                ),
-                trailing: country.id == _countryId
-                    ? const Icon(Icons.check)
-                    : null,
-                onTap: () => Navigator.of(context).pop(country),
-              ),
-          ],
-        ),
+          );
+        },
       ),
     );
     if (!mounted || picked == null) return;

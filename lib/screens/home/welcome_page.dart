@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/screens/social/comments_sheet.dart';
 import 'package:bagan_pilgrimage/screens/social/compose_post_page.dart';
@@ -26,7 +27,7 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
   List<TravelPost> _posts = const [];
   List<StoryItem> _stories = const [];
   String _avatarUrl = '';
-  String _name = 'ခရီးသည်';
+  String _name = l10n.traveler;
   bool _loading = true;
   bool _wasOnline = JourneySync.online;
   String? _shownPublishMessage;
@@ -133,7 +134,7 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
   Future<void> _like(TravelPost post, [String reaction = '👍']) async {
     if (post.fromServer && !AppSettings.instance.isLoggedIn) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Like ပေးရန် အကောင့်ဝင်ပါ။')),
+        SnackBar(content: Text(context.l10n.likeSignInPrompt)),
       );
       return;
     }
@@ -146,13 +147,13 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
     if (post.isPlaceReview) return;
     if (!JourneySync.online) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('မှတ်ချက် ရေးရန် internet လိုပါသည်။')),
+        SnackBar(content: Text(context.l10n.commentNeedsInternet)),
       );
       return;
     }
     if (!post.fromServer) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Server ပို့စ်မှသာ မှတ်ချက် ရေးနိုင်သည်။')),
+        SnackBar(content: Text(context.l10n.commentServerOnly)),
       );
       return;
     }
@@ -172,7 +173,7 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
   Future<void> _delete(TravelPost post) async {
     final ok = await confirmAction(
       context,
-      title: 'ဤပို့စ် ဖျက်မည်လား',
+      title: context.l10n.deletePostTitle,
       message: post.title,
     );
     if (!ok) return;
@@ -210,7 +211,7 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   if (!online)
-                    const SliverToBoxAdapter(
+                    SliverToBoxAdapter(
                       child: Material(
                         color: Color(0xFFFFF3E0),
                         child: Padding(
@@ -218,7 +219,7 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
                             horizontal: 16,
                             vertical: 8,
                           ),
-                          child: Text('Offline  •  သိမ်းထားသော ပို့စ်များကို ပြနေသည်'),
+                          child: Text(context.l10n.offlineSavedPosts),
                         ),
                       ),
                     ),
@@ -231,13 +232,13 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
                   ),
                   SliverToBoxAdapter(child: _shareBar()),
                   if (_posts.isEmpty)
-                    const SliverFillRemaining(
+                    SliverFillRemaining(
                       hasScrollBody: false,
                       child: Center(
                         child: Padding(
-                          padding: EdgeInsets.all(32),
+                          padding: const EdgeInsets.all(32),
                           child: Text(
-                            'လည်ပတ်ကောင်းတဲ့ နေရာတွေကို မျှဝေပါ။\nဘုရား၊ စားသောက်ဆိုင်၊ ရှုခင်း၊ ကစားကွင်း စသဖြင့် မြို့တွင်း နေရာများကို အားလုံး သို့မဟုတ် သူငယ်ချင်းများနှင့် မျှဝေနိုင်သည်။',
+                            context.l10n.emptyFeed,
                             textAlign: TextAlign.center,
                           ),
                         ),
@@ -280,7 +281,7 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _compose,
         icon: const Icon(Icons.edit_outlined),
-        label: const Text('ပို့စ်'),
+        label: Text(context.l10n.post),
       ),
     );
   }
@@ -308,9 +309,9 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
                       : null,
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'လည်ပတ်ကောင်းတဲ့ နေရာ မျှဝေမည်',
+                    context.l10n.shareGreatPlace,
                     style: TextStyle(color: _muted, fontSize: 16),
                   ),
                 ),

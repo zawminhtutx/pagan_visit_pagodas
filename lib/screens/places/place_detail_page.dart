@@ -4,6 +4,7 @@ import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
+import 'package:bagan_pilgrimage/screens/places/place_report_sheet.dart';
 import 'package:bagan_pilgrimage/screens/places/place_reviews_section.dart';
 import 'package:bagan_pilgrimage/screens/routes/navigation_route_page.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
@@ -91,12 +92,45 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
           ),
         ),
       );
+      // POST /places may warn about possible duplicates (warning only —
+      // the place is already published).
+      final possible = PlaceDuplicate.listFrom(saved['possibleDuplicates']);
+      if (possible.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _isMy
+                  ? 'ဆင်တူသော နေရာ ရှိနိုင်သည်: ${possible.first.displayName}'
+                  : 'A similar place may exist: ${possible.first.displayName}',
+            ),
+          ),
+        );
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
       );
     }
+  }
+
+
+  bool get _isMy => Localizations.localeOf(context).languageCode == 'my';
+
+  /// Report someone else's shared place (နေရာ တိုင်ကြားရန်). The sheet
+  /// routes to signup first when logged out, like reviews do.
+  Future<void> _report() async {
+    final sent = await showPlaceReportSheet(context, place: _place);
+    if (!mounted || !sent) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _isMy
+              ? 'တိုင်ကြားချက် ပို့ပြီးပါပြီ။ ကျေးဇူးတင်ပါသည်။'
+              : 'Report sent. Thank you.',
+        ),
+      ),
+    );
   }
 
   Future<void> _edit() async {
@@ -155,6 +189,13 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
               tooltip: context.l10n.edit,
               onPressed: _edit,
               icon: const Icon(Icons.edit_outlined),
+            ),
+          if (place.isShared &&
+              place.authorId != AppSettings.instance.authUserId)
+            IconButton(
+              tooltip: _isMy ? 'နေရာ တိုင်ကြားရန်' : 'Report place',
+              onPressed: _report,
+              icon: const Icon(Icons.flag_outlined),
             ),
         ],
       ),

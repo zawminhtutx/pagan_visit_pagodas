@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
@@ -128,19 +127,22 @@ class _StartTripSectionState extends State<StartTripSection> {
     }
     if (!mounted) return;
     setState(() => _starting = false);
-    final choice = await _promptTitle(
-      point: point,
-      placeName: placeName,
-    );
-    if (choice == null || !mounted) return;
+    // No pre-selection: the user does not pick a trip, route or city
+    // first. Tapping start begins immediately from the current
+    // location with a default title (private); the trip is only
+    // defined/recorded as a trip when the user taps finish.
+    final date = FreeTripService.dateLabel(DateTime.now());
+    final title = placeName.isEmpty
+        ? l10n.defaultFreeTripTitleNoPlace(date)
+        : l10n.defaultFreeTripTitle(placeName, date);
     setState(() => _busy = true);
     try {
       final log = await FreeTripService.startHere(
         store: _store,
-        title: choice.title,
+        title: title,
         startPoint: point,
         startPlaceName: placeName,
-        visibility: choice.visibility,
+        visibility: PostVisibility.private.apiValue,
       );
       if (!mounted) return;
       setState(() => _busy = false);
@@ -164,102 +166,6 @@ class _StartTripSectionState extends State<StartTripSection> {
       );
       _refreshSelf();
     }
-  }
-
-  /// Quick, skippable title prompt: prefilled with date + start place,
-  /// one tap on the start button accepts it as-is.
-  Future<({String title, String visibility})?> _promptTitle({
-    required LatLng? point,
-    required String placeName,
-  }) async {
-    final l10n = context.l10n;
-    final date = FreeTripService.dateLabel(DateTime.now());
-    final fallback = placeName.isEmpty
-        ? l10n.defaultFreeTripTitleNoPlace(date)
-        : l10n.defaultFreeTripTitle(placeName, date);
-    final controller = TextEditingController(text: fallback);
-    var visibility = PostVisibility.private;
-    final result = await showDialog<({String title, String visibility})>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(l10n.startTripFromHere),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                point == null
-                    ? l10n.tripNoGpsHint
-                    : l10n.tripStartedFrom(
-                        placeName.isEmpty ? l10n.currentPlace : placeName,
-                      ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                textInputAction: TextInputAction.done,
-                decoration: InputDecoration(
-                  labelText: l10n.tripTitleLabel,
-                  border: const OutlineInputBorder(),
-                ),
-                onSubmitted: (_) => Navigator.pop(context, (
-                  title: controller.text.trim().isEmpty
-                      ? fallback
-                      : controller.text.trim(),
-                  visibility: visibility.apiValue,
-                )),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                l10n.visibilityLabel,
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final option in PostVisibility.values)
-                    ChoiceChip(
-                      avatar: Icon(option.icon, size: 18),
-                      label: Text(switch (option) {
-                        PostVisibility.private => l10n.visibilityPrivate,
-                        PostVisibility.friends => l10n.friends,
-                        PostVisibility.public => l10n.all,
-                      }),
-                      selected: visibility == option,
-                      onSelected: (_) =>
-                          setDialogState(() => visibility = option),
-                    ),
-                ],
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton.icon(
-              onPressed: () => Navigator.pop(context, (
-                title: controller.text.trim().isEmpty
-                    ? fallback
-                    : controller.text.trim(),
-                visibility: visibility.apiValue,
-              )),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: Text(l10n.startTripFromHere),
-            ),
-          ],
-        ),
-      ),
-    );
-    // Dispose after the dialog's exit animation has finished.
-    unawaited(
-      Future<void>.delayed(const Duration(milliseconds: 350), controller.dispose),
-    );
-    return result;
   }
 
   Future<void> _finishOngoing(LiveTripRef ongoing) async {

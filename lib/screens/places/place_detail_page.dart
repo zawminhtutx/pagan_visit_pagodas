@@ -183,7 +183,11 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
             label: const Text('အားလုံး / သူငယ်ချင်းများသို့ မျှဝေမည်'),
           ),
           const SizedBox(height: 12),
-          PlaceActions(placeId: place.id),
+          PlaceActions(place: place),
+          FriendPlaceStates(
+            key: ValueKey('friend-states-${place.id}'),
+            place: place,
+          ),
           const SizedBox(height: 24),
           PersonalContent(place: place),
           if (place.isShared) ...[
@@ -305,15 +309,19 @@ class _PersonalContentState extends State<PersonalContent> {
 }
 
 class PlaceActions extends StatefulWidget {
-  const PlaceActions({super.key, required this.placeId});
-  final String placeId;
+  const PlaceActions({super.key, required this.place});
+  final Pagoda place;
 
   @override
   State<PlaceActions> createState() => _PlaceActionsState();
 }
 
 class _PlaceActionsState extends State<PlaceActions> {
-  final _store = JourneyStore();
+  // Marks are stored per city; use the place's own city so the server key
+  // matches what friends query, even from the all-cities explore list.
+  late final _store = JourneyStore(
+    widget.place.cityId.isEmpty ? null : widget.place.cityId,
+  );
   UserJourney? _journey;
 
   @override
@@ -327,9 +335,18 @@ class _PlaceActionsState extends State<PlaceActions> {
   Future<void> _toggle({required bool visited}) async {
     final current = _journey;
     if (current == null) return;
+    final sharedPlaceId = widget.place.isShared ? widget.place.id : '';
     final updated = visited
-        ? await _store.toggleVisited(current, widget.placeId)
-        : await _store.toggleFavorite(current, widget.placeId);
+        ? await _store.toggleVisited(
+            current,
+            widget.place.id,
+            sharedPlaceId: sharedPlaceId,
+          )
+        : await _store.toggleFavorite(
+            current,
+            widget.place.id,
+            sharedPlaceId: sharedPlaceId,
+          );
     if (mounted) setState(() => _journey = updated);
   }
 
@@ -344,8 +361,8 @@ class _PlaceActionsState extends State<PlaceActions> {
         ),
       );
     }
-    final visited = journey.isVisited(widget.placeId);
-    final favorite = journey.isFavorite(widget.placeId);
+    final visited = journey.isVisited(widget.place.id);
+    final favorite = journey.isFavorite(widget.place.id);
     return Row(
       children: [
         Expanded(
@@ -358,10 +375,12 @@ class _PlaceActionsState extends State<PlaceActions> {
           ),
         ),
         const SizedBox(width: 12),
-        IconButton.filledTonal(
-          tooltip: favorite ? 'သိမ်းထားမှုဖျက်ရန်' : 'သိမ်းရန်',
-          onPressed: () => _toggle(visited: false),
-          icon: Icon(favorite ? Icons.favorite : Icons.favorite_border),
+        Expanded(
+          child: FilledButton.tonalIcon(
+            onPressed: () => _toggle(visited: false),
+            icon: Icon(favorite ? Icons.favorite : Icons.favorite_border),
+            label: Text(favorite ? 'သွားချင်ဟု မှတ်ထား' : 'သွားချင်သည်'),
+          ),
         ),
       ],
     );
@@ -394,6 +413,104 @@ class LocationCard extends StatelessWidget {
               )
             : null,
       ),
+    );
+  }
+}
+
+/// Friends who want to go / have visited this place (သူငယ်ချင်းနဲ့ ညှိရန်).
+/// Server-side this is accepted friends only, blocked excluded, and shared
+/// places keep their visibility. Hidden when logged out or nobody marked it.
+class FriendPlaceStates extends StatefulWidget {
+  const FriendPlaceStates({super.key, required this.place});
+  final Pagoda place;
+
+  @override
+  State<FriendPlaceStates> createState() => _FriendPlaceStatesState();
+}
+
+class _FriendPlaceStatesState extends State<FriendPlaceStates> {
+  List<PlaceState> _states = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (!AppSettings.instance.isLoggedIn) return;
+    ApiClient.instance
+        .friendPlaceStates(
+          cityId: widget.place.cityId,
+          placeId: widget.place.id,
+        )
+        .then((states) {
+          if (mounted) setState(() => _states = states);
+        })
+        .catchError((_) {});
+  }
+
+  Widget _row(
+    BuildContext context,
+    String label,
+    IconData icon,
+    List<PlaceState> states,
+  ) {
+    if (states.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18),
+              const SizedBox(width: 6),
+              Text(label, style: Theme.of(context).textTheme.titleSmall),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final state in states)
+                Chip(
+                  avatar: CircleAvatar(
+                    backgroundImage: state.userAvatar.startsWith('http')
+                        ? NetworkImage(state.userAvatar)
+                        : null,
+                    child: state.userAvatar.startsWith('http')
+                        ? null
+                        : Text(state.displayName.characters.first),
+                  ),
+                  label: Text(state.displayName),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wantToGo = [
+      for (final state in _states)
+        if (state.wantToGo) state,
+    ];
+    final visited = [
+      for (final state in _states)
+        if (state.visited) state,
+    ];
+    if (wantToGo.isEmpty && visited.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 16),
+        Text(
+          'သူငယ်ချင်းများ',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        _row(context, 'သွားချင်သူများ', Icons.favorite_border, wantToGo),
+        _row(context, 'ရောက်ပြီးသူများ', Icons.check_circle_outline, visited),
+      ],
     );
   }
 }

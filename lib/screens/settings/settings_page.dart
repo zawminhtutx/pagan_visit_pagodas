@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/auth/account_change_page.dart';
@@ -43,7 +44,7 @@ class _SettingsPageState extends State<SettingsPage> {
     await Clipboard.setData(ClipboardData(text: raw));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Backup ကို clipboard သို့ ကူးယူပြီးပါပြီ။')),
+      SnackBar(content: Text(context.l10n.backupCopied)),
     );
   }
 
@@ -52,23 +53,23 @@ class _SettingsPageState extends State<SettingsPage> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Backup ပြန်သွင်းရန်'),
+        title: Text(context.l10n.importBackupTitle),
         content: TextField(
           controller: controller,
           maxLines: 8,
-          decoration: const InputDecoration(
-            hintText: 'bagan_user_data.json အကြောင်းအရာကို ကူးထည့်ပါ',
+          decoration: InputDecoration(
+            hintText: context.l10n.importBackupHint,
             border: OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('မလုပ်တော့ပါ'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('သွင်းမည်'),
+            child: Text(context.l10n.importAction),
           ),
         ],
       ),
@@ -77,34 +78,34 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!mounted) return;
     final confirmed = await confirmAction(
       context,
-      title: 'Backup ပြန်သွင်းမည်လား',
-      message: 'လက်ရှိ မှတ်တမ်းများကို ဤ backup ဖြင့် အစားထိုးမည်။',
-      confirmLabel: 'သွင်းမည်',
+      title: context.l10n.importBackupConfirmTitle,
+      message: context.l10n.importBackupConfirmMessage,
+      confirmLabel: context.l10n.importAction,
     );
     if (!confirmed) return;
     try {
       await _store.importRaw(result);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Backup ပြန်သွင်းပြီးပါပြီ။')),
+        SnackBar(content: Text(context.l10n.backupImported)),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Backup JSON ပုံစံမမှန်ပါ။')),
+        SnackBar(content: Text(context.l10n.backupInvalidJson)),
       );
     }
   }
 
   String _syncStatus() {
     if (!JourneySync.online) {
-      return 'Offline ဖြစ်နေသည်။ ဖုန်းထဲတွင် ဆက်သုံးနိုင်သည်။';
+      return context.l10n.syncOffline;
     }
     final at = _settings.lastSyncAt;
-    if (at == null) return 'Internet ရှိသည်။ ပို့စ်များကို အလိုအလျောက် တင်/ဆွဲယူမည်။';
+    if (at == null) return context.l10n.syncOnlineHint;
     final stamp =
         '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
-    return 'နောက်ဆုံး sync $stamp';
+    return context.l10n.lastSync(stamp);
   }
 
   @override
@@ -112,18 +113,18 @@ class _SettingsPageState extends State<SettingsPage> {
     final theme = Theme.of(context);
     final loggedIn = _settings.isLoggedIn;
     return Scaffold(
-      appBar: AppBar(title: const Text('ဆက်တင်')),
+      appBar: AppBar(title: Text(context.l10n.settings)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('အကောင့်', style: theme.textTheme.titleLarge),
+          Text(context.l10n.account, style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.person_outline),
-            title: const Text('ပရိုဖိုင်'),
+            title: Text(context.l10n.profile),
             subtitle: Text(
-              loggedIn ? _settings.authEmail : 'အမည်၊ ပုံ၊ bio တို့ကို ပြင်ဆင်ရန်',
+              loggedIn ? _settings.authEmail : context.l10n.profileSubtitle,
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
@@ -135,19 +136,19 @@ class _SettingsPageState extends State<SettingsPage> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             secondary: const Icon(Icons.email_outlined),
-            title: const Text('အီးမေးလ် ဖျောက်မည်'),
-            subtitle: const Text('Profile menu တွင် အီးမေးလ် မပြပါ။'),
+            title: Text(context.l10n.hideEmail),
+            subtitle: Text(context.l10n.hideEmailSubtitle),
             value: _settings.hideAccountEmail,
             onChanged: _settings.setHideAccountEmail,
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.storefront_outlined),
-            title: const Text('လုပ်ငန်း Page'),
+            title: Text(context.l10n.businessPage),
             subtitle: Text(
               loggedIn
-                  ? 'Pages app ကို user account နဲ့ တန်းဖွင့်မည်'
-                  : 'User account ရှိမှ Page ဖွင့်နိုင်သည်',
+                  ? context.l10n.businessPageLoggedIn
+                  : context.l10n.businessPageLoggedOut,
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => openPagesApp(context),
@@ -167,7 +168,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   builder: (_) => const AccountChangePage(fromLogout: true),
                 ),
               ),
-              child: const Text('ထွက်မည်'),
+              child: Text(context.l10n.logOut),
             ),
           ] else
             FilledButton.icon(
@@ -175,21 +176,41 @@ class _SettingsPageState extends State<SettingsPage> {
                 MaterialPageRoute(builder: (_) => const SignupPage()),
               ),
               icon: const GoogleLogo(size: 20, boxed: true),
-              label: const Text('Google ဖြင့် စာရင်းသွင်း'),
+              label: Text(context.l10n.signUpWithGoogle),
             ),
           const Divider(height: 32),
-          Text('ခရီးထွက်ခြင်း', style: theme.textTheme.titleLarge),
+          Text(context.l10n.language, style: theme.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          SegmentedButton<String>(
+            segments: [
+              for (final language in AppLocales.all)
+                ButtonSegment(
+                  value: language.code,
+                  label: Text(language.nativeName),
+                ),
+            ],
+            selected: {_settings.localeCode},
+            onSelectionChanged: (selection) =>
+                _settings.setLocaleCode(selection.first),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            context.l10n.languageSubtitle,
+            style: theme.textTheme.bodySmall,
+          ),
+          const Divider(height: 32),
+          Text(context.l10n.tripSection, style: theme.textTheme.titleLarge),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('ရပ်နားချိန် auto pause'),
-            subtitle: const Text('ရပ်နေရင် ခရီးစဉ်ကို အလိုအလျောက် ခဏရပ်သည်။'),
+            title: Text(context.l10n.autoPauseTitle),
+            subtitle: Text(context.l10n.autoPauseSubtitle),
             value: _settings.autoPause,
             onChanged: _settings.setAutoPause,
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('မျက်နှာပြင် လင်းထားမည်'),
-            subtitle: const Text('ခရီးသွားနေစဉ် စခရင် ပိတ်မသွားစေရန်။'),
+            title: Text(context.l10n.keepAwakeTitle),
+            subtitle: Text(context.l10n.keepAwakeSubtitle),
             value: _settings.keepAwake,
             onChanged: (value) async {
               await _settings.setKeepAwake(value);
@@ -198,12 +219,12 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('နောက်ဆုံးရွေးထားသော ယာဉ်'),
+            title: Text(context.l10n.lastTransport),
             subtitle: Text(_settings.lastMode.label),
             leading: Icon(_settings.lastMode.icon),
           ),
           const Divider(height: 32),
-          Text('Backup', style: theme.textTheme.titleLarge),
+          Text(context.l10n.backup, style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -211,7 +232,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: OutlinedButton.icon(
                   onPressed: _exportBackup,
                   icon: const Icon(Icons.copy_all_outlined),
-                  label: const Text('Backup ထုတ်ရန်'),
+                  label: Text(context.l10n.exportBackup),
                 ),
               ),
               const SizedBox(width: 12),
@@ -219,17 +240,15 @@ class _SettingsPageState extends State<SettingsPage> {
                 child: OutlinedButton.icon(
                   onPressed: _importBackup,
                   icon: const Icon(Icons.paste_outlined),
-                  label: const Text('ပြန်သွင်းရန်'),
+                  label: Text(context.l10n.importBackup),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          const Text(
-            'ဖုန်းထဲတွင် သိမ်းပြီး၊ အကောင့်ဝင်ထားရင် ပို့စ်များကို အလိုအလျောက် တင်/ဆွဲယူသည်။',
-          ),
+          Text(context.l10n.settingsStorageNote),
           const SizedBox(height: 24),
-          Text('ဗားရှင်း ${AppVersion.label}', style: theme.textTheme.bodyMedium),
+          Text(context.l10n.versionLabel(AppVersion.label), style: theme.textTheme.bodyMedium),
         ],
       ),
     );

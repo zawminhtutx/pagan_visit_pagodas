@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
@@ -186,7 +187,7 @@ class _BaganHomePageState extends State<BaganHomePage> {
             ? null
             : AppBar(
           title: _selectedTab == 0
-              ? const Row(
+              ? Row(
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.all(Radius.circular(8)),
@@ -198,28 +199,28 @@ class _BaganHomePageState extends State<BaganHomePage> {
                       ),
                     ),
                     SizedBox(width: 10),
-                    Text('Travel Note'),
+                    Text(context.l10n.appTitle),
                   ],
                 )
               : Text(
                   [
-                    'Travel Note',
-                    'Travel Clips',
+                    context.l10n.appTitle,
+                    context.l10n.navClips,
                     TripSession.hasCity
-                        ? '${_city.mmName} မြေပုံ'
-                        : 'လက်ရှိနေရာ',
-                    TripSession.hasCity ? _city.mmName : 'လက်ရှိနေရာ',
+                        ? context.l10n.cityMapTitle(_city.mmName)
+                        : context.l10n.currentPlace,
+                    TripSession.hasCity ? _city.mmName : context.l10n.currentPlace,
                     TripSession.hasCity
-                        ? '${_city.mmName} ခရီးစဉ်'
-                        : 'လက်ရှိနေရာ',
-                    '${_city.mmName} မှတ်တမ်း',
+                        ? context.l10n.cityTripTitle(_city.mmName)
+                        : context.l10n.currentPlace,
+                    context.l10n.cityRecordsTitle(_city.mmName),
                   ][_selectedTab],
                 ),
           actionsPadding: const EdgeInsets.only(right: 4),
           actions: [
             if (!AppSettings.instance.isLoggedIn)
               IconButton(
-                tooltip: 'Google ဖြင့် ဝင်မည်',
+                tooltip: context.l10n.signInWithGoogle,
                 visualDensity: VisualDensity.compact,
                 style: IconButton.styleFrom(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -233,14 +234,14 @@ class _BaganHomePageState extends State<BaganHomePage> {
               )
             else
               _barIcon(
-                tooltip: 'Live မြေပုံ',
+                tooltip: context.l10n.liveMap,
                 icon: Icons.public,
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const LiveMapPage()),
                 ),
               ),
             _barIcon(
-              tooltip: 'မြို့ရွေးရန်',
+              tooltip: context.l10n.pickCity,
               icon: Icons.location_city_outlined,
               onPressed: _pickCity,
             ),
@@ -254,9 +255,9 @@ class _BaganHomePageState extends State<BaganHomePage> {
                 color: Theme.of(context).colorScheme.primaryContainer,
                 child: ListTile(
                   leading: Icon(live.mode.icon),
-                  title: const Text('ခရီးစဉ် ဆက်လုပ်နေသည်'),
+                  title: Text(context.l10n.tripInProgress),
                   subtitle: Text(live.routeName),
-                  trailing: const Text('ဖွင့်မည်'),
+                  trailing: Text(context.l10n.open),
                   onTap: () => _resumeLiveTrip(snapshot.data!),
                 ),
               ),
@@ -274,36 +275,36 @@ class _BaganHomePageState extends State<BaganHomePage> {
             _selectedTab = value;
             _city = TripSession.city;
           }),
-          destinations: const [
+          destinations: [
             NavigationDestination(
               icon: Icon(Icons.home_outlined),
               selectedIcon: Icon(Icons.home),
-              label: 'ပင်မ',
+              label: context.l10n.navHome,
             ),
             NavigationDestination(
               icon: Icon(Icons.movie_outlined),
               selectedIcon: Icon(Icons.movie),
-              label: 'Travel Clips',
+              label: context.l10n.navClips,
             ),
             NavigationDestination(
               icon: Icon(Icons.map_outlined),
               selectedIcon: Icon(Icons.map),
-              label: 'မြေပုံ',
+              label: context.l10n.navMap,
             ),
             NavigationDestination(
               icon: Icon(Icons.explore_outlined),
               selectedIcon: Icon(Icons.explore),
-              label: 'လေ့လာရန်',
+              label: context.l10n.navExplore,
             ),
             NavigationDestination(
               icon: Icon(Icons.route_outlined),
               selectedIcon: Icon(Icons.route),
-              label: 'ခရီးစဉ်',
+              label: context.l10n.navTrip,
             ),
             NavigationDestination(
               icon: Icon(Icons.bookmark_outline),
               selectedIcon: Icon(Icons.bookmark),
-              label: 'မှတ်တမ်း',
+              label: context.l10n.navRecords,
             ),
           ],
         ),

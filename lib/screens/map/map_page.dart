@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
@@ -114,7 +115,7 @@ class _MapPageState extends State<MapPage> {
       _journey = _store.load();
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${result['mmName']} ကို သိမ်းပြီးပါပြီ။')),
+      SnackBar(content: Text(context.l10n.placeSaved('${result['mmName']}'))),
     );
     await _loadCommunity();
   }
@@ -217,7 +218,11 @@ class _MapPageState extends State<MapPage> {
                       leading: const Icon(Icons.flag_outlined),
                       title: Text(activeRoute.name),
                       subtitle: Text(
-                        'တိုးတက်မှု ${journey.progressFor(activePlaces.map((place) => place.id)).label}',
+                        context.l10n.mapProgress(
+                          journey
+                              .progressFor(activePlaces.map((place) => place.id))
+                              .label,
+                        ),
                       ),
                       onTap: () async {
                         await Navigator.of(context).push(
@@ -251,9 +256,9 @@ class _MapPageState extends State<MapPage> {
                           color: Theme.of(context).colorScheme.primary,
                         ),
                         const SizedBox(width: 8),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'နေရာအသစ်ထည့်ရန် မြေပုံပေါ် ကြာကြာနှိပ်ပါ',
+                            context.l10n.mapLongPressHint,
                             style: TextStyle(fontSize: 12),
                           ),
                         ),
@@ -283,7 +288,7 @@ class _MapPageState extends State<MapPage> {
                 const SizedBox(height: 12),
                 FloatingActionButton.small(
                   heroTag: 'map-my-location',
-                  tooltip: 'လက်ရှိတည်နေရာ',
+                  tooltip: context.l10n.currentLocation,
                   onPressed: _goToMyLocation,
                   child: _locating
                       ? const SizedBox(

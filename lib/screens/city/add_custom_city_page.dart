@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
@@ -122,12 +123,12 @@ class _AddCustomCityPageState extends State<AddCustomCityPage> {
     if (name.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('မြို့အမည် ထည့်ပါ။')));
+      ).showSnackBar(SnackBar(content: Text(context.l10n.enterCityName)));
       return;
     }
     if (latitude == null || longitude == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('မြေပုံပေါ် နှိပ်၍ တည်နေရာ ရွေးပါ။')),
+        SnackBar(content: Text(context.l10n.pickLocationOnMap)),
       );
       return;
     }
@@ -151,9 +152,9 @@ class _AddCustomCityPageState extends State<AddCustomCityPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.existing == null ? 'မြို့ထည့်ရန်' : 'မြို့ပြင်ဆင်ရန်'),
+        title: Text(widget.existing == null ? context.l10n.addCity : context.l10n.editCity),
         actions: [
-          TextButton(onPressed: _save, child: const Text('သိမ်းမည်')),
+          TextButton(onPressed: _save, child: Text(context.l10n.save)),
         ],
       ),
       body: ListView(
@@ -162,8 +163,8 @@ class _AddCustomCityPageState extends State<AddCustomCityPage> {
           TextField(
             controller: _mm,
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-              labelText: 'မြို့အမည် *',
+            decoration: InputDecoration(
+              labelText: context.l10n.cityNameLabel,
               border: OutlineInputBorder(),
             ),
           ),
@@ -171,8 +172,8 @@ class _AddCustomCityPageState extends State<AddCustomCityPage> {
           TextField(
             controller: _en,
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-              labelText: 'English အမည်',
+            decoration: InputDecoration(
+              labelText: context.l10n.englishNameLabel,
               border: OutlineInputBorder(),
             ),
           ),
@@ -184,8 +185,8 @@ class _AddCustomCityPageState extends State<AddCustomCityPage> {
               signed: true,
             ),
             onChanged: (_) => _onCoordTyped(),
-            decoration: const InputDecoration(
-              labelText: 'Latitude *',
+            decoration: InputDecoration(
+              labelText: context.l10n.latitudeLabel,
               border: OutlineInputBorder(),
             ),
           ),
@@ -197,8 +198,8 @@ class _AddCustomCityPageState extends State<AddCustomCityPage> {
               signed: true,
             ),
             onChanged: (_) => _onCoordTyped(),
-            decoration: const InputDecoration(
-              labelText: 'Longitude *',
+            decoration: InputDecoration(
+              labelText: context.l10n.longitudeLabel,
               border: OutlineInputBorder(),
             ),
           ),
@@ -255,10 +256,10 @@ class _AddCustomCityPageState extends State<AddCustomCityPage> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.my_location),
-            label: const Text('လက်ရှိတည်နေရာ သုံးမည်'),
+            label: Text(context.l10n.useCurrentLocation),
           ),
           const SizedBox(height: 8),
-          const Text('မြေပုံပေါ် နှိပ်၍ မြို့ဗဟို ရွေးပါ။ ဤစက်တွင်ပဲ သိမ်းမည်။'),
+          Text(context.l10n.pickCityCenterHint),
         ],
       ),
     );

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:bagan_pilgrimage/l10n/app_locales.dart';
+import 'package:bagan_pilgrimage/l10n/generated/app_localizations.dart';
 import 'package:bagan_pilgrimage/models/country_catalog.dart';
 import 'package:bagan_pilgrimage/models/transport_mode.dart';
 
@@ -24,6 +26,7 @@ class AppSettings extends ChangeNotifier {
   static const _hideEmailKey = 'hide_account_email';
   static const _accountsKey = 'saved_accounts';
   static const _countryKey = 'selected_country_id';
+  static const _localeKey = 'locale_code';
   static const defaultApiBaseUrl =
       'https://travel-note-4cr8.onrender.com/api/v1';
 
@@ -64,6 +67,20 @@ class AppSettings extends ChangeNotifier {
     await _prefs?.setString(
       _countryKey,
       countryId.isEmpty ? TravelCountry.defaultCountryId : countryId,
+    );
+    notifyListeners();
+  }
+
+  /// App language code ('my' or 'en'); Burmese until changed in Settings.
+  String get localeCode {
+    final stored = _prefs?.getString(_localeKey) ?? '';
+    return AppLocales.isSupported(stored) ? stored : AppLocales.defaultCode;
+  }
+
+  Future<void> setLocaleCode(String code) async {
+    await _prefs?.setString(
+      _localeKey,
+      AppLocales.isSupported(code) ? code : AppLocales.defaultCode,
     );
     notifyListeners();
   }
@@ -311,7 +328,13 @@ class SavedAccount {
   final String avatarUrl;
 
   String get displayName =>
-      name.trim().isNotEmpty ? name.trim() : (email.isNotEmpty ? email : 'အကောင့်');
+      name.trim().isNotEmpty
+          ? name.trim()
+          : (email.isNotEmpty
+                ? email
+                : lookupAppLocalizations(
+                    AppLocales.localeOf(AppSettings.instance.localeCode),
+                  ).account);
 
   Map<String, dynamic> toJson() => {
     'userId': userId,

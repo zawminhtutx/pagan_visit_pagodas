@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
@@ -159,12 +160,12 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
     if (name.isEmpty) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('မြန်မာအမည် ထည့်ပါ။')));
+      ).showSnackBar(SnackBar(content: Text(context.l10n.enterMyanmarName)));
       return;
     }
     if (latitude == null || longitude == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Latitude နှင့် Longitude ထည့်ပါ။')),
+        SnackBar(content: Text(context.l10n.enterLatLng)),
       );
       return;
     }
@@ -256,7 +257,7 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
               const SizedBox(height: 8),
               FloatingActionButton.small(
                 heroTag: 'add-place-gps',
-                tooltip: 'လက်ရှိတည်နေရာ',
+                tooltip: context.l10n.currentLocation,
                 onPressed: _locating ? null : _fillFromGps,
                 child: _locating
                     ? const SizedBox(
@@ -296,8 +297,8 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
         TextField(
           controller: _mm,
           textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(
-            labelText: 'မြန်မာအမည် *',
+          decoration: InputDecoration(
+            labelText: context.l10n.myanmarNameLabel,
             border: OutlineInputBorder(),
           ),
         ),
@@ -305,8 +306,8 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
         TextField(
           controller: _en,
           textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(
-            labelText: 'English အမည်',
+          decoration: InputDecoration(
+            labelText: context.l10n.englishNameLabel,
             border: OutlineInputBorder(),
           ),
         ),
@@ -318,8 +319,8 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
             signed: true,
           ),
           onChanged: (_) => _onCoordTyped(),
-          decoration: const InputDecoration(
-            labelText: 'Latitude *',
+          decoration: InputDecoration(
+            labelText: context.l10n.latitudeLabel,
             border: OutlineInputBorder(),
           ),
         ),
@@ -331,8 +332,8 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
             signed: true,
           ),
           onChanged: (_) => _onCoordTyped(),
-          decoration: const InputDecoration(
-            labelText: 'Longitude *',
+          decoration: InputDecoration(
+            labelText: context.l10n.longitudeLabel,
             border: OutlineInputBorder(),
           ),
         ),
@@ -348,8 +349,8 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
         Text(
           _locationError == null
               ? widget.initialPoint != null
-                    ? 'နှိပ်ထားသောနေရာကို မြေပုံပေါ်မှာ ပြထားသည်။ နေရာရွှေ့ချင်ရင် မြေပုံကို နှိပ်ပါ။'
-                    : 'လက်ရှိတည်နေရာကို မြေပုံပေါ်မှာ ပြထားသည်။ နေရာရွှေ့ချင်ရင် မြေပုံကို နှိပ်ပါ။'
+                    ? context.l10n.tappedPointHint
+                    : context.l10n.currentPointHint
               : _locationError!,
           style: Theme.of(context).textTheme.bodySmall,
         ),
@@ -357,15 +358,15 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
         TextField(
           controller: _history,
           maxLines: 4,
-          decoration: const InputDecoration(
-            labelText: 'သမိုင်း / အကြောင်းအရာ',
+          decoration: InputDecoration(
+            labelText: context.l10n.historyAboutLabel,
             border: OutlineInputBorder(),
             alignLabelWithHint: true,
           ),
         ),
         if (widget.existing == null) ...[
           const SizedBox(height: 16),
-          Text('မည်သူ့ကို မျှဝေမည်', style: Theme.of(context).textTheme.titleSmall),
+          Text(context.l10n.shareWithWhom, style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -383,7 +384,7 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
           Text(
             AppSettings.instance.isLoggedIn
                 ? _visibility.hint
-                : 'အကောင့်ဝင်မှ အားလုံး / သူငယ်ချင်းများ မြင်ရမည်။',
+                : context.l10n.shareVisibilityLoggedOut,
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
@@ -402,11 +403,11 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
             : AppBar(
                 title: Text(
                   widget.existing == null
-                      ? 'နေရာအသစ်ထည့်ရန်'
-                      : 'နေရာပြင်ဆင်ရန်',
+                      ? context.l10n.addNewPlace
+                      : context.l10n.editPlace,
                 ),
                 actions: [
-                  TextButton(onPressed: _save, child: const Text('သိမ်းမည်')),
+                  TextButton(onPressed: _save, child: Text(context.l10n.save)),
                 ],
               ),
         body: _mapFullscreen
@@ -419,7 +420,7 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
                   padding: const EdgeInsets.all(16),
                   child: FilledButton(
                     onPressed: _save,
-                    child: const Text('သိမ်းမည်'),
+                    child: Text(context.l10n.save),
                   ),
                 ),
               ),
@@ -447,7 +448,7 @@ class PlaceKindPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('နေရာအမျိုးအစား', style: Theme.of(context).textTheme.titleSmall),
+        Text(context.l10n.placeKind, style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -465,17 +466,17 @@ class PlaceKindPicker extends StatelessWidget {
         TextField(
           controller: query,
           onChanged: (_) => onQueryChanged(),
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search),
-            hintText: 'အမျိုးအစားရှာရန်  (ကော်ဖီ၊ ဟိုတယ်၊ ဆေးရုံ)',
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search),
+            hintText: context.l10n.searchPlaceKind,
             border: OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 8),
         if (matches.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('ကိုက်ညီသောအမျိုးအစား မရှိပါ။'),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(context.l10n.noMatchingKind),
           )
         else
           for (final group in PlaceGroup.values)

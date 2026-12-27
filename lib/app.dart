@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/screens/home/home_page.dart';
+import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/services/story_publish.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 
@@ -38,14 +40,21 @@ class _BaganPilgrimageAppState extends State<BaganPilgrimageApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Travel Note',
-    debugShowCheckedModeBanner: false,
-    scaffoldMessengerKey: _messenger,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: Brand.terracotta),
-      useMaterial3: true,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppSettings.instance,
+    builder: (context, _) => MaterialApp(
+      onGenerateTitle: (context) => context.l10n.appTitle,
+      debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: _messenger,
+      // Default Burmese ('my'); changed in Settings, persisted by AppSettings.
+      locale: AppLocales.localeOf(AppSettings.instance.localeCode),
+      supportedLocales: AppLocales.supported,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Brand.terracotta),
+        useMaterial3: true,
+      ),
+      home: const WithForegroundTask(child: BaganHomePage()),
     ),
-    home: const WithForegroundTask(child: BaganHomePage()),
   );
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/city/city_select_page.dart';
@@ -34,10 +35,10 @@ class _PlacesSelectPageState extends State<PlacesSelectPage> {
     final city = TripSession.city;
     return Scaffold(
       appBar: AppBar(
-        title: Text('${city.mmName} လည်ပတ်စရာ'),
+        title: Text(context.l10n.cityPlacesTitle(city.mmName)),
         actions: [
           IconButton(
-            tooltip: 'မြို့ထည့်ရန်',
+            tooltip: context.l10n.addCity,
             icon: const Icon(Icons.location_city_outlined),
             onPressed: _pickCity,
           ),
@@ -116,7 +117,7 @@ class _ExplorePageState extends State<ExplorePage> {
     await _refresh();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${result['mmName']} ကို သိမ်းပြီးပါပြီ။')),
+      SnackBar(content: Text(context.l10n.placeSaved('${result['mmName']}'))),
     );
   }
 
@@ -177,7 +178,7 @@ class _ExplorePageState extends State<ExplorePage> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: SearchBar(
             leading: const Icon(Icons.search),
-            hintText: 'နေရာအမည်ဖြင့် ရှာရန်',
+            hintText: context.l10n.searchByPlaceName,
             onChanged: widget.onQueryChanged,
           ),
         ),
@@ -186,7 +187,7 @@ class _ExplorePageState extends State<ExplorePage> {
           child: Row(
             children: [
               FilterChip(
-                label: const Text('အားလုံး'),
+                label: Text(context.l10n.all),
                 selected: !_nearby,
                 onSelected: (_) => setState(() {
                   _nearby = false;
@@ -202,13 +203,13 @@ class _ExplorePageState extends State<ExplorePage> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.near_me_outlined, size: 18),
-                label: const Text('အနီးအနား'),
+                label: Text(context.l10n.nearby),
                 selected: _nearby,
                 onSelected: (_) => _enableNearby(),
               ),
               const Spacer(),
               Text(
-                '${places.length} နေရာ',
+                context.l10n.placeCount(places.length),
                 style: Theme.of(context).textTheme.labelLarge,
               ),
             ],
@@ -224,7 +225,7 @@ class _ExplorePageState extends State<ExplorePage> {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: FilterChip(
-                  label: const Text('အားလုံး'),
+                  label: Text(context.l10n.all),
                   selected: _kindFilter == null,
                   onSelected: (_) {
                     setState(() => _kindFilter = null);
@@ -257,8 +258,8 @@ class _ExplorePageState extends State<ExplorePage> {
             children: [
               Text(
                 widget.data.places.isEmpty
-                    ? '${TripSession.city.mmName} တွင် လည်ပတ်ကောင်းသော နေရာကို ထည့်ပြီး အားလုံး သို့မဟုတ် သူငယ်ချင်းများနှင့် မျှဝေပါ။ ဘုရား၊ စားသောက်ဆိုင်၊ ရှုခင်း၊ ကစားကွင်း စသဖြင့် ထည့်နိုင်သည်။'
-                    : 'နေရာတစ်ခုကို ဖွင့်ပြီး မျှဝေနိုင်သည်။ မရောက်ဖူးသေးသော နေရာများကို ရှာကြည့်ပါ။',
+                    ? context.l10n.exploreEmptyCityHint(TripSession.city.mmName)
+                    : context.l10n.exploreHint,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
@@ -267,7 +268,7 @@ class _ExplorePageState extends State<ExplorePage> {
                 child: FilledButton.tonalIcon(
                   onPressed: _addPlace,
                   icon: const Icon(Icons.add_location_alt_outlined),
-                  label: const Text('နေရာထည့်ရန်'),
+                  label: Text(context.l10n.addPlace),
                 ),
               ),
             ],
@@ -290,15 +291,15 @@ class _ExplorePageState extends State<ExplorePage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
-                          'ဤမြို့တွင် နေရာမရှိသေးပါ။ လည်ပတ်ကောင်းတဲ့ နေရာ ထည့်ပြီး အသုံးပြုသူများ သို့မဟုတ် သူငယ်ချင်းများနှင့် မျှဝေပါ။',
+                        Text(
+                          context.l10n.exploreNoPlaces,
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 16),
                         FilledButton.icon(
                           onPressed: _addPlace,
                           icon: const Icon(Icons.add_location_alt_outlined),
-                          label: const Text('နေရာထည့်ရန်'),
+                          label: Text(context.l10n.addPlace),
                         ),
                       ],
                     ),

@@ -140,9 +140,11 @@ class _ExplorePageState extends State<ExplorePage> {
     PlaceStateFilter.visited => Icons.check_circle_outline,
   };
 
+  bool get _isMy => Localizations.localeOf(context).languageCode == 'my';
+
   String _stateLabel(PlaceStateFilter filter) => switch (filter) {
     PlaceStateFilter.all => context.l10n.all,
-    PlaceStateFilter.notVisited => context.l10n.notVisited,
+    PlaceStateFilter.notVisited => _isMy ? 'မရောက်ဖူး' : 'Not visited',
     PlaceStateFilter.wantToGo => context.l10n.wantToGo,
     PlaceStateFilter.visited => context.l10n.visited,
   };
@@ -169,7 +171,7 @@ class _ExplorePageState extends State<ExplorePage> {
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          context.l10n.chooseKind,
+                          _isMy ? 'အမျိုးအစား ရွေးရန်' : 'Choose a kind',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
@@ -178,7 +180,7 @@ class _ExplorePageState extends State<ExplorePage> {
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                       child: SearchBar(
                         leading: const Icon(Icons.search),
-                        hintText: context.l10n.searchKind,
+                        hintText: _isMy ? 'အမျိုးအစား ရှာရန်' : 'Search kinds',
                         onChanged: (value) =>
                             setSheetState(() => kindQuery = value),
                       ),
@@ -239,7 +241,7 @@ class _ExplorePageState extends State<ExplorePage> {
                             const Padding(
                               padding: EdgeInsets.all(24),
                               child: Text(
-                                context.l10n.noMatchingKind,
+                                _isMy ? 'ကိုက်ညီသော အမျိုးအစား မရှိပါ။' : 'No matching kind.',
                                 textAlign: TextAlign.center,
                               ),
                             ),
@@ -444,7 +446,7 @@ class _ExplorePageState extends State<ExplorePage> {
                 padding: const EdgeInsets.only(right: 8),
                 child: ActionChip(
                   avatar: const Icon(Icons.category_outlined, size: 18),
-                  label: Text(context.l10n.allKinds),
+                  label: Text(_isMy ? 'အမျိုးအစားအားလုံး' : 'All kinds'),
                   onPressed: _showKindPicker,
                 ),
               ),
@@ -493,7 +495,9 @@ class _ExplorePageState extends State<ExplorePage> {
                       children: [
                         Text(
                           _hasActiveFilters
-                              ? context.l10n.exploreNoFilteredPlaces
+                              ? _isMy
+                                  ? 'စစ်ထုတ်မှုနှင့် ကိုက်ညီသော နေရာမရှိပါ။ အခြေအနေ သို့မဟုတ် အမျိုးအစား ပြောင်းကြည့်ပါ။'
+                                  : 'No places match these filters. Try a different state or kind.'
                               : context.l10n.exploreNoPlaces,
                           textAlign: TextAlign.center,
                         ),
@@ -503,7 +507,7 @@ class _ExplorePageState extends State<ExplorePage> {
                           FilledButton.tonalIcon(
                             onPressed: _clearFilters,
                             icon: const Icon(Icons.filter_alt_off),
-                            label: Text(context.l10n.clearFilters),
+                            label: Text(_isMy ? 'စစ်ထုတ်မှု ရှင်းရန်' : 'Clear filters'),
                           ),
                           const SizedBox(height: 8),
                         ],

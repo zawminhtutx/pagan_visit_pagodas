@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
 
+import 'package:bagan_pilgrimage/models/place_state.dart';
 import 'package:bagan_pilgrimage/models/transport_mode.dart';
 import 'package:bagan_pilgrimage/models/travel_post.dart';
 import 'package:bagan_pilgrimage/models/trip_city.dart';
@@ -139,11 +140,18 @@ class JourneyStore {
     return app.journeyFor(cityId);
   }
 
-  Future<UserJourney> toggleVisited(UserJourney current, String placeId) =>
-      _toggle(current, placeId, visited: true);
+  Future<UserJourney> toggleVisited(
+    UserJourney current,
+    String placeId, {
+    String sharedPlaceId = '',
+  }) => _toggle(current, placeId, visited: true, sharedPlaceId: sharedPlaceId);
 
-  Future<UserJourney> toggleFavorite(UserJourney current, String placeId) =>
-      _toggle(current, placeId, visited: false);
+  Future<UserJourney> toggleFavorite(
+    UserJourney current,
+    String placeId, {
+    String sharedPlaceId = '',
+  }) =>
+      _toggle(current, placeId, visited: false, sharedPlaceId: sharedPlaceId);
 
   Future<UserJourney> saveNote(
     UserJourney current,
@@ -189,9 +197,29 @@ class JourneyStore {
       latest.copyWith(
         customPlaces: [...latest.customPlaces, stamped],
         visitedPlaceIds: visited,
+        placeStateUpdatedAt: markVisited && placeId != null && placeId.isNotEmpty
+            ? {
+                ...latest.placeStateUpdatedAt,
+                placeStateStampKey(placeId, PlaceStateKind.visited):
+                    DateTime.now().toUtc().toIso8601String(),
+              }
+            : latest.placeStateUpdatedAt,
       ),
     );
     _pushPlace(stamped);
+    if (markVisited && placeId != null && placeId.isNotEmpty) {
+      _pushPlaceState(
+        cityId: cityId,
+        placeId: placeId,
+        kind: PlaceStateKind.visited,
+        value: true,
+        stampIso:
+            saved.placeStateUpdatedAt[placeStateStampKey(
+              placeId,
+              PlaceStateKind.visited,
+            )],
+      );
+    }
     return saved;
   }
 
@@ -571,21 +599,185 @@ class JourneyStore {
     UserJourney current,
     String placeId, {
     required bool visited,
+    String sharedPlaceId = '',
   }) async {
     final ids = {
       ...(visited ? current.visitedPlaceIds : current.favoritePlaceIds),
     };
     ids.contains(placeId) ? ids.remove(placeId) : ids.add(placeId);
+    final kind = visited ? PlaceStateKind.visited : PlaceStateKind.wantToGo;
+    final stampIso = DateTime.now().toUtc().toIso8601String();
+    final stamps = {
+      ...current.placeStateUpdatedAt,
+      placeStateStampKey(placeId, kind): stampIso,
+    };
     final updated = visited
-        ? current.copyWith(visitedPlaceIds: ids)
-        : current.copyWith(favoritePlaceIds: ids);
-    return _save(updated);
+        ? current.copyWith(visitedPlaceIds: ids, placeStateUpdatedAt: stamps)
+        : current.copyWith(favoritePlaceIds: ids, placeStateUpdatedAt: stamps);
+    final saved = await _save(updated);
+    // Local first, server second: logged-out (or offline) keeps working
+    // exactly as before, and the bulk sync in JourneySync reconciles later.
+    _pushPlaceState(
+      cityId: cityId,
+      placeId: placeId,
+      kind: kind,
+      value: ids.contains(placeId),
+      stampIso: stampIso,
+      sharedPlaceId: sharedPlaceId,
+    );
+    return saved;
+  }
+
+  static String placeStateStampKey(String placeId, PlaceStateKind kind) =>
+      '$placeId|${kind.apiValue}';
+
+  /// Bulk-sync entries for every local want-to-go/visited mark, including
+  /// removals recorded in the stamp map. Marks from before stamps existed
+  /// are sent with an epoch clock: they fill an empty server but never
+  /// override a real edit (such as a removal on another phone).
+  static List<Map<String, dynamic>> placeStateEntries(AppUserData app) {
+    final cityPattern = RegExp(r'^[a-z0-9][a-z0-9-]{1,39}$');
+    final epochIso = DateTime.fromMillisecondsSinceEpoch(
+      0,
+      isUtc: true,
+    ).toIso8601String();
+    final entries = <String, Map<String, dynamic>>{};
+    void add(
+      String cityId,
+      String placeId,
+      PlaceStateKind kind,
+      bool value,
+      String stampIso,
+    ) {
+      if (!cityPattern.hasMatch(cityId)) return;
+      if (placeId.isEmpty || placeId.contains(':') || placeId.contains(' ')) {
+        return;
+      }
+      entries['$cityId|$placeId|${kind.apiValue}'] = {
+        'cityId': cityId,
+        'placeId': placeId,
+        'state': kind.apiValue,
+        'value': value,
+        'clientUpdatedAt': stampIso,
+      };
+    }
+
+    for (final city in app.cities.entries) {
+      final journey = city.value;
+      for (final placeId in journey.favoritePlaceIds) {
+        add(
+          city.key,
+          placeId,
+          PlaceStateKind.wantToGo,
+          true,
+          journey.placeStateUpdatedAt[placeStateStampKey(
+                placeId,
+                PlaceStateKind.wantToGo,
+              )] ??
+              epochIso,
+        );
+      }
+      for (final placeId in journey.visitedPlaceIds) {
+        add(
+          city.key,
+          placeId,
+          PlaceStateKind.visited,
+          true,
+          journey.placeStateUpdatedAt[placeStateStampKey(
+                placeId,
+                PlaceStateKind.visited,
+              )] ??
+              epochIso,
+        );
+      }
+      // Stamps also cover removals: a stamped place no longer in the set
+      // was unmarked, and that tombstone must reach the server too.
+      for (final stamp in journey.placeStateUpdatedAt.entries) {
+        final split = stamp.key.lastIndexOf('|');
+        if (split <= 0) continue;
+        final placeId = stamp.key.substring(0, split);
+        final kind = switch (stamp.key.substring(split + 1)) {
+          'WANT_TO_GO' => PlaceStateKind.wantToGo,
+          'VISITED' => PlaceStateKind.visited,
+          _ => null,
+        };
+        if (kind == null) continue;
+        final value = kind == PlaceStateKind.wantToGo
+            ? journey.favoritePlaceIds.contains(placeId)
+            : journey.visitedPlaceIds.contains(placeId);
+        add(city.key, placeId, kind, value, stamp.value);
+      }
+    }
+    return entries.values.toList();
+  }
+
+  /// Merge server marks into one city's journey: union of both sides, with
+  /// the newer per-flag edit winning (so a removal on another phone sticks,
+  /// and a newer local mark is kept for the next push). Nothing local is
+  /// dropped just because the server does not know it yet.
+  static UserJourney applyServerPlaceStates(
+    UserJourney journey,
+    Iterable<PlaceState> states,
+  ) {
+    final favorites = {...journey.favoritePlaceIds};
+    final visited = {...journey.visitedPlaceIds};
+    final stamps = {...journey.placeStateUpdatedAt};
+    for (final state in states) {
+      if (state.placeId.isEmpty) continue;
+      for (final kind in PlaceStateKind.values) {
+        final key = placeStateStampKey(state.placeId, kind);
+        final serverUpdated = state.updatedAtFor(kind);
+        final localUpdated = DateTime.tryParse(stamps[key] ?? '');
+        if (localUpdated != null &&
+            serverUpdated != null &&
+            localUpdated.isAfter(serverUpdated)) {
+          continue;
+        }
+        final ids = kind == PlaceStateKind.wantToGo ? favorites : visited;
+        state.valueFor(kind) ? ids.add(state.placeId) : ids.remove(state.placeId);
+        if (serverUpdated != null) {
+          stamps[key] = serverUpdated.toUtc().toIso8601String();
+        }
+      }
+    }
+    return journey.copyWith(
+      favoritePlaceIds: favorites,
+      visitedPlaceIds: visited,
+      placeStateUpdatedAt: stamps,
+    );
+  }
+
+  static Future<void> mergeServerPlaceStates(List<PlaceState> states) async {
+    if (states.isEmpty) return;
+    _suppressSync = true;
+    try {
+      final latest = await loadApp();
+      final cities = {...latest.cities};
+      final byCity = <String, List<PlaceState>>{};
+      for (final state in states) {
+        if (state.cityId.isEmpty) continue;
+        byCity.putIfAbsent(state.cityId, () => []).add(state);
+      }
+      for (final entry in byCity.entries) {
+        cities[entry.key] = applyServerPlaceStates(
+          cities[entry.key] ?? const UserJourney.empty(),
+          entry.value,
+        );
+      }
+      await _writeApp(await _dataFile(), latest.copyWith(cities: cities));
+    } finally {
+      _suppressSync = false;
+    }
   }
 
   Future<UserJourney> _save(UserJourney journey) async {
     final latest = await loadApp();
     final updated = latest.copyWith(
-      activeCityId: cityId,
+      // Saving a journey for another city (e.g. marking a place opened from
+      // a post) must not silently change the user's selected city.
+      activeCityId: latest.activeCityId.isNotEmpty
+          ? latest.activeCityId
+          : cityId,
       cities: {...latest.cities, cityId: journey},
     );
     await _writeApp(await _dataFile(), updated);
@@ -681,6 +873,29 @@ class JourneyStore {
     unawaited(() async {
       try {
         await ApiClient.instance.upsertUserPlace(place);
+      } catch (_) {}
+    }());
+  }
+
+  static void _pushPlaceState({
+    required String cityId,
+    required String placeId,
+    required PlaceStateKind kind,
+    required bool value,
+    String? stampIso,
+    String sharedPlaceId = '',
+  }) {
+    if (!AppSettings.instance.isLoggedIn || placeId.isEmpty) return;
+    unawaited(() async {
+      try {
+        await ApiClient.instance.setPlaceState(
+          cityId: cityId,
+          placeId: placeId,
+          state: kind,
+          value: value,
+          sharedPlaceId: sharedPlaceId,
+          clientUpdatedAt: DateTime.tryParse(stampIso ?? ''),
+        );
       } catch (_) {}
     }());
   }

@@ -114,6 +114,29 @@ class JourneySync extends ChangeNotifier with WidgetsBindingObserver {
         final routes = await ApiClient.instance.myRoutes();
         await JourneyStore.mergeServerRoutes(routes);
       } catch (_) {}
+      try {
+        // Want-to-go / visited marks: push every local mark (legacy marks
+        // carry an epoch clock, so they only fill gaps), then merge the
+        // server list back — union, newest edit per flag wins. This is
+        // what makes the marks survive a phone change and lets friends
+        // coordinate; it also runs on start/login via syncNow.
+        final app = await JourneyStore.loadApp();
+        final entries = JourneyStore.placeStateEntries(app);
+        if (entries.isEmpty) {
+          final states = await ApiClient.instance.myPlaceStates();
+          await JourneyStore.mergeServerPlaceStates(states);
+        } else {
+          for (var start = 0; start < entries.length; start += 1000) {
+            final end = start + 1000 > entries.length
+                ? entries.length
+                : start + 1000;
+            final states = await ApiClient.instance.syncPlaceStates(
+              entries.sublist(start, end),
+            );
+            await JourneyStore.mergeServerPlaceStates(states);
+          }
+        }
+      } catch (_) {}
       await SocialService.instance.syncPosts();
       await SocialService.instance.loadProfile();
       await AppSettings.instance.setLastSyncAt(DateTime.now());

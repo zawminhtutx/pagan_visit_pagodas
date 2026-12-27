@@ -25,6 +25,7 @@ class UserJourney {
     required this.customRoutes,
     required this.savedRouteIds,
     required this.routePlaceOrders,
+    this.placeStateUpdatedAt = const {},
     this.activeRouteId,
     this.tripLogs = const [],
   });
@@ -38,6 +39,7 @@ class UserJourney {
       customRoutes = const [],
       savedRouteIds = const {},
       routePlaceOrders = const {},
+      placeStateUpdatedAt = const {},
       activeRouteId = null,
       tripLogs = const [];
 
@@ -50,6 +52,7 @@ class UserJourney {
     customRoutes: _mapList(json['customRoutes']),
     savedRouteIds: _stringSet(json['savedRouteIds']),
     routePlaceOrders: _stringListMap(json['routePlaceOrders']),
+    placeStateUpdatedAt: _stringMap(json['placeStateUpdatedAt']),
     activeRouteId: json['activeRouteId'] as String?,
     tripLogs: [
       for (final item in _mapList(json['tripLogs'])) TripLog.fromJson(item),
@@ -64,6 +67,12 @@ class UserJourney {
   final List<Map<String, dynamic>> customRoutes;
   final Set<String> savedRouteIds;
   final Map<String, List<String>> routePlaceOrders;
+
+  /// Last-edit time (ISO) per want-to-go/visited flag, keyed
+  /// `'<placeId>|WANT_TO_GO'` / `'<placeId>|VISITED'`. This is the
+  /// last-write-wins clock for syncing marks with the server; marks made
+  /// before this existed have no entry and lose to any real edit.
+  final Map<String, String> placeStateUpdatedAt;
   final String? activeRouteId;
   final List<TripLog> tripLogs;
 
@@ -114,6 +123,7 @@ class UserJourney {
     'customRoutes': customRoutes,
     'savedRouteIds': savedRouteIds.toList()..sort(),
     'routePlaceOrders': routePlaceOrders,
+    'placeStateUpdatedAt': placeStateUpdatedAt,
     'activeRouteId': activeRouteId,
     'tripLogs': [for (final log in tripLogs) log.toJson()],
   };
@@ -127,6 +137,7 @@ class UserJourney {
     List<Map<String, dynamic>>? customRoutes,
     Set<String>? savedRouteIds,
     Map<String, List<String>>? routePlaceOrders,
+    Map<String, String>? placeStateUpdatedAt,
     Object? activeRouteId = keepActiveRoute,
     List<TripLog>? tripLogs,
   }) => UserJourney(
@@ -138,6 +149,7 @@ class UserJourney {
     customRoutes: customRoutes ?? this.customRoutes,
     savedRouteIds: savedRouteIds ?? this.savedRouteIds,
     routePlaceOrders: routePlaceOrders ?? this.routePlaceOrders,
+    placeStateUpdatedAt: placeStateUpdatedAt ?? this.placeStateUpdatedAt,
     activeRouteId: identical(activeRouteId, keepActiveRoute)
         ? this.activeRouteId
         : activeRouteId as String?,

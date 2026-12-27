@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+import 'package:bagan_pilgrimage/models/app_notification.dart';
 import 'package:bagan_pilgrimage/models/business_page.dart';
+import 'package:bagan_pilgrimage/models/pagoda.dart';
 import 'package:bagan_pilgrimage/models/city_catalog.dart';
 import 'package:bagan_pilgrimage/models/country_catalog.dart';
 import 'package:bagan_pilgrimage/models/trip_city.dart';
@@ -182,6 +184,37 @@ class ApiClient {
   Future<void> deleteSharedPlace(String id) async {
     if (id.isEmpty) return;
     await _send('DELETE', '/places/$id');
+  }
+
+  /// One shared place by server id (notification deep link fallback).
+  Future<Pagoda> sharedPlaceById(String id) async {
+    final decoded = await _send('GET', '/places/$id', auth: isLoggedIn);
+    if ((decoded['id']?.toString() ?? '').isEmpty) {
+      throw ApiException('နေရာကို ရှာမတွေ့ပါ။');
+    }
+    return Pagoda.fromSharedJson(decoded);
+  }
+
+  /// In-app notifications, newest first (သူငယ်ချင်း နေရာမျှဝေမှု အပါအဝင်).
+  Future<List<AppNotification>> notifications() async {
+    final rows = await _sendList('GET', '/notifications');
+    return [for (final row in rows) AppNotification.fromJson(row)];
+  }
+
+  Future<int> notificationUnreadCount() async {
+    if (!isLoggedIn) return 0;
+    final decoded = await _send('GET', '/notifications/unread-count');
+    final count = decoded['unreadCount'];
+    return count is num ? count.toInt() : 0;
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    if (id.isEmpty) return;
+    await _send('POST', '/notifications/$id/read');
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    await _send('POST', '/notifications/read-all');
   }
 
   /// My want-to-go / visited marks from the server (roadmap item 5).

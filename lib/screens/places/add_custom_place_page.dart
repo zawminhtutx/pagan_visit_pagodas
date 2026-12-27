@@ -7,6 +7,7 @@ import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
+import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 
 class AddCustomPlacePage extends StatefulWidget {
   const AddCustomPlacePage({
@@ -44,6 +45,10 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
   PlaceKind _kind = PlaceKind.other;
   final _kindQuery = TextEditingController();
   PostVisibility _visibility = PostVisibility.public;
+  bool _checkingDuplicates = false;
+
+  bool get _isMy => Localizations.localeOf(context).languageCode == 'my';
+  String _t(String my, String en) => _isMy ? my : en;
 
   @override
   void initState() {
@@ -153,7 +158,8 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
     );
   }
 
-  void _save() {
+  Future<void> _save() async {
+    if (_checkingDuplicates) return;
     final name = _mm.text.trim();
     final latitude = double.tryParse(_lat.text.trim());
     final longitude = double.tryParse(_lng.text.trim());
@@ -169,6 +175,35 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
       );
       return;
     }
+    // Duplicate warning (နေရာထပ်နေနိုင်သည်, roadmap item 7): only when a
+    // new place is about to be published PUBLIC/FRIENDS — the caller
+    // publishes the popped result, so confirming here gates publishing.
+    // A failed check never blocks saving/publishing.
+    final publishing =
+        widget.existing == null &&
+        AppSettings.instance.isLoggedIn &&
+        (_visibility.apiValue == 'PUBLIC' ||
+            _visibility.apiValue == 'FRIENDS');
+    if (publishing) {
+      setState(() => _checkingDuplicates = true);
+      var duplicates = const <PlaceDuplicate>[];
+      try {
+        duplicates = await ApiClient.instance.checkPlaceDuplicates(
+          cityId: TripSession.city.id,
+          lat: latitude,
+          lng: longitude,
+          name: name,
+        );
+      } catch (_) {
+        duplicates = const [];
+      }
+      if (!mounted) return;
+      setState(() => _checkingDuplicates = false);
+      if (duplicates.isNotEmpty && !await _confirmDespiteDuplicates(duplicates)) {
+        return;
+      }
+      if (!mounted) return;
+    }
     Navigator.of(context).pop(<String, dynamic>{
       'id': widget.existing?.id ??
           'local-${DateTime.now().microsecondsSinceEpoch}',
@@ -182,6 +217,100 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
       'visibility': widget.existing?.visibility ?? _visibility.apiValue,
       if (widget.existing != null) 'clientId': widget.existing!.clientId,
     });
+  }
+
+
+  /// Warning dialog listing possible duplicates. Returns true only when
+  /// the user chooses "publish anyway"; viewing an existing place opens
+  /// its detail and then shows the warning again.
+  Future<bool> _confirmDespiteDuplicates(
+    List<PlaceDuplicate> duplicates,
+  ) async {
+    while (true) {
+      final choice = await showDialog<Object>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(_t('နေရာ ထပ်နေနိုင်သည်', 'Possible duplicate place')),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _t(
+                    'ဤနေရာနှင့် ဆင်တူသော နေရာ ရှိပြီးသား ဖြစ်နိုင်သည်။',
+                    'A similar place may already exist.',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final duplicate in duplicates)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.place_outlined),
+                          title: Text(duplicate.displayName),
+                          subtitle: Text(
+                            [
+                              if (duplicate.engName.isNotEmpty &&
+                                  duplicate.engName != duplicate.displayName)
+                                duplicate.engName,
+                              if (duplicate
+                                  .distanceLabel(isMy: _isMy)
+                                  .isNotEmpty)
+                                _t(
+                                  '${duplicate.distanceLabel(isMy: _isMy)} အကွာ',
+                                  '${duplicate.distanceLabel(isMy: _isMy)} away',
+                                ),
+                            ].join(' • '),
+                          ),
+                          trailing: Text(_t('ကြည့်မည်', 'View')),
+                          onTap: () =>
+                              Navigator.of(dialogContext).pop(duplicate),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop('cancel'),
+              child: Text(_t('မလုပ်တော့ပါ', 'Cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop('publish'),
+              child: Text(_t('ဒီအတိုင်း တင်မည်', 'Publish anyway')),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return false;
+      if (choice == 'publish') return true;
+      if (choice is PlaceDuplicate) {
+        await _viewExisting(choice);
+        if (!mounted) return false;
+        continue;
+      }
+      return false;
+    }
+  }
+
+  Future<void> _viewExisting(PlaceDuplicate duplicate) async {
+    Pagoda place;
+    try {
+      place = await ApiClient.instance.sharedPlaceById(duplicate.id);
+    } catch (_) {
+      place = Pagoda.fromSharedJson(duplicate.toSharedJson());
+    }
+    if (!mounted) return;
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => PlaceDetailPage(place: place)));
   }
 
   Widget _placeMap() {
@@ -407,7 +536,10 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
                       : context.l10n.editPlace,
                 ),
                 actions: [
-                  TextButton(onPressed: _save, child: Text(context.l10n.save)),
+                  TextButton(
+                    onPressed: _checkingDuplicates ? null : _save,
+                    child: Text(context.l10n.save),
+                  ),
                 ],
               ),
         body: _mapFullscreen
@@ -419,8 +551,14 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: FilledButton(
-                    onPressed: _save,
-                    child: Text(context.l10n.save),
+                    onPressed: _checkingDuplicates ? null : _save,
+                    child: _checkingDuplicates
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(context.l10n.save),
                   ),
                 ),
               ),

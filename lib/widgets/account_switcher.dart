@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/screens/auth/account_change_page.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
 import 'package:bagan_pilgrimage/screens/pages/edit_page_page.dart';
 import 'package:bagan_pilgrimage/screens/pages/my_pages_page.dart';
@@ -204,6 +206,37 @@ class _AccountSwitcherSheetState extends State<_AccountSwitcherSheet> {
                 },
               ),
             ],
+            if (loggedIn || settings.savedAccounts.isNotEmpty) ...[
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.swap_horiz),
+                title: Text(context.l10n.switchAccount),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const AccountChangePage(),
+                    ),
+                  );
+                },
+              ),
+              if (loggedIn)
+                ListTile(
+                  leading: const Icon(Icons.logout),
+                  title: Text(context.l10n.logOut),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            const AccountChangePage(fromLogout: true),
+                      ),
+                    );
+                  },
+                ),
+            ],
             const Divider(),
             ListTile(
               leading: const Icon(Icons.settings_outlined),
@@ -227,3 +260,4 @@ class _AccountSwitcherSheetState extends State<_AccountSwitcherSheet> {
     );
   }
 }
+

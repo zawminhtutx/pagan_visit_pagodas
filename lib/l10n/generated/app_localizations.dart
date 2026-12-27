@@ -899,6 +899,24 @@ Share places around the city — pagodas, restaurants, viewpoints, playgrounds a
   /// **'Log out of all'**
   String get logOutOfAll;
 
+  /// No description provided for @{logOutConfirmTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Log out?'**
+  String get logOutConfirmTitle;
+
+  /// No description provided for @{logOutConfirmMessage}.
+  ///
+  /// In en, this message translates to:
+  /// **'This account will be removed from this phone. You can sign in again anytime.'**
+  String get logOutConfirmMessage;
+
+  /// No description provided for @{logOutAllConfirmMessage}.
+  ///
+  /// In en, this message translates to:
+  /// **'All saved accounts will be removed from this phone. You can sign in again anytime.'**
+  String get logOutAllConfirmMessage;
+
   /// No description provided for @{travelPosts}.
   ///
   /// In en, this message translates to:
@@ -1109,3 +1127,4 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
     'that was used.',
   );
 }
+

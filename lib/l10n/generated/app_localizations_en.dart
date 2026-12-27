@@ -436,6 +436,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get logOutOfAll => 'Log out of all';
 
   @override
+  String get logOutConfirmTitle => 'Log out?';
+
+  @override
+  String get logOutConfirmMessage =>
+      'This account will be removed from this phone. You can sign in again anytime.';
+
+  @override
+  String get logOutAllConfirmMessage =>
+      'All saved accounts will be removed from this phone. You can sign in again anytime.';
+
+  @override
   String get travelPosts => 'Travel posts';
 
   @override
@@ -531,3 +542,4 @@ class AppLocalizationsEn extends AppLocalizations {
   String get yourCountry => 'your country';
 
 }
+

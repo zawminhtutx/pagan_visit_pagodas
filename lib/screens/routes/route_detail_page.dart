@@ -185,8 +185,14 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
   Future<void> _startTravel() async {
     var journey = _journey;
     if (journey == null) return;
-    final existing = journey.openTrip;
-    if (existing != null && existing.routeId == widget.route.id) {
+    // Only one ongoing trip at a time, across all cities and including
+    // a trip started from the user's current location.
+    final ongoing = (await JourneyStore.loadApp()).openTripRef;
+    if (!mounted) return;
+    final existing = ongoing?.log;
+    if (existing != null &&
+        existing.routeId == widget.route.id &&
+        ongoing!.cityId == _store.cityId) {
       await LiveTripTracker.instance.attach(existing, cityId: _store.cityId);
     } else {
       if (existing != null) {
@@ -210,14 +216,10 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
           ),
         );
         if (finishPrevious != true) return;
-        if (LiveTripTracker.instance.log?.id == existing.id) {
-          await LiveTripTracker.instance.complete();
-        } else {
-          await LiveTripTracker.instance.discard();
-          await _store.upsertTripLog(
-            TripEngine.complete(existing, DateTime.now()),
-          );
-        }
+        await FreeTripService.finishHere(
+          log: existing,
+          store: JourneyStore(ongoing!.cityId),
+        );
       }
       if (!mounted) return;
       final log = await _store.startTrip(

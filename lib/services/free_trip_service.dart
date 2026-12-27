@@ -1,0 +1,477 @@
+import 'dart:async';
+
+import 'package:geocoding/geocoding.dart';
+import 'package:latlong2/latlong.dart';
+
+import 'package:bagan_pilgrimage/models/transport_mode.dart';
+import 'package:bagan_pilgrimage/models/trip_log.dart';
+import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/app_settings.dart';
+import 'package:bagan_pilgrimage/services/journey_store.dart';
+import 'package:bagan_pilgrimage/services/live_trip_tracker.dart';
+import 'package:bagan_pilgrimage/services/location_service.dart';
+import 'package:bagan_pilgrimage/services/trip_engine.dart';
+
+/// "Start a trip from here, finish manually" on top of the existing
+/// route-trip machinery: the trip is a [TripLog] with
+/// [TripOrigin.here], recorded by [LiveTripTracker] (GPS stream +
+/// keep-alive foreground service) and persisted by [JourneyStore], so it
+/// survives restarts and shows in the same history as route trips. It
+/// ends only when the user taps finish (or cancels); auto-pause may pause
+/// the moving clock while still, but never ends the trip.
+///
+/// Backend sync is local-first: starting/finishing/cancelling always
+/// succeeds locally first, then syncs when logged in via
+/// POST /api/v1/trips/start, POST /api/v1/trips/:id/finish,
+/// POST /api/v1/trips/:id/cancel and GET /api/v1/me/trips/active
+/// (see [ApiClient.startTripFromHere] and friends). A failed sync leaves
+/// the log in a pending [TripSyncState]; [retryPending] (called from
+/// JourneySync and the trips screen) retries it, and a finish/cancel
+/// whose start never synced sends start-then-finish/cancel, using the
+/// local trip id as the idempotent `clientId`.
+class FreeTripService {
+  FreeTripService._();
+
+  static const _location = LocationService();
+  static bool _retrying = false;
+
+  /// Current GPS point, or null when permission is denied / location is
+  /// off / there is no fix in time. Never throws: starting a trip must
+  /// not be blocked by GPS.
+  static Future<LatLng?> currentPointOrNull() async {
+    try {
+      return await _location.currentOrNull().timeout(
+        const Duration(seconds: 15),
+        onTimeout: () => null,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Reverse-geocoded place name for [point], '' when unavailable.
+  static Future<String> placeNameFor(LatLng? point) async {
+    if (point == null) return '';
+    try {
+      final placemarks = await placemarkFromCoordinates(
+        point.latitude,
+        point.longitude,
+      ).timeout(const Duration(seconds: 5));
+      if (placemarks.isEmpty) return '';
+      final mark = placemarks.first;
+      return placeNameFromParts(
+        name: mark.name,
+        locality: mark.locality,
+        subLocality: mark.subLocality,
+        subAdministrativeArea: mark.subAdministrativeArea,
+        administrativeArea: mark.administrativeArea,
+        country: mark.country,
+      );
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// Builds a short place name from reverse-geocode parts, e.g.
+  /// "Yangon, Yangon Region". Pure, for tests.
+  static String placeNameFromParts({
+    String? name,
+    String? locality,
+    String? subLocality,
+    String? subAdministrativeArea,
+    String? administrativeArea,
+    String? country,
+  }) {
+    String clean(String? value) => (value ?? '').trim();
+    final primary = [
+      clean(locality),
+      clean(subLocality),
+      clean(subAdministrativeArea),
+      clean(administrativeArea),
+      // Placemark.name is often a street or a bare number; only use it
+      // when nothing better exists and it is not just digits/punctuation.
+      if (RegExp(r'[A-Za-z\u1000-\u109F]').hasMatch(clean(name)))
+        clean(name),
+      clean(country),
+    ].firstWhere((part) => part.isNotEmpty, orElse: () => '');
+    if (primary.isEmpty) return '';
+    final region = clean(administrativeArea);
+    if (region.isNotEmpty &&
+        region.toLowerCase() != primary.toLowerCase() &&
+        !primary.toLowerCase().contains(region.toLowerCase())) {
+      return '$primary, $region';
+    }
+    return primary;
+  }
+
+  static String dateLabel(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+  /// Creates the ongoing trip, starts GPS recording through the existing
+  /// tracker, and kicks off the server start sync without blocking on
+  /// the network. Throws [StateError] if a trip is already ongoing.
+  static Future<TripLog> startHere({
+    required JourneyStore store,
+    required String title,
+    LatLng? startPoint,
+    String startPlaceName = '',
+    String visibility = 'PRIVATE',
+  }) async {
+    final log = await store.startHereTrip(
+      title: title,
+      mode: AppSettings.instance.lastMode,
+      startPoint: startPoint,
+      startPlaceName: startPlaceName,
+      visibility: visibility,
+      syncPending: ApiClient.instance.isLoggedIn,
+    );
+    final tracker = LiveTripTracker.instance;
+    try {
+      await tracker.prepare(log, cityId: store.cityId);
+      await tracker.begin();
+    } catch (_) {
+      // The trip is persisted and ongoing either way; opening it from
+      // the trips screen attaches the tracker again.
+    }
+    if (log.syncState == TripSyncState.pendingStart) {
+      unawaited(syncStart(log, store));
+    }
+    return tracker.log?.id == log.id ? tracker.log! : log;
+  }
+
+  /// Finishes the ongoing trip at the current/last known location.
+  /// Local completion is persisted before any network sync is attempted.
+  static Future<TripLog> finishHere({
+    required TripLog log,
+    required JourneyStore store,
+  }) async {
+    if (!log.isOpen) return log;
+    final tracker = LiveTripTracker.instance;
+    TripLog done;
+    if (tracker.log?.id == log.id) {
+      done = await tracker.complete() ?? TripEngine.complete(log, DateTime.now());
+    } else {
+      // Stop any keep-alive service so it cannot resurrect the trip.
+      await tracker.discard();
+      done = TripEngine.complete(log, DateTime.now());
+    }
+    final endPoint = done.lastPoint ?? await currentPointOrNull();
+    final endPlaceName = await placeNameFor(endPoint);
+    final next = done.copyWith(
+      endLatitude: endPoint?.latitude,
+      endLongitude: endPoint?.longitude,
+      endPlaceName: endPlaceName.isEmpty ? done.endPlaceName : endPlaceName,
+      syncState: _terminalSyncState(done, TripSyncState.pendingFinish),
+    );
+    await store.upsertTripLog(next);
+    await tracker.applySyncedLog(next);
+    if (next.syncState == TripSyncState.pendingFinish) {
+      unawaited(syncFinish(next, store));
+    }
+    return next;
+  }
+
+  /// Cancels the ongoing trip. The cancelled record stays in history
+  /// (and can be deleted there) so a queued server cancel can retry.
+  static Future<TripLog> cancelHere({
+    required TripLog log,
+    required JourneyStore store,
+  }) async {
+    if (!log.isOpen) return log;
+    final tracker = LiveTripTracker.instance;
+    final latest = tracker.log?.id == log.id ? tracker.log! : log;
+    await tracker.discard();
+    final cancelled = TripEngine.cancel(latest, DateTime.now());
+    final next = cancelled.copyWith(
+      endLatitude: latest.lastLatitude,
+      endLongitude: latest.lastLongitude,
+      syncState: _terminalSyncState(cancelled, TripSyncState.pendingCancel),
+    );
+    await store.upsertTripLog(next);
+    if (next.syncState == TripSyncState.pendingCancel) {
+      unawaited(syncCancel(next, store));
+    }
+    return next;
+  }
+
+  static TripSyncState _terminalSyncState(TripLog log, TripSyncState pending) {
+    if (!log.isFromHere) return log.syncState;
+    if (ApiClient.instance.isLoggedIn ||
+        log.serverTripId.isNotEmpty ||
+        log.syncState == TripSyncState.pendingStart) {
+      return pending;
+    }
+    return TripSyncState.local;
+  }
+
+  static Future<TripLog?> syncStart(TripLog log, JourneyStore store) async {
+    if (!log.isFromHere || !ApiClient.instance.isLoggedIn) return log;
+    try {
+      final serverId = await ApiClient.instance.startTripFromHere(
+        clientId: log.id,
+        title: log.routeName,
+        startedAt: log.startedAt,
+        startLat: log.startLatitude,
+        startLng: log.startLongitude,
+        startPlaceName: log.startPlaceName,
+        visibility: log.visibility,
+      );
+      return _storeSyncResult(
+        store,
+        log.id,
+        serverTripId: serverId,
+        state: TripSyncState.synced,
+      );
+    } catch (_) {
+      return _storeSyncResult(
+        store,
+        log.id,
+        state: TripSyncState.pendingStart,
+      );
+    }
+  }
+
+  static Future<TripLog?> syncFinish(TripLog log, JourneyStore store) async {
+    if (!log.isFromHere || !ApiClient.instance.isLoggedIn) return log;
+    try {
+      final serverId = await _ensureServerTrip(log, store);
+      await ApiClient.instance.finishTripFromHere(
+        serverId,
+        endedAt: log.endedAt ?? DateTime.now(),
+        endLat: log.endLatitude,
+        endLng: log.endLongitude,
+        endPlaceName: log.endPlaceName,
+      );
+      return _storeSyncResult(
+        store,
+        log.id,
+        serverTripId: serverId,
+        state: TripSyncState.synced,
+        forceState: true,
+      );
+    } catch (_) {
+      return _storeSyncResult(
+        store,
+        log.id,
+        state: TripSyncState.pendingFinish,
+      );
+    }
+  }
+
+  static Future<TripLog?> syncCancel(TripLog log, JourneyStore store) async {
+    if (!log.isFromHere || !ApiClient.instance.isLoggedIn) return log;
+    try {
+      final serverId = await _ensureServerTrip(log, store);
+      await ApiClient.instance.cancelTripFromHere(serverId);
+      return _storeSyncResult(
+        store,
+        log.id,
+        serverTripId: serverId,
+        state: TripSyncState.synced,
+        forceState: true,
+      );
+    } catch (_) {
+      return _storeSyncResult(
+        store,
+        log.id,
+        state: TripSyncState.pendingCancel,
+      );
+    }
+  }
+
+  /// Returns the server trip id, sending the start first when it never
+  /// synced (offline start, or the trip was made while logged out).
+  static Future<String> _ensureServerTrip(
+    TripLog log,
+    JourneyStore store,
+  ) async {
+    if (log.serverTripId.isNotEmpty) return log.serverTripId;
+    final serverId = await ApiClient.instance.startTripFromHere(
+      clientId: log.id,
+      title: log.routeName,
+      startedAt: log.startedAt,
+      startLat: log.startLatitude,
+      startLng: log.startLongitude,
+      startPlaceName: log.startPlaceName,
+      visibility: log.visibility,
+    );
+    await _storeSyncResult(store, log.id, serverTripId: serverId);
+    return serverId;
+  }
+
+  /// Retries every queued start/finish/cancel across all cities,
+  /// including trips made while logged out that have never synced.
+  /// Safe to call often; no-ops when logged out or already running.
+  static Future<void> retryPending() async {
+    if (_retrying || !ApiClient.instance.isLoggedIn) return;
+    _retrying = true;
+    try {
+      final app = await JourneyStore.loadApp();
+      for (final entry in app.cities.entries) {
+        final store = JourneyStore(entry.key);
+        for (final log in entry.value.tripLogs) {
+          if (!log.isFromHere) continue;
+          if (log.syncState == TripSyncState.synced) continue;
+          if (log.isOpen) {
+            await syncStart(log, store);
+          } else if (log.isCancelled) {
+            await syncCancel(log, store);
+          } else {
+            await syncFinish(log, store);
+          }
+        }
+      }
+    } catch (_) {
+      // Local-first: a failed retry just leaves the queue for next time.
+    } finally {
+      _retrying = false;
+    }
+  }
+
+  /// Reconciles with GET /me/trips/active: if the server has an active
+  /// trip this device does not know (reinstall, another phone), import
+  /// it as the ongoing trip so it can be finished here and a second
+  /// trip cannot be started. A local ongoing trip always wins.
+  static Future<TripLog?> reconcileActive() async {
+    if (!ApiClient.instance.isLoggedIn) return null;
+    try {
+      final raw = await ApiClient.instance.activeTripFromHere();
+      final trip = ApiClient.activeTripFrom(raw);
+      final serverId =
+          trip['id']?.toString() ?? trip['tripId']?.toString() ?? '';
+      if (serverId.isEmpty) return null;
+      final clientId = trip['clientId']?.toString() ?? '';
+      final app = await JourneyStore.loadApp();
+      for (final entry in app.cities.entries) {
+        for (final log in entry.value.tripLogs) {
+          if (log.serverTripId == serverId ||
+              (clientId.isNotEmpty && log.id == clientId)) {
+            if (log.serverTripId.isEmpty) {
+              return _storeSyncResult(
+                JourneyStore(entry.key),
+                log.id,
+                serverTripId: serverId,
+              );
+            }
+            return log;
+          }
+        }
+      }
+      if (app.openTripRef != null) return null;
+      final imported = logFromServerActive(
+        trip,
+        mode: AppSettings.instance.lastMode,
+      );
+      if (imported == null) return null;
+      final store = JourneyStore();
+      await store.upsertTripLog(imported);
+      final tracker = LiveTripTracker.instance;
+      if (!tracker.isActive) {
+        try {
+          await tracker.attach(imported, cityId: store.cityId);
+        } catch (_) {}
+      }
+      return imported;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Builds a local ongoing log from a server active-trip map. Pure,
+  /// for tests. Returns null when there is no usable server id.
+  static TripLog? logFromServerActive(
+    Map<String, dynamic> trip, {
+    required TransportMode mode,
+    DateTime? fallbackNow,
+  }) {
+    final serverId = trip['id']?.toString() ?? trip['tripId']?.toString() ?? '';
+    if (serverId.isEmpty) return null;
+    final clientId = trip['clientId']?.toString() ?? '';
+    final id = clientId.isNotEmpty ? clientId : 'trip-server-$serverId';
+    final startedAt =
+        DateTime.tryParse(trip['startedAt']?.toString() ?? '')?.toLocal() ??
+        fallbackNow ??
+        DateTime.now();
+    double? number(List<String> keys) {
+      for (final key in keys) {
+        final value = trip[key];
+        if (value is num) return value.toDouble();
+      }
+      return null;
+    }
+
+    final startLat = number(const ['startLat', 'startLatitude', 'latitude']);
+    final startLng = number(const ['startLng', 'startLongitude', 'longitude']);
+    final title = trip['title']?.toString().trim() ?? '';
+    return TripLog(
+      id: id,
+      routeId: 'here-$id',
+      routeName: title.isEmpty ? dateLabel(startedAt) : title,
+      mode: mode,
+      startedAt: startedAt,
+      status: TripStatus.tracking,
+      runningSince: startedAt,
+      origin: TripOrigin.here,
+      startLatitude: startLat,
+      startLongitude: startLng,
+      startPlaceName: trip['startPlaceName']?.toString() ?? '',
+      lastLatitude: startLat,
+      lastLongitude: startLng,
+      lastAt: startLat == null ? null : startedAt,
+      serverTripId: serverId,
+      visibility: trip['visibility']?.toString().isNotEmpty == true
+          ? trip['visibility'].toString()
+          : 'PRIVATE',
+      syncState: TripSyncState.synced,
+    );
+  }
+
+  /// Merges a sync outcome into the latest stored copy of the trip.
+  /// A queued finish/cancel is never downgraded by a late start sync,
+  /// and a synced trip is never marked pending again by a stale retry.
+  static Future<TripLog?> _storeSyncResult(
+    JourneyStore store,
+    String tripId, {
+    String? serverTripId,
+    TripSyncState? state,
+    bool forceState = false,
+  }) async {
+    final journey = await store.load();
+    TripLog? latest;
+    for (final log in journey.tripLogs) {
+      if (log.id == tripId) latest = log;
+    }
+    if (latest == null) return null;
+    var nextState = latest.syncState;
+    if (state != null) {
+      final latestPendingTerminal =
+          latest.syncState == TripSyncState.pendingFinish ||
+          latest.syncState == TripSyncState.pendingCancel;
+      if (forceState) {
+        nextState = state;
+      } else if (latestPendingTerminal &&
+          (state == TripSyncState.synced ||
+              state == TripSyncState.pendingStart)) {
+        nextState = latest.syncState;
+      } else if (latest.syncState == TripSyncState.synced &&
+          state != TripSyncState.synced) {
+        nextState = latest.syncState;
+      } else {
+        nextState = state;
+      }
+    }
+    final next = latest.copyWith(
+      serverTripId: (serverTripId == null || serverTripId.isEmpty)
+          ? latest.serverTripId
+          : serverTripId,
+      syncState: nextState,
+    );
+    if (next.serverTripId == latest.serverTripId &&
+        next.syncState == latest.syncState) {
+      return latest;
+    }
+    await store.upsertTripLog(next);
+    await LiveTripTracker.instance.applySyncedLog(next);
+    return next;
+  }
+}

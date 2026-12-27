@@ -284,6 +284,26 @@ class _TripKeepAliveHandler extends TaskHandler {
             ),
           );
         }
+      case 'mergeSync':
+        // Server-sync fields stored by the main isolate; merge them into
+        // this isolate's copy so persisting it cannot wipe them.
+        final serverTripId = command['serverTripId']?.toString() ?? '';
+        await _apply(
+          current.copyWith(
+            serverTripId: serverTripId.isEmpty
+                ? current.serverTripId
+                : serverTripId,
+            syncState: TripSyncState.values.firstWhere(
+              (state) => state.name == command['syncState']?.toString(),
+              orElse: () => current.syncState,
+            ),
+            endLatitude: (command['endLatitude'] as num?)?.toDouble(),
+            endLongitude: (command['endLongitude'] as num?)?.toDouble(),
+            endPlaceName: command['endPlaceName']?.toString().isNotEmpty == true
+                ? command['endPlaceName'].toString()
+                : current.endPlaceName,
+          ),
+        );
       case 'autoPause':
         await AppSettings.instance.setAutoPause(command['value'] == true);
     }

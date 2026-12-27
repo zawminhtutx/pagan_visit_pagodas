@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
@@ -149,25 +150,66 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     }
   }
 
+  bool _finishing = false;
+
   Future<void> _finish() async {
+    if (_finishing) return;
+    final l10n = context.l10n;
     final ok = await confirmAction(
       context,
-      title: 'ခရီးစဉ် ပြီးမည်လား',
-      message: 'မှတ်တမ်းကို သိမ်းပြီး ဤခရီးကို ရပ်တန့်မည်။',
-      confirmLabel: 'ပြီးမည်',
+      title: l10n.finishTripConfirmTitle,
+      message: l10n.finishTripConfirmMessage,
+      confirmLabel: l10n.finishTrip,
       destructive: false,
     );
-    if (!ok) return;
-    final done = await _tracker.complete();
-    if (!mounted || done == null) return;
+    if (!ok || !mounted) return;
+    setState(() => _finishing = true);
+    final log = _tracker.log;
+    // Free trips finish through FreeTripService so the end place is
+    // recorded and the server finish sync is queued; route trips keep
+    // the existing behaviour.
+    final done = log != null && log.isFromHere
+        ? await FreeTripService.finishHere(
+            log: log,
+            store: JourneyStore(_tracker.cityId),
+          )
+        : await _tracker.complete();
+    if (!mounted) return;
+    setState(() => _finishing = false);
+    if (done == null) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'ခရီးစဉ်ပြီးပါပြီ  •  ${TripLog.formatClock(done.movingDurationAt(DateTime.now()))}  •  ${TripLog.formatKm(done.distanceMeters)}',
+          '${l10n.tripFinished}  •  ${TripLog.formatClock(done.elapsedDurationAt(DateTime.now()))}  •  ${TripLog.formatKm(done.distanceMeters)}',
         ),
       ),
     );
     Navigator.of(context).pop(done);
+  }
+
+  Future<void> _cancelTrip() async {
+    if (_finishing) return;
+    final l10n = context.l10n;
+    final ok = await confirmAction(
+      context,
+      title: l10n.cancelTripConfirmTitle,
+      message: l10n.cancelTripConfirmMessage,
+      confirmLabel: l10n.cancelTrip,
+    );
+    if (!ok || !mounted) return;
+    final log = _tracker.log;
+    if (log == null) return;
+    setState(() => _finishing = true);
+    final cancelled = await FreeTripService.cancelHere(
+      log: log,
+      store: JourneyStore(_tracker.cityId),
+    );
+    if (!mounted) return;
+    setState(() => _finishing = false);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.tripCancelled)));
+    Navigator.of(context).pop(cancelled);
   }
 
   Future<void> _toggleLive(PostVisibility? visibility) async {
@@ -575,6 +617,12 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
                     ),
                   const SizedBox(height: 8),
                   _controls(log),
+                  if (log.isFromHere && log.isOpen)
+                    TextButton.icon(
+                      onPressed: _finishing ? null : _cancelTrip,
+                      icon: const Icon(Icons.close),
+                      label: Text(context.l10n.cancelTrip),
+                    ),
                   if (log.hasStarted) ...[
                     const SizedBox(height: 8),
                     Row(

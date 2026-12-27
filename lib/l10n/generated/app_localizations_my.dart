@@ -541,5 +541,106 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get yourCountry => 'သင့်နိုင်ငံ';
 
-}
+  @override
+  String get startTripFromHere => 'ခရီးစတင်မည်';
 
+  @override
+  String get startTripFromHereHint => 'လက်ရှိနေရာကနေ စတင်ပြီး ပြီးဆုံးချိန်ကို ကိုယ်တိုင် နှိပ်မှသာ ရပ်မည်။';
+
+  @override
+  String get tripTitleLabel => 'ခရီးအမည်';
+
+  @override
+  String tripStartedFrom(String place) {
+    return '$place ကနေ စတင်သည်';
+  }
+
+  @override
+  String get tripNoGpsHint => 'GPS မရပါ။ စတင်နေရာ coordinates မပါဘဲ ခရီး စတင်နိုင်ပါသည်။';
+
+  @override
+  String defaultFreeTripTitle(String place, String date) {
+    return '$place ခရီး • $date';
+  }
+
+  @override
+  String defaultFreeTripTitleNoPlace(String date) {
+    return 'ခရီး • $date';
+  }
+
+  @override
+  String get ongoingTrip => 'လုပ်နေသော ခရီး';
+
+  @override
+  String get elapsedTime => 'ကြာချိန်';
+
+  @override
+  String tripStartedAt(String time) {
+    return 'စတင်ချိန် $time';
+  }
+
+  @override
+  String get finishTrip => 'ခရီးပြီးဆုံးမည်';
+
+  @override
+  String get finishTripConfirmTitle => 'ခရီး ပြီးဆုံးမည်လား';
+
+  @override
+  String get finishTripConfirmMessage => 'ပြီးဆုံးချိန်နှင့် နေရာကို သိမ်းပြီး ခရီးမှတ်တမ်းထဲ ထည့်မည်။';
+
+  @override
+  String get cancelTrip => 'ခရီး ပယ်ဖျက်မည်';
+
+  @override
+  String get cancelTripConfirmTitle => 'ခရီး ပယ်ဖျက်မည်လား';
+
+  @override
+  String get cancelTripConfirmMessage => 'ခရီးကို ယခု ရပ်ပြီး ပယ်ဖျက်ထားအဖြစ် မှတ်တမ်းထဲ ထားမည်။ နောက်မှ ဖျက်နိုင်ပါသည်။';
+
+  @override
+  String get tripFinished => 'ခရီး ပြီးဆုံးပါပြီ';
+
+  @override
+  String get tripCancelled => 'ခရီး ပယ်ဖျက်ပြီးပါပြီ';
+
+  @override
+  String get tripCancelledLabel => 'ပယ်ဖျက်ထားသည်';
+
+  @override
+  String get openTripMap => 'မြေပုံ ဖွင့်မည်';
+
+  @override
+  String get tripHistoryEmpty => 'ခရီးထွက်မှတ်တမ်း မရှိသေးပါ။';
+
+  @override
+  String get tripLogsTitle => 'ခရီးထွက်မှတ်တမ်း';
+
+  @override
+  String get routeTripLogsTitle => 'ဤခရီးစဉ်မှတ်တမ်း';
+
+  @override
+  String get visibilityLabel => 'မြင်နိုင်မှု';
+
+  @override
+  String get visibilityPrivate => 'ကိုယ်ပိုင်';
+
+  @override
+  String get tripSyncPending => 'Server သို့ မပို့ရသေးပါ';
+
+  @override
+  String get locating => 'တည်နေရာ ရှာနေသည်…';
+
+  @override
+  String get tripAlreadyOngoing => 'ခရီးတစ်ခု လုပ်နေဆဲပါ။ အရင် ပြီးဆုံး/ပယ်ဖျက်ပါ။';
+
+  @override
+  String get continueTrip => 'ဆက်လုပ်ရန်';
+
+  @override
+  String get deleteTripConfirmTitle => 'ဤခရီးမှတ်တမ်း ဖျက်မည်လား';
+
+  @override
+  String deleteTripConfirmMessage(String name) {
+    return '$name နှင့် ပုံ/ဗီဒီယိုများကို ဖျက်မည်။';
+  }
+}

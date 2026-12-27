@@ -158,6 +158,37 @@ class LiveTripTracker extends ChangeNotifier {
     return done;
   }
 
+  /// Applies server-sync fields (server id, sync state, end place) that
+  /// were stored outside the tracker, without disturbing GPS recording.
+  /// The keep-alive isolate is told too, so its next persist cannot wipe
+  /// them with its older copy.
+  Future<void> applySyncedLog(TripLog next) async {
+    final current = log;
+    if (current == null || current.id != next.id) return;
+    log = current.copyWith(
+      serverTripId: next.serverTripId.isEmpty
+          ? current.serverTripId
+          : next.serverTripId,
+      syncState: next.syncState,
+      endLatitude: next.endLatitude,
+      endLongitude: next.endLongitude,
+      endPlaceName: next.endPlaceName.isEmpty
+          ? current.endPlaceName
+          : next.endPlaceName,
+    );
+    notifyListeners();
+    if (_keepAlive) {
+      TripKeepAlive.send({
+        'cmd': 'mergeSync',
+        'serverTripId': log!.serverTripId,
+        'syncState': log!.syncState.name,
+        'endLatitude': log!.endLatitude,
+        'endLongitude': log!.endLongitude,
+        'endPlaceName': log!.endPlaceName,
+      });
+    }
+  }
+
   Future<void> setMode(TransportMode mode) async {
     final current = log;
     if (current == null || current.status == TripStatus.completed) return;
@@ -272,7 +303,11 @@ class LiveTripTracker extends ChangeNotifier {
     }
     final rawLog = payload['log'];
     if (rawLog is! Map) return;
-    final next = TripLog.fromJson(Map<String, dynamic>.from(rawLog));
+    var next = TripLog.fromJson(Map<String, dynamic>.from(rawLog));
+    final current = log;
+    if (current != null && current.id == next.id) {
+      next = next.preserveSyncFieldsFrom(current);
+    }
     final incomingCity = payload['cityId']?.toString();
     if (incomingCity != null && incomingCity.isNotEmpty) {
       _bindCity(incomingCity);

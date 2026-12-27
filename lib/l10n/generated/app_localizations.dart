@@ -1092,7 +1092,193 @@ Use “Add a city” below to add one yourself.'**
   /// **'your country'**
   String get yourCountry;
 
+  /// No description provided for @{startTripFromHere}.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a trip'**
+  String get startTripFromHere;
+
+  /// No description provided for @{startTripFromHereHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from where you are now. The trip ends only when you tap finish.'**
+  String get startTripFromHereHint;
+
+  /// No description provided for @{tripTitleLabel}.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip title'**
+  String get tripTitleLabel;
+
+  /// No description provided for @{tripStartedFrom}.
+  ///
+  /// In en, this message translates to:
+  /// **'Started from {place}'**
+  String tripStartedFrom(String place);
+
+  /// No description provided for @{tripNoGpsHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'No GPS fix. You can still start; the trip will have no start coordinates.'**
+  String get tripNoGpsHint;
+
+  /// No description provided for @{defaultFreeTripTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'{place} trip • {date}'**
+  String defaultFreeTripTitle(String place, String date);
+
+  /// No description provided for @{defaultFreeTripTitleNoPlace}.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip • {date}'**
+  String defaultFreeTripTitleNoPlace(String date);
+
+  /// No description provided for @{ongoingTrip}.
+  ///
+  /// In en, this message translates to:
+  /// **'Ongoing trip'**
+  String get ongoingTrip;
+
+  /// No description provided for @{elapsedTime}.
+  ///
+  /// In en, this message translates to:
+  /// **'Elapsed'**
+  String get elapsedTime;
+
+  /// No description provided for @{tripStartedAt}.
+  ///
+  /// In en, this message translates to:
+  /// **'Started {time}'**
+  String tripStartedAt(String time);
+
+  /// No description provided for @{finishTrip}.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish trip'**
+  String get finishTrip;
+
+  /// No description provided for @{finishTripConfirmTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish this trip?'**
+  String get finishTripConfirmTitle;
+
+  /// No description provided for @{finishTripConfirmMessage}.
+  ///
+  /// In en, this message translates to:
+  /// **'The end time and place will be saved and the trip added to your history.'**
+  String get finishTripConfirmMessage;
+
+  /// No description provided for @{cancelTrip}.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel trip'**
+  String get cancelTrip;
+
+  /// No description provided for @{cancelTripConfirmTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this trip?'**
+  String get cancelTripConfirmTitle;
+
+  /// No description provided for @{cancelTripConfirmMessage}.
+  ///
+  /// In en, this message translates to:
+  /// **'The trip will stop now and stay in your history as cancelled. You can delete it there.'**
+  String get cancelTripConfirmMessage;
+
+  /// No description provided for @{tripFinished}.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip finished'**
+  String get tripFinished;
+
+  /// No description provided for @{tripCancelled}.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip cancelled'**
+  String get tripCancelled;
+
+  /// No description provided for @{tripCancelledLabel}.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get tripCancelledLabel;
+
+  /// No description provided for @{openTripMap}.
+  ///
+  /// In en, this message translates to:
+  /// **'Open map'**
+  String get openTripMap;
+
+  /// No description provided for @{tripHistoryEmpty}.
+  ///
+  /// In en, this message translates to:
+  /// **'No trips yet.'**
+  String get tripHistoryEmpty;
+
+  /// No description provided for @{tripLogsTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip history'**
+  String get tripLogsTitle;
+
+  /// No description provided for @{routeTripLogsTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Trips on this route'**
+  String get routeTripLogsTitle;
+
+  /// No description provided for @{visibilityLabel}.
+  ///
+  /// In en, this message translates to:
+  /// **'Visibility'**
+  String get visibilityLabel;
+
+  /// No description provided for @{visibilityPrivate}.
+  ///
+  /// In en, this message translates to:
+  /// **'Private'**
+  String get visibilityPrivate;
+
+  /// No description provided for @{tripSyncPending}.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced yet'**
+  String get tripSyncPending;
+
+  /// No description provided for @{locating}.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding your location…'**
+  String get locating;
+
+  /// No description provided for @{tripAlreadyOngoing}.
+  ///
+  /// In en, this message translates to:
+  /// **'A trip is already ongoing. Finish or cancel it first.'**
+  String get tripAlreadyOngoing;
+
+  /// No description provided for @{continueTrip}.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continueTrip;
+
+  /// No description provided for @{deleteTripConfirmTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this trip record?'**
+  String get deleteTripConfirmTitle;
+
+  /// No description provided for @{deleteTripConfirmMessage}.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} and its photos/videos will be deleted.'**
+  String deleteTripConfirmMessage(String name);
 }
+
 
 class _AppLocalizationsDelegate
     extends LocalizationsDelegate<AppLocalizations> {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:latlong2/latlong.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:bagan_pilgrimage/services/api_client.dart';
@@ -490,6 +491,9 @@ class JourneyStore {
     required String routeName,
     required TransportMode mode,
   }) async {
+    if ((await loadApp()).openTripRef != null) {
+      throw StateError('A trip is already ongoing.');
+    }
     final latest = await load();
     final now = DateTime.now();
     final log = TripLog.start(
@@ -499,6 +503,49 @@ class JourneyStore {
       mode: mode,
       now: now,
     );
+    await _save(latest.copyWith(tripLogs: [...latest.tripLogs, log]));
+    return log;
+  }
+
+  /// Starts a trip from the user's current location. The log is stored
+  /// under this store's city like every other trip log, but the
+  /// one-ongoing-trip rule is enforced across all cities: throws a
+  /// [StateError] when any open trip already exists. The returned log is
+  /// still [TripStatus.ready]; the caller begins tracking through
+  /// LiveTripTracker so GPS recording and the keep-alive service are
+  /// reused exactly as for route trips.
+  Future<TripLog> startHereTrip({
+    required String title,
+    required TransportMode mode,
+    LatLng? startPoint,
+    String startPlaceName = '',
+    String visibility = 'PRIVATE',
+    bool syncPending = false,
+  }) async {
+    final app = await loadApp();
+    if (app.openTripRef != null) {
+      throw StateError('A trip is already ongoing.');
+    }
+    final now = DateTime.now();
+    final id = 'trip-${now.microsecondsSinceEpoch}';
+    final log = TripLog.start(
+      id: id,
+      // Synthetic per-trip route id: there is no planned route, and the
+      // tracking/detail pages fall back to routeName for the title.
+      routeId: 'here-$id',
+      routeName: title,
+      mode: mode,
+      now: now,
+      origin: TripOrigin.here,
+      startLatitude: startPoint?.latitude,
+      startLongitude: startPoint?.longitude,
+      startPlaceName: startPlaceName,
+      visibility: visibility,
+      syncState: syncPending
+          ? TripSyncState.pendingStart
+          : TripSyncState.local,
+    );
+    final latest = await load();
     await _save(latest.copyWith(tripLogs: [...latest.tripLogs, log]));
     return log;
   }
@@ -518,15 +565,21 @@ class JourneyStore {
 
   Future<UserJourney> upsertTripLog(TripLog log) async {
     final latest = await load();
-    final exists = latest.tripLogs.any((item) => item.id == log.id);
+    TripLog? existing;
+    for (final item in latest.tripLogs) {
+      if (item.id == log.id) existing = item;
+    }
+    // A stale copy (e.g. from the keep-alive isolate) must not wipe the
+    // server id / queued sync state stored by the main isolate.
+    final merged = existing == null ? log : log.preserveSyncFieldsFrom(existing);
     return _save(
       latest.copyWith(
-        tripLogs: exists
+        tripLogs: existing != null
             ? [
                 for (final item in latest.tripLogs)
-                  if (item.id == log.id) log else item,
+                  if (item.id == log.id) merged else item,
               ]
-            : [...latest.tripLogs, log],
+            : [...latest.tripLogs, merged],
       ),
     );
   }

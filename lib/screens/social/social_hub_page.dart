@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/screens/social/comments_sheet.dart';
 import 'package:bagan_pilgrimage/screens/social/compose_post_page.dart';
@@ -56,7 +57,7 @@ class _SocialHubPageState extends State<SocialHubPage> {
   Future<void> _like(TravelPost post, [String reaction = '👍']) async {
     if (post.fromServer && !AppSettings.instance.isLoggedIn) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Like ပေးရန် အကောင့်ဝင်ပါ။')),
+        SnackBar(content: Text(context.l10n.likeSignInPrompt)),
       );
       return;
     }
@@ -72,7 +73,7 @@ class _SocialHubPageState extends State<SocialHubPage> {
     if (post.isPlaceReview) return;
     if (!post.fromServer) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Server ပို့စ်မှသာ မှတ်ချက် ရေးနိုင်သည်။')),
+        SnackBar(content: Text(context.l10n.commentServerOnly)),
       );
       return;
     }
@@ -92,7 +93,7 @@ class _SocialHubPageState extends State<SocialHubPage> {
   Future<void> _delete(TravelPost post) async {
     final ok = await confirmAction(
       context,
-      title: 'ဤပို့စ် ဖျက်မည်လား',
+      title: context.l10n.deletePostTitle,
       message: post.title,
     );
     if (!ok) return;
@@ -118,7 +119,7 @@ class _SocialHubPageState extends State<SocialHubPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ခရီးပို့စ်'),
+        title: Text(context.l10n.travelPosts),
         actions: [
           IconButton(
             tooltip: 'Live',
@@ -128,7 +129,7 @@ class _SocialHubPageState extends State<SocialHubPage> {
             ),
           ),
           IconButton(
-            tooltip: 'သူငယ်ချင်းများ',
+            tooltip: context.l10n.friends,
             icon: const Icon(Icons.group_outlined),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const FriendsPage()),
@@ -144,12 +145,12 @@ class _SocialHubPageState extends State<SocialHubPage> {
                   ? ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.all(32),
-                      children: const [
-                        SizedBox(height: 48),
-                        Icon(Icons.dynamic_feed_outlined, size: 48),
-                        SizedBox(height: 16),
+                      children: [
+                        const SizedBox(height: 48),
+                        const Icon(Icons.dynamic_feed_outlined, size: 48),
+                        const SizedBox(height: 16),
                         Text(
-                          'လည်ပတ်ကောင်းတဲ့ နေရာတွေကို မျှဝေပါ။ ဘုရား၊ စားသောက်ဆိုင်၊ ရှုခင်း၊ ကစားကွင်း စသဖြင့် အားလုံး သို့မဟုတ် သူငယ်ချင်းများနှင့် မျှဝေနိုင်သည်။',
+                          context.l10n.emptySocialFeed,
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -193,7 +194,7 @@ class _SocialHubPageState extends State<SocialHubPage> {
           if (created != null && mounted) _refresh();
         },
         icon: const Icon(Icons.edit_outlined),
-        label: const Text('ပို့စ်'),
+        label: Text(context.l10n.post),
       ),
     );
   }

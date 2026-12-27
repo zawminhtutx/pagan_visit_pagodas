@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
@@ -97,15 +98,15 @@ class _AccountChangePageState extends State<AccountChangePage> {
     final saved = _settings.savedAccounts;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.fromLogout ? 'အကောင့်မှ ထွက်မည်' : 'အကောင့်ပြောင်းမည်'),
+        title: Text(widget.fromLogout ? context.l10n.logOutOfAccount : context.l10n.switchAccount),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           Text(
             others.isEmpty
-                ? 'ဤဖုန်းတွင် အခြားအကောင့် မရှိသေးပါ။ အပြီးထွက်နိုင်သည်။'
-                : 'သိမ်းထားသော အကောင့်ကို နှိပ်ပြီး ပြောင်းဝင်နိုင်သည်။',
+                ? context.l10n.noOtherAccount
+                : context.l10n.tapSavedAccount,
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: 16),
@@ -114,7 +115,7 @@ class _AccountChangePageState extends State<AccountChangePage> {
               name: _settings.authName.isNotEmpty
                   ? _settings.authName
                   : (_settings.hideAccountEmail
-                        ? 'လက်ရှိအကောင့်'
+                        ? context.l10n.currentAccount
                         : _settings.authEmail),
               email: _settings.hideAccountEmail ? '' : _settings.authEmail,
               avatarUrl: _avatarFor(
@@ -144,7 +145,7 @@ class _AccountChangePageState extends State<AccountChangePage> {
               backgroundColor: const Color(0xFFE4E6EB),
               child: Icon(Icons.add, color: Brand.terracotta),
             ),
-            title: const Text('အကောင့်ထပ်ထည့်မည်'),
+            title: Text(context.l10n.addAccount),
             onTap: _busy ? null : _addAccount,
           ),
           if (_busy) const LinearProgressIndicator(),
@@ -157,17 +158,17 @@ class _AccountChangePageState extends State<AccountChangePage> {
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              child: const Text('အပြီးထွက်မည်'),
+              child: Text(context.l10n.logOutCompletely),
             )
           else if (loggedIn) ...[
             OutlinedButton(
               onPressed: _busy ? null : _logoutCurrent,
-              child: const Text('ဤအကောင့်မှ ထွက်မည်'),
+              child: Text(context.l10n.logOutOfThisAccount),
             ),
             const SizedBox(height: 8),
             TextButton(
               onPressed: _busy ? null : _logoutAll,
-              child: const Text('အားလုံးမှ ထွက်မည်'),
+              child: Text(context.l10n.logOutOfAll),
             ),
           ] else if (saved.isEmpty)
             FilledButton(
@@ -179,7 +180,7 @@ class _AccountChangePageState extends State<AccountChangePage> {
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              child: const Text('အပြီးထွက်မည်'),
+              child: Text(context.l10n.logOutCompletely),
             ),
         ],
       ),

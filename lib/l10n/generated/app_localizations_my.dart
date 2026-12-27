@@ -548,6 +548,21 @@ class AppLocalizationsMy extends AppLocalizations {
   String get startTripFromHereHint => 'လက်ရှိနေရာကနေ စတင်ပြီး ပြီးဆုံးချိန်ကို ကိုယ်တိုင် နှိပ်မှသာ ရပ်မည်။';
 
   @override
+  String get startTripButton => 'Start Trip';
+
+  @override
+  String get tripReadyTitle => 'စတင်ရန် အသင့်';
+
+  @override
+  String get tripReadyHint => 'လက်ရှိနေရာကို ပြထားပါသည်။ Start နှိပ်မှသာ ခရီး စတင်မည်။';
+
+  @override
+  String get startTripNow => 'Start';
+
+  @override
+  String get currentLocationLabel => 'လက်ရှိနေရာ';
+
+  @override
   String get tripTitleLabel => 'ခရီးအမည်';
 
   @override
@@ -580,7 +595,7 @@ class AppLocalizationsMy extends AppLocalizations {
   }
 
   @override
-  String get finishTrip => 'ခရီးပြီးဆုံးမည်';
+  String get finishTrip => 'Finish';
 
   @override
   String get finishTripConfirmTitle => 'ခရီး ပြီးဆုံးမည်လား';
@@ -589,7 +604,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get finishTripConfirmMessage => 'ပြီးဆုံးချိန်နှင့် နေရာကို သိမ်းပြီး ခရီးမှတ်တမ်းထဲ ထည့်မည်။';
 
   @override
-  String get cancelTrip => 'ခရီး ပယ်ဖျက်မည်';
+  String get cancelTrip => 'Cancel Trip';
 
   @override
   String get cancelTripConfirmTitle => 'ခရီး ပယ်ဖျက်မည်လား';
@@ -607,7 +622,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get tripCancelledLabel => 'ပယ်ဖျက်ထားသည်';
 
   @override
-  String get openTripMap => 'မြေပုံ ဖွင့်မည်';
+  String get openTripMap => 'Open Map';
 
   @override
   String get tripHistoryEmpty => 'ခရီးထွက်မှတ်တမ်း မရှိသေးပါ။';

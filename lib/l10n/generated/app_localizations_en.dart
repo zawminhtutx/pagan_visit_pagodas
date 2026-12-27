@@ -548,6 +548,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get startTripFromHereHint => 'Start from where you are now. The trip ends only when you tap finish.';
 
   @override
+  String get startTripButton => 'Start Trip';
+
+  @override
+  String get tripReadyTitle => 'Ready to start';
+
+  @override
+  String get tripReadyHint => 'Showing where you are now. The trip begins only when you tap Start.';
+
+  @override
+  String get startTripNow => 'Start';
+
+  @override
+  String get currentLocationLabel => 'Current location';
+
+  @override
   String get tripTitleLabel => 'Trip title';
 
   @override
@@ -580,7 +595,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get finishTrip => 'Finish trip';
+  String get finishTrip => 'Finish';
 
   @override
   String get finishTripConfirmTitle => 'Finish this trip?';
@@ -589,7 +604,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get finishTripConfirmMessage => 'The end time and place will be saved and the trip added to your history.';
 
   @override
-  String get cancelTrip => 'Cancel trip';
+  String get cancelTrip => 'Cancel Trip';
 
   @override
   String get cancelTripConfirmTitle => 'Cancel this trip?';
@@ -607,7 +622,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tripCancelledLabel => 'Cancelled';
 
   @override
-  String get openTripMap => 'Open map';
+  String get openTripMap => 'Open Map';
 
   @override
   String get tripHistoryEmpty => 'No trips yet.';

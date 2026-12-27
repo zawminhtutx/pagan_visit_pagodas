@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
+import 'package:bagan_pilgrimage/screens/places/place_reviews_section.dart';
 import 'package:bagan_pilgrimage/screens/routes/navigation_route_page.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
 import 'package:bagan_pilgrimage/screens/social/compose_post_page.dart';
@@ -185,6 +186,10 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
           PlaceActions(placeId: place.id),
           const SizedBox(height: 24),
           PersonalContent(place: place),
+          if (place.isShared) ...[
+            const SizedBox(height: 24),
+            PlaceReviewsSection(place: place),
+          ],
         ],
       ),
     );

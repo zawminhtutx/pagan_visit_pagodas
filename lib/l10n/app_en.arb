@@ -267,5 +267,24 @@
   "editCity": "Edit city",
   "cityNameLabel": "City name *",
   "useCurrentLocation": "Use current location",
-  "pickCityCenterHint": "Tap the map to pick the city centre. It is stored only on this device."
+  "pickCityCenterHint": "Tap the map to pick the city centre. It is stored only on this device.",
+  "autoDetectLocationTitle": "Auto-select by location",
+  "autoDetectLocationSubtitle": "Use GPS to select your country and nearest city automatically. A manual choice is never overridden.",
+  "autoDetectedCity": "Selected {city} based on your location.",
+  "@autoDetectedCity": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "countryNotAvailableYet": "Trip data for {country} is not available yet. Keeping your current selection.",
+  "@countryNotAvailableYet": {
+    "placeholders": {
+      "country": {
+        "type": "String"
+      }
+    }
+  },
+  "yourCountry": "your country"
 }

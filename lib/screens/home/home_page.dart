@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
@@ -36,18 +38,7 @@ class _BaganHomePageState extends State<BaganHomePage> {
     super.initState();
     LiveTripTracker.instance.addListener(_onLiveTrip);
     AppSettings.instance.addListener(_onAccount);
-    JourneyStore.loadApp().then((app) {
-      if (!mounted) return;
-      if (app.hasSelectedCity) {
-        final city = cityById(app.activeCityId);
-        if (city == null) return;
-        TripSession.city = city;
-        setState(() => _city = city);
-        return;
-      }
-      TripSession.clearCity();
-      setState(() => _city = TripSession.city);
-    });
+    unawaited(_loadInitialCity());
     BaganRepository.refreshRemote().then((data) {
       if (data == null || !mounted) return;
       setState(() => _data = Future.value(data));
@@ -67,6 +58,66 @@ class _BaganHomePageState extends State<BaganHomePage> {
 
   void _onAccount() {
     if (mounted) setState(() {});
+  }
+
+  Future<void> _loadInitialCity() async {
+    try {
+      final app = await JourneyStore.loadApp();
+      if (!mounted) return;
+      if (app.hasSelectedCity) {
+        final city = cityById(app.activeCityId);
+        if (city != null) {
+          TripSession.city = city;
+          setState(() => _city = city);
+        }
+      } else {
+        TripSession.clearCity();
+        setState(() => _city = TripSession.city);
+      }
+    } catch (_) {
+      // Keep the default city; auto-detect below may still select one.
+    }
+    // After the stored selection is applied, so a detection result is
+    // never overwritten by it. Fire-and-forget: runs once per session,
+    // skips manual choices, and fails silently (see LocationAutoDetect).
+    unawaited(_autoDetectLocation());
+  }
+
+  Future<void> _autoDetectLocation() async {
+    final previousCityId = _city.id;
+    final hadCity = TripSession.hasCity;
+    final result = await LocationAutoDetect.run();
+    if (!mounted) return;
+    switch (result.outcome) {
+      case LocationAutoDetectOutcome.selected:
+        final city = result.city;
+        if (city == null) return;
+        final changed = !hadCity || city.id != previousCityId;
+        setState(() => _city = city);
+        if (changed) {
+          final name = AppSettings.instance.localeCode == 'en' &&
+                  city.engName.isNotEmpty
+              ? city.engName
+              : (city.mmName.isNotEmpty ? city.mmName : city.engName);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.l10n.autoDetectedCity(name))),
+          );
+        }
+      case LocationAutoDetectOutcome.countryUnavailable:
+        final name = result.countryName.trim();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.l10n.countryNotAvailableYet(
+                name.isEmpty ? context.l10n.yourCountry : name,
+              ),
+            ),
+          ),
+        );
+      case LocationAutoDetectOutcome.skipped:
+      case LocationAutoDetectOutcome.failed:
+        return;
+    }
   }
 
   Future<void> _resumeLiveTrip(BaganData bagan) async {
@@ -124,6 +175,9 @@ class _BaganHomePageState extends State<BaganHomePage> {
     );
     if (city == null || !mounted) return;
     TripSession.city = city;
+    // A hand-picked city locks out GPS auto-detect until the user turns
+    // auto-detect back on in Settings.
+    await AppSettings.instance.setManualCountryCitySelection(true);
     await JourneyStore.setActiveCity(city.id);
     if (mounted) {
       setState(() {

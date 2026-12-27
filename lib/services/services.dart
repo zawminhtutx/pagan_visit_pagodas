@@ -9,6 +9,7 @@ export 'live_share.dart';
 export 'live_trip_tracker.dart';
 export 'page_studio_launcher.dart';
 export 'location_service.dart';
+export 'location_auto_detect.dart';
 export 'trip_keep_alive.dart';
 export 'profile_photo.dart';
 export 'route_order.dart';

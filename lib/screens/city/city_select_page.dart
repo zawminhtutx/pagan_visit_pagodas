@@ -141,7 +141,11 @@ class _CitySelectPageState extends State<CitySelectPage> {
         ),
       ),
     );
-    if (!mounted || picked == null || picked.id == _countryId) return;
+    if (!mounted || picked == null) return;
+    // Explicitly picking a country (even re-picking the current one) is a
+    // manual choice GPS auto-detect must not override.
+    await AppSettings.instance.setManualCountryCitySelection(true);
+    if (!mounted || picked.id == _countryId) return;
     setState(() {
       _countryId = picked.id;
       _remoteCities = const [];

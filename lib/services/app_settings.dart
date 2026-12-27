@@ -26,6 +26,8 @@ class AppSettings extends ChangeNotifier {
   static const _hideEmailKey = 'hide_account_email';
   static const _accountsKey = 'saved_accounts';
   static const _countryKey = 'selected_country_id';
+  static const _autoDetectLocationKey = 'auto_detect_location';
+  static const _manualCountryCityKey = 'manual_country_city_selection';
   static const _localeKey = 'locale_code';
   static const defaultApiBaseUrl =
       'https://travel-note-4cr8.onrender.com/api/v1';
@@ -68,6 +70,41 @@ class AppSettings extends ChangeNotifier {
       _countryKey,
       countryId.isEmpty ? TravelCountry.defaultCountryId : countryId,
     );
+    notifyListeners();
+  }
+
+  /// Whether a country was ever persisted (vs. the Myanmar default).
+  /// Used to tell pre-auto-detect users, who chose manually, apart from
+  /// fresh installs that have never chosen anything.
+  bool get hasStoredCountrySelection =>
+      (_prefs?.getString(_countryKey) ?? '').isNotEmpty;
+
+  /// GPS auto-detect of country + nearest city on launch. On by default;
+  /// it never overrides a manual country/city choice (see
+  /// [manualCountryCitySelection]).
+  bool get autoDetectLocation =>
+      _prefs?.getBool(_autoDetectLocationKey) ?? true;
+
+  Future<void> setAutoDetectLocation(bool value) async {
+    await _prefs?.setBool(_autoDetectLocationKey, value);
+    if (value) {
+      // Turning auto-detect on is an explicit opt-in, so clear any manual
+      // lock: detection may select again from the next launch. Turning it
+      // off leaves the manual flag untouched.
+      await _prefs?.setBool(_manualCountryCityKey, false);
+    }
+    notifyListeners();
+  }
+
+  /// Tri-state: true = user picked a country/city by hand (auto-detect
+  /// must not override it), false = current selection came from
+  /// auto-detect or the user re-enabled auto-detect, null = never
+  /// recorded (install from before auto-detect existed).
+  bool? get manualCountryCitySelection =>
+      _prefs?.getBool(_manualCountryCityKey);
+
+  Future<void> setManualCountryCitySelection(bool value) async {
+    await _prefs?.setBool(_manualCountryCityKey, value);
     notifyListeners();
   }
 

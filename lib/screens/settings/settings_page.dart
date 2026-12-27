@@ -202,6 +202,17 @@ class _SettingsPageState extends State<SettingsPage> {
           Text(context.l10n.tripSection, style: theme.textTheme.titleLarge),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.my_location_outlined),
+            title: Text(context.l10n.autoDetectLocationTitle),
+            subtitle: Text(context.l10n.autoDetectLocationSubtitle),
+            value: _settings.autoDetectLocation,
+            // Turning this on clears the manual country/city lock (see
+            // AppSettings.setAutoDetectLocation); detection then runs on
+            // the next launch.
+            onChanged: _settings.setAutoDetectLocation,
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
             title: Text(context.l10n.autoPauseTitle),
             subtitle: Text(context.l10n.autoPauseSubtitle),
             value: _settings.autoPause,

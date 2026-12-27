@@ -280,14 +280,33 @@ class ApiClient {
   }
 
   Future<List<TravelPost>> publicFeed() async {
-    final items = await _sendList('GET', '/feed/public', auth: isLoggedIn);
-    return [for (final item in items) TravelPost.fromServerTrip(item)];
+    final items = await _sendList(
+      'GET',
+      '/feed/public?include=place_reviews',
+      auth: isLoggedIn,
+    );
+    return _parseFeedItems(items);
   }
 
   Future<List<TravelPost>> friendsFeed() async {
-    final items = await _sendList('GET', '/feed/friends');
-    return [for (final item in items) TravelPost.fromServerTrip(item)];
+    final items = await _sendList(
+      'GET',
+      '/feed/friends?include=place_reviews',
+    );
+    return _parseFeedItems(items);
   }
+
+  /// Feed items are trips (type 'trip' or absent, existing shape) merged
+  /// with place posts (type 'place_review'). Unknown types are skipped so a
+  /// future backend item kind cannot break the feed on older builds.
+  List<TravelPost> _parseFeedItems(List<Map<String, dynamic>> items) => [
+    for (final item in items)
+      if (item['type'] == null ||
+          item['type'].toString().isEmpty ||
+          item['type'].toString() == 'trip' ||
+          item['type'].toString() == 'place_review')
+        TravelPost.fromFeedItem(item),
+  ];
 
   Future<List<TravelPost>> myTrips() async {
     final items = await _sendList('GET', '/trips');

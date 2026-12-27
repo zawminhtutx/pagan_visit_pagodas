@@ -142,6 +142,8 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
   }
 
   Future<void> _comment(TravelPost post) async {
+    // Place post comments live on the place detail page (card navigates).
+    if (post.isPlaceReview) return;
     if (!JourneySync.online) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('မှတ်ချက် ရေးရန် internet လိုပါသည်။')),
@@ -255,10 +257,18 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
                                   : post.id,
                             ),
                             post: post,
-                            onEdit: () => _edit(post),
-                            onDelete: () => _delete(post),
+                            // Place posts open the place page from the card
+                            // itself; no trip edit/delete/react for them.
+                            onEdit: post.isPlaceReview
+                                ? null
+                                : () => _edit(post),
+                            onDelete: post.isPlaceReview
+                                ? null
+                                : () => _delete(post),
                             onLike: () => _like(post),
-                            onReact: (reaction) => _like(post, reaction),
+                            onReact: post.isPlaceReview
+                                ? null
+                                : (reaction) => _like(post, reaction),
                             onComment: () => _comment(post),
                           );
                         },

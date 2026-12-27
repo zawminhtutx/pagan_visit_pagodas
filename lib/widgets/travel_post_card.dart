@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/profile_photo.dart';
@@ -67,6 +68,7 @@ class TravelPostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (post.isPlaceReview) return _buildPlaceReview(context);
     final theme = Theme.of(context);
     final name = post.authorName.isEmpty ? 'ခရီးသည်' : post.authorName;
     final muted = theme.colorScheme.onSurfaceVariant;
@@ -295,6 +297,226 @@ class TravelPostCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+
+  Pagoda? get _place =>
+      post.place ??
+      (post.placeId.isEmpty
+          ? null
+          : Pagoda(
+              id: post.placeId,
+              mmName: post.title,
+              engName: '',
+              latitude: post.stops.isEmpty ? null : post.stops.first.latitude,
+              longitude:
+                  post.stops.isEmpty ? null : post.stops.first.longitude,
+              kind: post.placeKindValue,
+              cityId: post.cityId,
+            ));
+
+  void _openPlace(BuildContext context) {
+    final place = _place;
+    if (place == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => PlaceDetailPage(place: place)),
+    );
+  }
+
+  /// Place post (နေရာပို့စ်) card: tapping the card, the place name, or the
+  /// comment action opens the place detail page, whose reviews section
+  /// handles the comments. No edit/delete menu in the feed.
+  Widget _buildPlaceReview(BuildContext context) {
+    final theme = Theme.of(context);
+    final name = post.authorName.isEmpty ? 'ခရီးသည်' : post.authorName;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final avatar = ProfilePhoto.provider(post.authorAvatar);
+    final kind = post.placeKindValue;
+    final engName = post.place?.engName.trim() ?? '';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0.4,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      child: InkWell(
+        onTap: () => _openPlace(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                    backgroundImage: avatar,
+                    child: avatar == null
+                        ? Text(name.characters.first)
+                        : null,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            Text(
+                              _when,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: muted,
+                              ),
+                            ),
+                            Text(
+                              '  ·  ',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            Icon(
+                              post.visibility.icon,
+                              size: 14,
+                              color: muted,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: Icon(kind.icon, size: 16, color: kind.color),
+                    label: const Text('နေရာပို့စ်'),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Row(
+                children: [
+                  Icon(kind.icon, size: 20, color: kind.color),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          post.title,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (engName.isNotEmpty && engName != post.title)
+                          Text(
+                            engName,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: muted,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: muted),
+                ],
+              ),
+            ),
+            if (post.rating != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                child: Row(
+                  children: [
+                    for (var i = 1; i <= 5; i++)
+                      Icon(
+                        i <= post.rating! ? Icons.star : Icons.star_border,
+                        size: 16,
+                        color: Colors.amber,
+                      ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'အမှတ် ${post.rating}/5',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (post.caption.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                child: Text(post.caption, style: theme.textTheme.bodyLarge),
+              ),
+            if (post.media.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              PostMediaStrip(
+                media: post.media,
+                height: compact ? 240 : 320,
+              ),
+            ],
+            if (post.likeCount > 0 || post.commentCount > 0 || post.liked)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                child: Row(
+                  children: [
+                    if (post.likeCount > 0 || post.liked) ...[
+                      const Text('👍', style: TextStyle(fontSize: 16)),
+                      const SizedBox(width: 4),
+                      Text(
+                        post.liked
+                            ? post.likeCount > 1
+                                  ? 'သင်နှင့် ${post.likeCount}'
+                                  : 'သင် ကြိုက်ထားသည်'
+                            : '${post.likeCount}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: post.liked ? likeColor : muted,
+                          fontWeight: post.liked ? FontWeight.w600 : null,
+                        ),
+                      ),
+                    ],
+                    const Spacer(),
+                    if (post.commentCount > 0)
+                      TextButton(
+                        onPressed: () => _openPlace(context),
+                        child: Text('မှတ်ချက် ${post.commentCount} ခု'),
+                      ),
+                  ],
+                ),
+              ),
+            const Divider(height: 16),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _Action(
+                      icon: post.liked
+                          ? Icons.thumb_up
+                          : Icons.thumb_up_outlined,
+                      label: post.liked ? 'ကြိုက်ပြီး' : 'ကြိုက်',
+                      color: _likeColor(muted),
+                      onPressed: onLike,
+                    ),
+                  ),
+                  Expanded(
+                    child: _Action(
+                      icon: Icons.chat_bubble_outline,
+                      label: 'မှတ်ချက်',
+                      color: muted,
+                      onPressed: () => _openPlace(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

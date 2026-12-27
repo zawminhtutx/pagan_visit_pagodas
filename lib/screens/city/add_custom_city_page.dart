@@ -7,8 +7,15 @@ import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 
 class AddCustomCityPage extends StatefulWidget {
-  const AddCustomCityPage({super.key, this.existing});
+  const AddCustomCityPage({
+    super.key,
+    this.existing,
+    this.countryId = TravelCountry.defaultCountryId,
+  });
   final TripCity? existing;
+
+  /// Country the new custom city belongs to (selected in the picker).
+  final String countryId;
 
   @override
   State<AddCustomCityPage> createState() => _AddCustomCityPageState();
@@ -131,6 +138,7 @@ class _AddCustomCityPageState extends State<AddCustomCityPage> {
       'engName': _en.text.trim(),
       'latitude': latitude,
       'longitude': longitude,
+      'countryId': widget.existing?.countryId ?? widget.countryId,
     };
     final city = widget.existing == null
         ? await JourneyStore.addCustomCity(payload)

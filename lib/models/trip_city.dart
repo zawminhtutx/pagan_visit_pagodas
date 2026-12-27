@@ -1,5 +1,6 @@
 import 'package:latlong2/latlong.dart';
 
+import 'package:bagan_pilgrimage/models/country_catalog.dart';
 import 'package:bagan_pilgrimage/services/location_service.dart';
 
 class CatalogRegistry {
@@ -30,10 +31,15 @@ class TripCity {
     required this.engName,
     required this.latitude,
     required this.longitude,
+    this.countryId = TravelCountry.defaultCountryId,
     bool available = false,
   }) : listed = available;
 
   final String id;
+
+  /// Country this city belongs to (နိုင်ငံ). Cities from before the country
+  /// catalog — built-in, custom, and old cached catalogs — are Myanmar.
+  final String countryId;
   final String mmName;
   final String engName;
   final double latitude;
@@ -69,6 +75,10 @@ class TripCity {
     engName: json['engName']?.toString() ?? '',
     latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
     longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+    countryId:
+        json['countryId']?.toString().isNotEmpty == true
+            ? json['countryId'].toString()
+            : TravelCountry.defaultCountryId,
   );
 
   Map<String, dynamic> toLocalJson() => {
@@ -77,6 +87,7 @@ class TripCity {
     'engName': engName,
     'latitude': latitude,
     'longitude': longitude,
+    'countryId': countryId,
   };
 }
 
@@ -291,10 +302,18 @@ const myanmarTripCities = <TripCity>[
   ),
 ];
 
-List<TripCity> citiesMatching(String query, {LatLng? origin}) {
+List<TripCity> citiesMatching(
+  String query, {
+  LatLng? origin,
+  String? countryId,
+}) {
   final matches = [
     for (final city in CityRegistry.all)
-      if (city.matches(query)) city,
+      if ((countryId == null ||
+              countryId.isEmpty ||
+              city.countryId == countryId) &&
+          city.matches(query))
+        city,
   ];
   if (origin == null) return matches;
   return [...matches]..sort(

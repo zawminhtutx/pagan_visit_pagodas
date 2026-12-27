@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:bagan_pilgrimage/models/country_catalog.dart';
 import 'package:bagan_pilgrimage/models/transport_mode.dart';
 
 class AppSettings extends ChangeNotifier {
@@ -22,6 +23,7 @@ class AppSettings extends ChangeNotifier {
   static const _reactionsKey = 'post_reactions';
   static const _hideEmailKey = 'hide_account_email';
   static const _accountsKey = 'saved_accounts';
+  static const _countryKey = 'selected_country_id';
   static const defaultApiBaseUrl =
       'https://travel-note-4cr8.onrender.com/api/v1';
 
@@ -51,6 +53,20 @@ class AppSettings extends ChangeNotifier {
   bool get keepAwake => _prefs?.getBool(_keepAwakeKey) ?? true;
 
   bool get hideAccountEmail => _prefs?.getBool(_hideEmailKey) ?? false;
+
+  /// Selected travel country (ခရီးသွားနိုင်ငံ); Myanmar until changed.
+  String get selectedCountryId {
+    final stored = _prefs?.getString(_countryKey) ?? '';
+    return stored.isEmpty ? TravelCountry.defaultCountryId : stored;
+  }
+
+  Future<void> setSelectedCountryId(String countryId) async {
+    await _prefs?.setString(
+      _countryKey,
+      countryId.isEmpty ? TravelCountry.defaultCountryId : countryId,
+    );
+    notifyListeners();
+  }
 
   String get apiBaseUrl =>
       _prefs?.getString(_apiUrlKey) ?? defaultApiBaseUrl;

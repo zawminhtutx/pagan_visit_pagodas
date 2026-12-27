@@ -1,3 +1,4 @@
+import 'package:bagan_pilgrimage/models/country_catalog.dart';
 import 'package:bagan_pilgrimage/models/pagoda.dart';
 import 'package:bagan_pilgrimage/models/travel_route.dart';
 import 'package:bagan_pilgrimage/models/trip_city.dart';
@@ -48,6 +49,7 @@ class CityCatalog {
         engName: json['engName']?.toString() ?? '',
         latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
         longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
+        countryId: _countryIdOf(json),
         available: true,
       ),
       places: [
@@ -70,8 +72,21 @@ class CityCatalog {
     );
   }
 
+  static String _countryIdOf(Map<String, dynamic> json) {
+    final direct = json['countryId']?.toString() ?? '';
+    if (direct.isNotEmpty) return direct;
+    final nested = json['country'];
+    if (nested is Map) {
+      final id = nested['id']?.toString() ?? '';
+      if (id.isNotEmpty) return id;
+    }
+    // Old backend / old cache: no country field means Myanmar.
+    return TravelCountry.defaultCountryId;
+  }
+
   Map<String, dynamic> toJson() => {
     'id': city.id,
+    'countryId': city.countryId,
     'mmName': city.mmName,
     'engName': city.engName,
     'latitude': city.latitude,

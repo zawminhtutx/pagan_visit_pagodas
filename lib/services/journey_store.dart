@@ -773,7 +773,11 @@ class JourneyStore {
   Future<UserJourney> _save(UserJourney journey) async {
     final latest = await loadApp();
     final updated = latest.copyWith(
-      activeCityId: cityId,
+      // Saving a journey for another city (e.g. marking a place opened from
+      // a post) must not silently change the user's selected city.
+      activeCityId: latest.activeCityId.isNotEmpty
+          ? latest.activeCityId
+          : cityId,
       cities: {...latest.cities, cityId: journey},
     );
     await _writeApp(await _dataFile(), updated);

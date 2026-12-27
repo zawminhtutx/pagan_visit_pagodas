@@ -6,6 +6,7 @@ import 'package:bagan_pilgrimage/screens/social/comments_sheet.dart';
 import 'package:bagan_pilgrimage/screens/social/compose_post_page.dart';
 import 'package:bagan_pilgrimage/screens/social/friends_page.dart';
 import 'package:bagan_pilgrimage/screens/social/live_map_page.dart';
+import 'package:bagan_pilgrimage/screens/social/notifications_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/travel_post_card.dart';
@@ -121,6 +122,7 @@ class _SocialHubPageState extends State<SocialHubPage> {
       appBar: AppBar(
         title: Text(context.l10n.travelPosts),
         actions: [
+          const NotificationsButton(),
           IconButton(
             tooltip: 'Live',
             icon: const Icon(Icons.podcasts_outlined),

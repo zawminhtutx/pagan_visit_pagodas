@@ -11,6 +11,7 @@ import 'package:bagan_pilgrimage/screens/map/map_page.dart';
 import 'package:bagan_pilgrimage/screens/records/my_journey_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/routes_page.dart';
 import 'package:bagan_pilgrimage/screens/social/live_map_page.dart';
+import 'package:bagan_pilgrimage/screens/social/notifications_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_tracking_page.dart';
 import 'package:bagan_pilgrimage/screens/video/videos_page.dart';
 import 'package:bagan_pilgrimage/widgets/google_logo.dart';
@@ -240,6 +241,7 @@ class _BaganHomePageState extends State<BaganHomePage> {
                   MaterialPageRoute(builder: (_) => const LiveMapPage()),
                 ),
               ),
+            const NotificationsButton(),
             _barIcon(
               tooltip: context.l10n.pickCity,
               icon: Icons.location_city_outlined,

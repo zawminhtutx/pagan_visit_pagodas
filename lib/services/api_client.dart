@@ -6,6 +6,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:bagan_pilgrimage/models/business_page.dart';
 import 'package:bagan_pilgrimage/models/city_catalog.dart';
 import 'package:bagan_pilgrimage/models/place_review.dart';
+import 'package:bagan_pilgrimage/models/place_state.dart';
 import 'package:bagan_pilgrimage/models/social.dart';
 import 'package:bagan_pilgrimage/models/travel_post.dart';
 import 'package:bagan_pilgrimage/models/user_journey.dart';
@@ -179,6 +180,88 @@ class ApiClient {
   Future<void> deleteSharedPlace(String id) async {
     if (id.isEmpty) return;
     await _send('DELETE', '/places/$id');
+  }
+
+  /// My want-to-go / visited marks from the server (roadmap item 5).
+  Future<List<PlaceState>> myPlaceStates({
+    String cityId = '',
+    PlaceStateKind? state,
+  }) async {
+    final params = <String, String>{
+      if (cityId.isNotEmpty) 'cityId': cityId,
+      if (state != null) 'state': state.apiValue,
+    };
+    final query = params.isEmpty
+        ? ''
+        : '?${Uri(queryParameters: params).query}';
+    final rows = await _sendList('GET', '/me/place-states$query');
+    return [for (final row in rows) PlaceState.fromJson(row)];
+  }
+
+  /// Set or unset one mark. Unsetting sends value:false; the server keeps a
+  /// tombstone so a stale device cannot resurrect the mark on sync.
+  Future<PlaceState?> setPlaceState({
+    required String cityId,
+    required String placeId,
+    required PlaceStateKind state,
+    required bool value,
+    String sharedPlaceId = '',
+    DateTime? clientUpdatedAt,
+  }) async {
+    final decoded = await _send(
+      'PUT',
+      '/me/place-states',
+      body: {
+        'cityId': cityId,
+        'placeId': placeId,
+        'state': state.apiValue,
+        'value': value,
+        if (sharedPlaceId.isNotEmpty) 'sharedPlaceId': sharedPlaceId,
+        if (clientUpdatedAt != null)
+          'clientUpdatedAt': clientUpdatedAt.toUtc().toIso8601String(),
+      },
+    );
+    final row = decoded['state'];
+    return row is Map
+        ? PlaceState.fromJson(Map<String, dynamic>.from(row))
+        : null;
+  }
+
+  /// Bulk-push local marks and get my full server list back for merging.
+  /// Each entry is {cityId, placeId, state, value, clientUpdatedAt}.
+  Future<List<PlaceState>> syncPlaceStates(
+    List<Map<String, dynamic>> entries,
+  ) async {
+    final decoded = await _send(
+      'POST',
+      '/me/place-states/sync',
+      body: {'states': entries},
+    );
+    final rows = decoded['states'];
+    return [
+      for (final row in rows as List? ?? const [])
+        if (row is Map) PlaceState.fromJson(Map<String, dynamic>.from(row)),
+    ];
+  }
+
+  /// Accepted friends' marks — for one place when [placeId] is given
+  /// ("သူငယ်ချင်း ဘယ်သူတွေ သွားချင် / ရောက်ပြီးလဲ"), otherwise a list.
+  /// Blocked users and non-visible shared places are excluded server-side.
+  Future<List<PlaceState>> friendPlaceStates({
+    String cityId = '',
+    String placeId = '',
+    PlaceStateKind? state,
+  }) async {
+    final params = <String, String>{
+      if (cityId.isNotEmpty) 'cityId': cityId,
+      if (placeId.isNotEmpty) 'placeId': placeId,
+      if (state != null) 'state': state.apiValue,
+    };
+    final query = params.isEmpty
+        ? ''
+        : '?${Uri(queryParameters: params).query}';
+    final rows = await _sendList('GET', '/friend-place-states$query');
+    return [for (final row in rows) PlaceState.fromJson(row)];
   }
 
   Future<List<Map<String, dynamic>>> myRoutes({String cityId = ''}) async {

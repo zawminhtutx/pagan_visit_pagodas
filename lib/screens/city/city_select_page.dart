@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/city/add_custom_city_page.dart';
@@ -112,10 +113,10 @@ class _CitySelectPageState extends State<CitySelectPage> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const ListTile(
+            ListTile(
               title: Text(
-                'ခရီးသွားနိုင်ငံ ရွေးရန်',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                context.l10n.pickTravelCountry,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
             for (final country in _countries)
@@ -128,7 +129,7 @@ class _CitySelectPageState extends State<CitySelectPage> {
                         country.engName != country.displayName)
                       country.engName,
                     if (country.cityCount > 0)
-                      'မြို့ ${country.cityCount} မြို့',
+                      context.l10n.cityCount(country.cityCount),
                   ].join('  •  '),
                 ),
                 trailing: country.id == _countryId
@@ -172,16 +173,16 @@ class _CitySelectPageState extends State<CitySelectPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('မြို့ဖျက်မည်'),
-        content: Text('${city.mmName} နှင့် ဤမြို့ထဲက မှတ်တမ်းများကို ဖျက်မည်။'),
+        title: Text(context.l10n.deleteCityTitle),
+        content: Text(context.l10n.deleteCityMessage(city.mmName)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('မလုပ်တော့ပါ'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('ဖျက်မည်'),
+            child: Text(context.l10n.delete),
           ),
         ],
       ),
@@ -220,11 +221,11 @@ class _CitySelectPageState extends State<CitySelectPage> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('ခရီးစဉ်မြို့ ရွေးရန်')),
+      appBar: AppBar(title: Text(context.l10n.pickTripCity)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _addCity(),
         icon: const Icon(Icons.add_location_alt_outlined),
-        label: const Text('မြို့ထည့်ရန်'),
+        label: Text(context.l10n.addCity),
       ),
       body: Column(
         children: [
@@ -234,7 +235,7 @@ class _CitySelectPageState extends State<CitySelectPage> {
               margin: EdgeInsets.zero,
               child: ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.public)),
-                title: const Text('ခရီးသွားနိုင်ငံ'),
+                title: Text(context.l10n.travelCountry),
                 subtitle: Text(
                   [
                     _country.displayName,
@@ -259,9 +260,9 @@ class _CitySelectPageState extends State<CitySelectPage> {
             child: TextField(
               controller: _query,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'မြို့ရှာရန်  (ပုဂံ၊ ရန်ကုန်၊ အင်းလေး)',
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: context.l10n.searchCityHint,
                 border: OutlineInputBorder(),
               ),
             ),
@@ -271,7 +272,7 @@ class _CitySelectPageState extends State<CitySelectPage> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'စာရင်းမှာ မပါသော မြို့ကို ကိုယ်တိုင် ထည့်၍ ဤစက်တွင် သုံးနိုင်သည်။',
+                context.l10n.customCityHint,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -284,19 +285,18 @@ class _CitySelectPageState extends State<CitySelectPage> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'လက်ရှိနေရာနှင့် အနီးဆုံးက စီထားသည်။',
+                  context.l10n.sortedNearestFirst,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
             ),
           Expanded(
             child: cities.isEmpty && !_loadingCities
-                ? const Center(
+                ? Center(
                     child: Padding(
-                      padding: EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24),
                       child: Text(
-                        'ဤနိုင်ငံတွင် မြို့ မရှိသေးပါ။\n'
-                        'အောက်က “မြို့ထည့်ရန်” ဖြင့် ကိုယ်တိုင် ထည့်နိုင်သည်။',
+                        context.l10n.noCitiesInCountry,
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -335,11 +335,11 @@ class _CitySelectPageState extends State<CitySelectPage> {
                       city.engName,
                       if (distance != null && distance.isNotEmpty) distance,
                       if (city.hasCatalog || isRemote)
-                        'အကြံပြုခရီးစဉ် ပါရှိသည်'
+                        context.l10n.hasRecommendedTrip
                       else if (city.isCustom)
-                        'ကိုယ်ထည့်မြို့  •  ဤစက်တွင် သိမ်းသည်'
+                        context.l10n.customCityStored
                       else
-                        'ကိုယ်တိုင် နေရာထည့်၍ သုံးနိုင်သည်',
+                        context.l10n.addOwnPlacesHint,
                     ].join('  •  '),
                   ),
                   trailing: city.isCustom && !isRemote
@@ -347,12 +347,12 @@ class _CitySelectPageState extends State<CitySelectPage> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              tooltip: 'ပြင်ဆင်ရန်',
+                              tooltip: context.l10n.edit,
                               icon: const Icon(Icons.edit_outlined),
                               onPressed: () => _addCity(existing: city),
                             ),
                             IconButton(
-                              tooltip: 'ဖျက်ရန်',
+                              tooltip: context.l10n.deleteAction,
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () => _deleteCity(city),
                             ),

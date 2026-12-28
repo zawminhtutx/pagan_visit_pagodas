@@ -275,13 +275,44 @@ class JourneyStore {
     return saved;
   }
 
+  /// Merge recommended-place snapshots carried by a personal-trip
+  /// result (`places`) into customPlaces so the trip's stops resolve
+  /// offline / after restart. Local only: never pushed as the user's
+  /// own shared place, and saved-places UI skips snapshots.
+  List<Map<String, dynamic>> _customPlacesWithRouteSnapshots(
+    UserJourney latest,
+    Object? raw,
+  ) {
+    if (raw is! List) return latest.customPlaces;
+    final merged = [...latest.customPlaces];
+    final ids = {for (final item in merged) item['id']?.toString()};
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final place = Map<String, dynamic>.from(item);
+      final id = place['id']?.toString() ?? '';
+      if (id.isEmpty || ids.contains(id)) continue;
+      ids.add(id);
+      merged.add({
+        ...place,
+        'cityId': place['cityId']?.toString().isNotEmpty == true
+            ? place['cityId']
+            : cityId,
+        'syncStatus': 'local',
+        'updatedAt': DateTime.now().toUtc().toIso8601String(),
+      });
+    }
+    return merged;
+  }
+
   Future<UserJourney> addCustomRoute(
     UserJourney _,
     Map<String, dynamic> route,
   ) async {
     final latest = await load();
+    final routeCopy = Map<String, dynamic>.from(route);
+    final snapshots = routeCopy.remove('places');
     final stamped = {
-      ...Map<String, dynamic>.from(route),
+      ...routeCopy,
       'cityId': cityId,
       'syncStatus': 'local',
       'updatedAt': DateTime.now().toUtc().toIso8601String(),
@@ -289,6 +320,7 @@ class JourneyStore {
     final routeId = stamped['id']?.toString();
     final saved = await _save(
       latest.copyWith(
+        customPlaces: _customPlacesWithRouteSnapshots(latest, snapshots),
         customRoutes: [...latest.customRoutes, stamped],
         routePlaceOrders: {
           ...latest.routePlaceOrders,
@@ -313,14 +345,17 @@ class JourneyStore {
     if (routeId == null || routeId.isEmpty) return latest;
     final exists = latest.customRoutes.any((item) => item['id'] == routeId);
     if (!exists) return latest;
+    final routeCopy = Map<String, dynamic>.from(route);
+    final snapshots = routeCopy.remove('places');
     final stamped = {
-      ...Map<String, dynamic>.from(route),
+      ...routeCopy,
       'cityId': cityId,
       'syncStatus': 'local',
       'updatedAt': DateTime.now().toUtc().toIso8601String(),
     };
     final saved = await _save(
       latest.copyWith(
+        customPlaces: _customPlacesWithRouteSnapshots(latest, snapshots),
         customRoutes: [
           for (final item in latest.customRoutes)
             if (item['id'] == routeId) stamped else item,

@@ -553,3 +553,46 @@ List<RecommendedPlace> filterRecommendedPlaces(
         place,
   ];
 }
+
+/// Places offered when the user builds a personal trip
+/// (ကိုယ်ပိုင် ခရီးစဉ်) in the Trips screen.
+///
+/// The catalog payload only carries places for Bagan, so a picker fed
+/// from the catalog alone showed nothing for every other city. Merge
+/// in the backend recommended dataset, scoped to the selected
+/// city/country, ahead of catalog and custom places. A recommended
+/// row that duplicates a catalog/custom place (the Bagan overlaps)
+/// is dropped so it is offered once, as the catalog place.
+List<Pagoda> tripPickerPlaces({
+  required List<Pagoda> catalog,
+  required List<Pagoda> extra,
+  required List<RecommendedPlace> recommended,
+  String cityId = '',
+  String countryId = '',
+  bool isMy = true,
+  Map<String, RecommendedCity> citiesById = const {},
+}) {
+  final recommendedPagodas = <Pagoda>[];
+  for (final place in filterRecommendedPlaces(
+    recommended,
+    cityId: cityId,
+    countryId: countryId,
+    citiesById: citiesById,
+  )) {
+    final pagoda = place.toPagoda(isMy: isMy);
+    final duplicate = [
+      ...catalog,
+      ...extra,
+      ...recommendedPagodas,
+    ].any(
+      (other) =>
+          other.id == pagoda.id || recommendedMatchesPagoda(place, other),
+    );
+    if (!duplicate) recommendedPagodas.add(pagoda);
+  }
+  final seen = <String>{};
+  return [
+    for (final place in [...recommendedPagodas, ...catalog, ...extra])
+      if (seen.add(place.id)) place,
+  ];
+}

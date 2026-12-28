@@ -567,6 +567,8 @@ class ApiClient {
     final place = RecommendedPlace.fromResponse(raw);
     if (place == null) throw ApiException('Recommended place not found');
     return place;
+  }
+
   // Community corrections / ratings / comments / recommendations.
   // Login required (any logged-in user). Callers fail soft with empty
   // states while the backend endpoints roll out.

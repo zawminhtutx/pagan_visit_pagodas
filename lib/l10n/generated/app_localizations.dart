@@ -2466,6 +2466,18 @@ Use “Add a city” below to add one yourself.'**
 
   /// **'Sign in to manage your account settings.'**
   String get accountSignInPrompt;
+
+  /// **'Post'**
+  String get postDetailTitle;
+
+  /// **'Trip route'**
+  String get routeSection;
+
+  /// **'Photos & videos'**
+  String get photosSection;
+
+  /// **'No route record attached to this post.'**
+  String get noRouteRecord;
 }
 
 

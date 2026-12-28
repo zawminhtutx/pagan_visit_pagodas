@@ -1211,7 +1211,14 @@ class _ProfilePageState extends State<ProfilePage> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  MediaFill(url: item.url, isVideo: true),
+                  MediaFill(
+                    url: item.url,
+                    isVideo: true,
+                    // Without this the video's own tap detector
+                    // (play/pause) swallows the grid tap and the
+                    // reel never opens.
+                    onTap: () => _openPhoto(item),
+                  ),
                   const Center(
                     child: Icon(Icons.play_circle, color: Colors.white, size: 44),
                   ),

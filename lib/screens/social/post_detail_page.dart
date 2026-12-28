@@ -275,7 +275,11 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       children: [
                         ColoredBox(
                           color: Colors.black,
-                          child: MediaFill(url: item.url, isVideo: item.isVideo),
+                          child: MediaFill(
+                            url: item.url,
+                            isVideo: item.isVideo,
+                            onTap: () => _openGallery(index),
+                          ),
                         ),
                         if (item.isVideo)
                           const Center(

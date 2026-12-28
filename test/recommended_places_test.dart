@@ -14,6 +14,7 @@ Map<String, dynamic> placeJson({
   String engName = 'Shwedagon Pagoda',
   Object? latitude = 16.7983,
   Object? longitude = 96.1496,
+  String catalogCityId = 'yangon',
 }) => {
   'id': id,
   'cityId': cityId,
@@ -26,7 +27,7 @@ Map<String, dynamic> placeJson({
   'description': 'အကြောင်းအရာ',
   'recommended': true,
   'source': 'MyanmarTravelMap-v3',
-  'catalogCityId': 'yangon',
+  'catalogCityId': catalogCityId,
 };
 
 void main() {
@@ -266,6 +267,54 @@ void main() {
         'p1',
       );
       expect(filterRecommendedPlaces(places, query: 'zzz'), isEmpty);
+    });
+
+    test('selected city resolves and filters; no city shows all', () {
+      final cities = [
+        RecommendedCity.fromJson({
+          'id': 'city-yangon',
+          'mmName': 'ရန်ကုန်',
+          'engName': 'Yangon',
+          'catalogCityId': 'yangon',
+        }),
+        RecommendedCity.fromJson({
+          'id': 'city-bagan',
+          'mmName': 'ပုဂံ',
+          'engName': 'Bagan',
+        }),
+      ];
+      // Catalog id from the app's city selection -> dataset city id.
+      expect(resolveRecommendedCityId(cities, 'yangon'), 'city-yangon');
+      // Dataset id passes through; prefix-only match also resolves.
+      expect(resolveRecommendedCityId(cities, 'city-bagan'), 'city-bagan');
+      expect(resolveRecommendedCityId(cities, 'bagan'), 'city-bagan');
+      // No city selected -> show all; unknown city keeps filtering.
+      expect(resolveRecommendedCityId(cities, ''), '');
+      expect(resolveRecommendedCityId(cities, 'kalaw'), 'kalaw');
+
+      final places = [
+        RecommendedPlace.fromJson(placeJson(cityId: 'city-yangon')),
+        RecommendedPlace.fromJson(
+          placeJson(
+            id: 'p2',
+            cityId: 'city-bagan',
+            engName: 'Ananda',
+            catalogCityId: 'bagan',
+          ),
+        ),
+      ];
+      // Selected city: only its places, via resolved id or catalog id.
+      expect(
+        filterRecommendedPlaces(places, cityId: 'city-yangon').single.id,
+        'p1',
+      );
+      expect(filterRecommendedPlaces(places, cityId: 'yangon').single.id, 'p1');
+      // No city selected: all places; search still applies on top.
+      expect(filterRecommendedPlaces(places), hasLength(2));
+      expect(
+        filterRecommendedPlaces(places, cityId: 'yangon', query: 'ananda'),
+        isEmpty,
+      );
     });
   });
 

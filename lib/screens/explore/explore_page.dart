@@ -8,7 +8,7 @@ import 'package:bagan_pilgrimage/screens/city/city_select_page.dart';
 import 'package:bagan_pilgrimage/screens/explore/place_filter.dart';
 import 'package:bagan_pilgrimage/screens/explore/recommended_places_section.dart';
 import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
-import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
+import 'package:bagan_pilgrimage/theme/brand.dart';
 
 class PlacesSelectPage extends StatefulWidget {
   const PlacesSelectPage({super.key, required this.bagan});
@@ -82,14 +82,11 @@ class _ExplorePageState extends State<ExplorePage> {
   String? _locationError;
   UserJourney? _journey;
   PlaceKind? _kindFilter;
-  PlaceStateFilter _stateFilter = PlaceStateFilter.all;
+  // Three visit-state tabs; မရောက်ဖူး is the opening tab.
+  PlaceStateFilter _stateFilter = PlaceStateFilter.notVisited;
   List<Pagoda> _community = const [];
   int _refreshSeq = 0;
 
-  /// Recommended cards currently visible in the section above; plain
-  /// catalog/community rows for the same places are hidden below so a
-  /// place is shown once, as its recommended card.
-  List<RecommendedPlace> _visibleRecommended = const [];
 
   @override
   void initState() {
@@ -125,18 +122,9 @@ class _ExplorePageState extends State<ExplorePage> {
     _refresh();
   }
 
-  bool get _hasActiveFilters =>
-      _stateFilter != PlaceStateFilter.all ||
-      _kindFilter != null ||
-      widget.query.trim().isNotEmpty;
-
-  void _clearFilters() {
-    final hadKind = _kindFilter != null;
-    setState(() {
-      _stateFilter = PlaceStateFilter.all;
-      _kindFilter = null;
-    });
-    if (hadKind) _refresh();
+  void _clearKind() {
+    if (_kindFilter == null) return;
+    _selectKind(null);
   }
 
   IconData _stateIcon(PlaceStateFilter filter) => switch (filter) {
@@ -146,123 +134,20 @@ class _ExplorePageState extends State<ExplorePage> {
     PlaceStateFilter.visited => Icons.check_circle_outline,
   };
 
+  static const _tabs = [
+    PlaceStateFilter.notVisited,
+    PlaceStateFilter.wantToGo,
+    PlaceStateFilter.visited,
+  ];
+
   bool get _isMy => Localizations.localeOf(context).languageCode == 'my';
 
   String _stateLabel(PlaceStateFilter filter) => switch (filter) {
     PlaceStateFilter.all => context.l10n.all,
     PlaceStateFilter.notVisited => _isMy ? 'မရောက်ဖူး' : 'Not visited',
-    PlaceStateFilter.wantToGo => context.l10n.wantToGo,
+    PlaceStateFilter.wantToGo => _isMy ? 'သွားချင်သည်' : 'Want to go',
     PlaceStateFilter.visited => context.l10n.visited,
   };
-
-  /// Full kind picker: every [PlaceKind], grouped by [PlaceGroup], with
-  /// search. The chip row only shows the spotlight kinds for quick access.
-  Future<void> _showKindPicker() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        var kindQuery = '';
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final kinds = PlaceKind.matching(kindQuery);
-            return SafeArea(
-              child: SizedBox(
-                height: MediaQuery.sizeOf(context).height * 0.75,
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          _isMy ? 'အမျိုးအစား ရွေးရန်' : 'Choose a kind',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: SearchBar(
-                        leading: const Icon(Icons.search),
-                        hintText: _isMy ? 'အမျိုးအစား ရှာရန်' : 'Search kinds',
-                        onChanged: (value) =>
-                            setSheetState(() => kindQuery = value),
-                      ),
-                    ),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          ListTile(
-                            leading: const CircleAvatar(
-                              child: Icon(Icons.apps_outlined),
-                            ),
-                            title: Text(context.l10n.all),
-                            trailing: _kindFilter == null
-                                ? const Icon(Icons.check)
-                                : null,
-                            onTap: () {
-                              _selectKind(null);
-                              Navigator.of(sheetContext).pop();
-                            },
-                          ),
-                          for (final group in PlaceGroup.values)
-                            if (kinds.any((kind) => kind.group == group)) ...[
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  16,
-                                  16,
-                                  4,
-                                ),
-                                child: Text(
-                                  group.label,
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.labelLarge,
-                                ),
-                              ),
-                              for (final kind in kinds.where(
-                                (kind) => kind.group == group,
-                              ))
-                                ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundColor: kind.color.withValues(
-                                      alpha: 0.18,
-                                    ),
-                                    child: Icon(kind.icon, color: kind.color),
-                                  ),
-                                  title: Text(kind.label),
-                                  trailing: _kindFilter == kind
-                                      ? const Icon(Icons.check)
-                                      : null,
-                                  onTap: () {
-                                    _selectKind(kind);
-                                    Navigator.of(sheetContext).pop();
-                                  },
-                                ),
-                            ],
-                          if (kinds.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Text(
-                                _isMy ? 'ကိုက်ညီသော အမျိုးအစား မရှိပါ။' : 'No matching kind.',
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
 
   Future<void> _addPlace() async {
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
@@ -302,190 +187,108 @@ class _ExplorePageState extends State<ExplorePage> {
     }
   }
 
-  List<Pagoda> _places() {
-    // City and search are applied per source (catalog data is already the
-    // selected city's, custom places come from that city's journey, and
-    // community places are fetched with cityId + kind), then state + kind
-    // are applied together on the merged list, so all four compose.
+  /// Catalog + custom + community places, merged into the recommended
+  /// cards by [RecommendedPlacesSection] (BaganMap pagodas become part
+  /// of Recommended Bagan). City/search/state/kind filtering happens
+  /// there, on the merged cards.
+  List<Pagoda> _localPlaces() {
     final extras =
         _journey?.customPlaces.map(Pagoda.fromLocalJson).toList() ?? const [];
-    final catalog = widget.data.search(widget.query);
-    final custom = extras.where(_matchesQuery);
-    final community = _community.where(_matchesQuery);
-    final merged = Pagoda.mergeUnique([
-      ...catalog,
-      ...custom,
-      ...community,
-    ]).where(
-      (place) => !_visibleRecommended.any(
-        (recommended) => recommendedMatchesPagoda(recommended, place),
-      ),
-    );
-    final filtered = [
-      for (final place in merged)
-        if (placeMatchesFilters(
-          place,
-          journey: _journey,
-          state: _stateFilter,
-          kind: _kindFilter,
-        ))
-          place,
-    ];
-    if (_nearby && _origin != null) {
-      return widget.data.nearby(filtered, _origin!);
-    }
-    return filtered;
-  }
-
-  bool _matchesQuery(Pagoda place) {
-    final normalized = widget.query.trim().toLowerCase();
-    if (normalized.isEmpty) return true;
-    return place.mmName.toLowerCase().contains(normalized) ||
-        place.engName.toLowerCase().contains(normalized) ||
-        place.kind.label.toLowerCase().contains(normalized) ||
-        place.authorName.toLowerCase().contains(normalized);
+    return Pagoda.mergeUnique([
+      ...widget.data.places,
+      ...extras,
+      ..._community,
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
-    final places = _places();
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
           child: SearchBar(
-            leading: const Icon(Icons.search),
+            leading: const Icon(Icons.search, color: Brand.terracotta),
             hintText: context.l10n.searchByPlaceName,
             onChanged: widget.onQueryChanged,
           ),
         ),
+        // Three visit-state tabs: မရောက်ဖူး / သွားချင်သည် / ရောက်ပြီး.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Brand.cream,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: Brand.terracotta.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              children: [
+                for (final tab in _tabs)
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => setState(() => _stateFilter = tab),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        decoration: BoxDecoration(
+                          color: _stateFilter == tab
+                              ? Brand.terracotta
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              _stateIcon(tab),
+                              size: 16,
+                              color: _stateFilter == tab
+                                  ? Brand.gold
+                                  : Brand.terracotta,
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                _stateLabel(tab),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: _stateFilter == tab
+                                      ? Brand.cream
+                                      : Brand.terracotta,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              FilterChip(
-                label: Text(context.l10n.all),
-                selected: !_nearby,
-                onSelected: (_) => setState(() {
-                  _nearby = false;
-                  _locationError = null;
-                }),
-              ),
+              Expanded(child: _kindSelectBox(context)),
               const SizedBox(width: 8),
-              FilterChip(
-                avatar: _locating
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.near_me_outlined, size: 18),
-                label: Text(context.l10n.nearby),
-                selected: _nearby,
-                onSelected: (_) => _enableNearby(),
-              ),
-              const Spacer(),
-              Text(
-                context.l10n.placeCount(places.length),
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 40,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            children: [
-              for (final filter in PlaceStateFilter.values)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    avatar: Icon(_stateIcon(filter), size: 18),
-                    label: Text(_stateLabel(filter)),
-                    selected: _stateFilter == filter,
-                    onSelected: (_) =>
-                        setState(() => _stateFilter = filter),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 40,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  label: Text(context.l10n.all),
-                  selected: _kindFilter == null,
-                  onSelected: (_) => _selectKind(null),
-                ),
-              ),
-              for (final kind in PlaceKind.spotlight)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    avatar: Icon(kind.icon, size: 18, color: kind.color),
-                    label: Text(kind.label),
-                    selected: _kindFilter == kind,
-                    onSelected: (_) =>
-                        _selectKind(_kindFilter == kind ? null : kind),
-                  ),
-                ),
-              // A kind picked from the full list stays visible (and
-              // clearable) in the chip row.
-              if (_kindFilter != null &&
-                  !PlaceKind.spotlight.contains(_kindFilter))
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    avatar: Icon(
-                      _kindFilter!.icon,
-                      size: 18,
-                      color: _kindFilter!.color,
-                    ),
-                    label: Text(_kindFilter!.label),
-                    selected: true,
-                    onSelected: (_) => _selectKind(null),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ActionChip(
-                  avatar: const Icon(Icons.category_outlined, size: 18),
-                  label: Text(_isMy ? 'အမျိုးအစားအားလုံး' : 'All kinds'),
-                  onPressed: _showKindPicker,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                widget.data.places.isEmpty
-                    ? context.l10n.exploreEmptyCityHint(TripSession.city.mmName)
-                    : context.l10n.exploreHint,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.tonalIcon(
-                  onPressed: _addPlace,
-                  icon: const Icon(Icons.add_location_alt_outlined),
-                  label: Text(context.l10n.addPlace),
-                ),
+              _nearbyButton(context),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: 'Add place',
+                onPressed: _addPlace,
+                icon: const Icon(Icons.add_location_alt_outlined),
               ),
             ],
           ),
@@ -498,134 +301,122 @@ class _ExplorePageState extends State<ExplorePage> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
-        RecommendedPlacesSection(
-          query: widget.query,
-          onVisiblePlacesChanged: (visible) {
-            if (mounted) {
-              setState(() => _visibleRecommended = visible);
-            }
-          },
-        ),
+        const SizedBox(height: 6),
         Expanded(
-          child: places.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _hasActiveFilters
-                              ? _isMy
-                                  ? 'စစ်ထုတ်မှုနှင့် ကိုက်ညီသော နေရာမရှိပါ။ အခြေအနေ သို့မဟုတ် အမျိုးအစား ပြောင်းကြည့်ပါ။'
-                                  : 'No places match these filters. Try a different state or kind.'
-                              : context.l10n.exploreNoPlaces,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 16),
-                        if (_stateFilter != PlaceStateFilter.all ||
-                            _kindFilter != null) ...[
-                          FilledButton.tonalIcon(
-                            onPressed: _clearFilters,
-                            icon: const Icon(Icons.filter_alt_off),
-                            label: Text(_isMy ? 'စစ်ထုတ်မှု ရှင်းရန်' : 'Clear filters'),
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        FilledButton.icon(
-                          onPressed: _addPlace,
-                          icon: const Icon(Icons.add_location_alt_outlined),
-                          label: Text(context.l10n.addPlace),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            itemCount: places.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final place = places[index];
-              final distance = _nearby && _origin != null && place.point != null
-                  ? LocationService.formatDistance(
-                      LocationService.metersBetween(_origin!, place.point!),
-                    )
-                  : null;
-              return ListTile(
-                contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                leading: CircleAvatar(
-                  backgroundColor: place.kind.color.withValues(alpha: 0.18),
-                  child: Icon(
-                    place.hasLocation
-                        ? place.kind.icon
-                        : Icons.location_off_outlined,
-                    color: place.kind.color,
-                  ),
-                ),
-                title: Text(place.mmName),
-                subtitle: Text(
-                  [
-                    place.kind.label,
-                    if (placeMatchesState(
-                      place,
-                      _journey,
-                      PlaceStateFilter.wantToGo,
-                    ))
-                      context.l10n.wantToGo,
-                    if (placeMatchesState(
-                      place,
-                      _journey,
-                      PlaceStateFilter.visited,
-                    ))
-                      context.l10n.visited,
-                    if (place.isShared && place.authorName.isNotEmpty)
-                      place.authorName,
-                    place.engName,
-                    if (distance != null && distance.isNotEmpty) distance,
-                  ].where((text) => text.isNotEmpty).join('  •  '),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (placeMatchesState(
-                      place,
-                      _journey,
-                      PlaceStateFilter.wantToGo,
-                    ))
-                      Icon(
-                        Icons.bookmark,
-                        size: 18,
-                        color: Colors.amber,
-                        semanticLabel: context.l10n.wantToGo,
-                      ),
-                    if (placeMatchesState(
-                      place,
-                      _journey,
-                      PlaceStateFilter.visited,
-                    ))
-                      Icon(
-                        Icons.check_circle,
-                        size: 18,
-                        color: Colors.green,
-                        semanticLabel: context.l10n.visited,
-                      ),
-                    const Icon(Icons.chevron_right),
-                  ],
-                ),
-                onTap: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => PlaceDetailPage(place: place),
-                    ),
-                  );
-                  await _refresh();
-                },
-              );
-            },
+          child: RecommendedPlacesSection(
+            query: widget.query,
+            // Default the recommended filter to the selected city; no
+            // city selected means all recommended places show.
+            selectedCityId: TripSession.hasCity ? TripSession.city.id : '',
+            selectedCityLabel: TripSession.hasCity
+                ? (_isMy
+                      ? TripSession.city.mmName
+                      : TripSession.city.engName)
+                : '',
+            localPlaces: _localPlaces(),
+            journey: _journey,
+            stateFilter: _stateFilter,
+            kindFilter: _kindFilter,
+            nearbyOrigin: _nearby ? _origin : null,
+            onPlaceReturned: _refresh,
+            onClearKind: _clearKind,
           ),
         ),
       ],
+    );
+  }
+
+  /// Place-kind select box with icon (all kinds, grouped order).
+  Widget _kindSelectBox(BuildContext context) {
+    final selected = _kindFilter;
+    return DropdownButtonFormField<PlaceKind?>(
+      key: ValueKey('explore-kind-${selected?.id ?? 'all'}'),
+      initialValue: selected,
+      isExpanded: true,
+      menuMaxHeight: 420,
+      icon: const Icon(Icons.expand_more, color: Brand.terracotta),
+      decoration: InputDecoration(
+        labelText: _isMy ? 'အမျိုးအစား' : 'Kind',
+        prefixIcon: Icon(
+          selected?.icon ?? Icons.category_outlined,
+          color: selected?.color ?? Brand.terracotta,
+        ),
+        filled: true,
+        fillColor: Brand.cream,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(
+            color: Brand.terracotta.withValues(alpha: 0.45),
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(
+            color: Brand.terracotta.withValues(alpha: 0.45),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Brand.terracotta, width: 1.6),
+        ),
+      ),
+      items: [
+        DropdownMenuItem<PlaceKind?>(
+          value: null,
+          child: Row(
+            children: [
+              const Icon(
+                Icons.apps_outlined,
+                size: 18,
+                color: Brand.terracotta,
+              ),
+              const SizedBox(width: 8),
+              Text(_isMy ? 'အမျိုးအစားအားလုံး' : 'All kinds'),
+            ],
+          ),
+        ),
+        for (final kind in PlaceKind.values)
+          DropdownMenuItem<PlaceKind?>(
+            value: kind,
+            child: Row(
+              children: [
+                Icon(kind.icon, size: 18, color: kind.color),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(kind.label, overflow: TextOverflow.ellipsis),
+                ),
+              ],
+            ),
+          ),
+      ],
+      onChanged: _selectKind,
+    );
+  }
+
+  Widget _nearbyButton(BuildContext context) {
+    return FilterChip(
+      avatar: _locating
+          ? const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.near_me_outlined, size: 18),
+      label: const Text('Nearby'),
+      selected: _nearby,
+      selectedColor: Brand.terracotta.withValues(alpha: 0.18),
+      checkmarkColor: Brand.terracotta,
+      side: BorderSide(color: Brand.terracotta.withValues(alpha: 0.45)),
+      onSelected: (value) {
+        if (value) {
+          _enableNearby();
+        } else {
+          setState(() {
+            _nearby = false;
+            _locationError = null;
+          });
+        }
+      },
     );
   }
 }

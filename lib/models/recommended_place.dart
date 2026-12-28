@@ -365,6 +365,28 @@ List<RecommendedPlace> dedupeRecommendedPlaces(
   return kept;
 }
 
+/// Resolve the app's selected catalog city id (e.g. `yangon`) to this
+/// dataset's city id (e.g. `city-yangon`), so the recommended section
+/// can default to the selected city. Returns [selectedCityId] itself
+/// when no dataset city matches (places may still match by
+/// `catalogCityId`), and '' when no city is selected (show all).
+String resolveRecommendedCityId(
+  List<RecommendedCity> cities,
+  String selectedCityId,
+) {
+  final selected = selectedCityId.trim();
+  if (selected.isEmpty) return '';
+  for (final city in cities) {
+    if (city.id == selected ||
+        city.catalogCityId == selected ||
+        city.id == 'city-$selected' ||
+        selected == 'city-${city.id}') {
+      return city.id;
+    }
+  }
+  return selected;
+}
+
 /// Local city + text filter over the full recommended dataset, so city
 /// chips and the Explore search box respond instantly and keep working
 /// offline from cache. Text matches names, city/region names and the
@@ -380,7 +402,9 @@ List<RecommendedPlace> filterRecommendedPlaces(
     for (final place in places)
       if ((cityId.isEmpty ||
               place.cityId == cityId ||
-              place.catalogCityId == cityId) &&
+              place.cityId == 'city-$cityId' ||
+              place.catalogCityId == cityId ||
+              'city-${place.catalogCityId}' == cityId) &&
           (normalized.isEmpty ||
               place.mmName.toLowerCase().contains(normalized) ||
               place.engName.toLowerCase().contains(normalized) ||

@@ -157,6 +157,7 @@ class TravelPostCard extends StatelessWidget {
               path: post.displayPath,
               stops: post.stops,
               height: compact ? 180 : 220,
+              onTap: () => _openDetail(context),
             ),
           if (post.hasRouteMap)
             Padding(

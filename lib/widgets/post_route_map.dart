@@ -11,11 +11,19 @@ class PostRouteMap extends StatelessWidget {
     required this.path,
     this.stops = const [],
     this.height = 220,
+    this.onTap,
   });
 
   final List<PostPathPoint> path;
   final List<ItineraryStop> stops;
   final double height;
+
+  /// When set (post cards), the whole map is one tap target with a
+  /// ripple that opens the post detail. The map itself is
+  /// IgnorePointer, so without this overlay a tap on the route —
+  /// the largest area of a trip post card — gives no feedback at
+  /// all and looks like the post cannot be opened.
+  final VoidCallback? onTap;
 
   List<LatLng> get _line {
     if (path.isNotEmpty) {
@@ -51,7 +59,7 @@ class PostRouteMap extends StatelessWidget {
     final markers = _markers;
     final theme = Theme.of(context);
     final pinOnly = line.length == 1;
-    return SizedBox(
+    final map = SizedBox(
       height: height,
       child: IgnorePointer(
         child: FlutterMap(
@@ -116,6 +124,18 @@ class PostRouteMap extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (onTap == null) return map;
+    return Stack(
+      children: [
+        map,
+        Positioned.fill(
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(onTap: onTap),
+          ),
+        ),
+      ],
     );
   }
 }

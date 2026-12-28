@@ -1307,6 +1307,72 @@ Use “Add a city” below to add one yourself.'**
   /// In en, this message translates to:
   /// **'{name} and its photos/videos will be deleted.'**
   String deleteTripConfirmMessage(String name);
+
+  /// No description provided for @{replayTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Route replay'**
+  String get replayTitle;
+
+  /// No description provided for @{replayHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch the route again; your photos and videos appear where you took them.'**
+  String get replayHint;
+
+  /// No description provided for @{replayNoMedia}.
+  ///
+  /// In en, this message translates to:
+  /// **'No photos or videos on this trip yet. The route will replay on its own.'**
+  String get replayNoMedia;
+
+  /// No description provided for @{replayNoRoute}.
+  ///
+  /// In en, this message translates to:
+  /// **'No route track for this trip. Your photos and videos will play in order.'**
+  String get replayNoRoute;
+
+  /// No description provided for @{replayEmpty}.
+  ///
+  /// In en, this message translates to:
+  /// **'No route or photos/videos to replay yet.'**
+  String get replayEmpty;
+
+  /// No description provided for @{replayMomentCount}.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} moments'**
+  String replayMomentCount(int count);
+
+  /// No description provided for @{replayPhoto}.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get replayPhoto;
+
+  /// No description provided for @{replayVideo}.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get replayVideo;
+
+  /// No description provided for @{attachFromGallery}.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach from gallery'**
+  String get attachFromGallery;
+
+  /// No description provided for @{replayFinished}.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay finished'**
+  String get replayFinished;
+
+  /// No description provided for @{momentAdded}.
+  ///
+  /// In en, this message translates to:
+  /// **'Moment added to this trip.'**
+  String get momentAdded;
 }
 
 

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:video_player/video_player.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
@@ -124,30 +125,119 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
               maxWidth: 1920,
             );
       if (picked == null) return;
-      final relative = await TripMediaStore.import(
-        File(picked.path),
-        tripId: log.id,
-        extension: video ? 'mp4' : 'jpg',
-      );
-      final here = log.lastPoint;
-      await _tracker.addMedia(
-        TripMedia(
-          id: 'media-${DateTime.now().microsecondsSinceEpoch}',
-          kind: video ? TripMediaKind.video : TripMediaKind.photo,
-          relativePath: relative,
-          capturedAt: DateTime.now(),
-          latitude: here?.latitude,
-          longitude: here?.longitude,
-        ),
-      );
+      await _saveMoment(picked, video: video);
     } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
-      );
+      _showCaptureError(error);
     } finally {
       if (mounted) setState(() => _capturing = false);
     }
+  }
+
+  /// Attaches an existing photo/video from the gallery as a moment of
+  /// the ongoing trip. It is stamped with the attach time and current
+  /// location (gallery EXIF time/place is not read), so attaching
+  /// during the trip puts it at the right point in the replay.
+  Future<void> _attachFromGallery() async {
+    if (_capturing) return;
+    final log = _tracker.log;
+    if (log == null || !log.hasStarted) return;
+    setState(() => _capturing = true);
+    try {
+      final picked = await _picker.pickMedia(
+        imageQuality: 85,
+        maxWidth: 1920,
+      );
+      if (picked == null) return;
+      await _saveMoment(picked, video: _looksLikeVideo(picked));
+    } catch (error) {
+      _showCaptureError(error);
+    } finally {
+      if (mounted) setState(() => _capturing = false);
+    }
+  }
+
+  static bool _looksLikeVideo(XFile picked) {
+    final mime = (picked.mimeType ?? '').toLowerCase();
+    if (mime.startsWith('video/')) return true;
+    if (mime.startsWith('image/')) return false;
+    final name = picked.name.toLowerCase();
+    return const [
+      '.mp4',
+      '.mov',
+      '.m4v',
+      '.webm',
+      '.avi',
+      '.3gp',
+      '.mkv',
+    ].any(name.endsWith);
+  }
+
+  static String _extensionFor(XFile picked, {required bool video}) {
+    final name = picked.name.toLowerCase();
+    final dot = name.lastIndexOf('.');
+    if (dot >= 0 && dot < name.length - 1) {
+      final ext = name.substring(dot + 1);
+      if (RegExp(r'^[a-z0-9]{2,5}$').hasMatch(ext)) return ext;
+    }
+    return video ? 'mp4' : 'jpg';
+  }
+
+  /// Copies the picked file into trip media storage, records the
+  /// moment on the ongoing trip (local-first) and kicks off the
+  /// server upload queue when logged in.
+  Future<void> _saveMoment(XFile picked, {required bool video}) async {
+    final log = _tracker.log;
+    if (log == null) return;
+    final relative = await TripMediaStore.import(
+      File(picked.path),
+      tripId: log.id,
+      extension: _extensionFor(picked, video: video),
+    );
+    final here = log.lastPoint;
+    await _tracker.addMedia(
+      TripMedia(
+        id: 'media-${DateTime.now().microsecondsSinceEpoch}',
+        kind: video ? TripMediaKind.video : TripMediaKind.photo,
+        relativePath: relative,
+        capturedAt: DateTime.now(),
+        latitude: here?.latitude,
+        longitude: here?.longitude,
+        durationSec: video ? await _probeDurationSec(picked.path) : null,
+      ),
+    );
+    final updated = _tracker.log;
+    if (updated != null) {
+      TripMomentSync.syncTripInBackground(
+        updated,
+        JourneyStore(_tracker.cityId),
+      );
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(context.l10n.momentAdded)));
+  }
+
+  /// Video length for the replay cap / server field; null when the
+  /// clip cannot be probed (replay then uses its 20s cap).
+  Future<int?> _probeDurationSec(String path) async {
+    final controller = VideoPlayerController.file(File(path));
+    try {
+      await controller.initialize().timeout(const Duration(seconds: 10));
+      final seconds = controller.value.duration.inSeconds;
+      return seconds > 0 ? seconds : null;
+    } catch (_) {
+      return null;
+    } finally {
+      await controller.dispose();
+    }
+  }
+
+  void _showCaptureError(Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+    );
   }
 
   bool _finishing = false;
@@ -634,12 +724,19 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
                               : () => _capture(video: false),
                           icon: const Icon(Icons.photo_camera),
                         ),
+                        const SizedBox(width: 8),
                         IconButton.filledTonal(
                           tooltip: 'ဗီဒီယို',
                           onPressed: _capturing
                               ? null
                               : () => _capture(video: true),
                           icon: const Icon(Icons.videocam),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton.filledTonal(
+                          tooltip: context.l10n.attachFromGallery,
+                          onPressed: _capturing ? null : _attachFromGallery,
+                          icon: const Icon(Icons.photo_library_outlined),
                         ),
                       ],
                     ),

@@ -331,5 +331,17 @@
   "continueTrip": "Continue",
   "deleteTripConfirmTitle": "Delete this trip record?",
   "deleteTripConfirmMessage": "{name} and its photos/videos will be deleted.",
-  "@deleteTripConfirmMessage": {"placeholders": {"name": {"type": "String"}}}
+  "@deleteTripConfirmMessage": {"placeholders": {"name": {"type": "String"}}},
+  "replayTitle": "Route replay",
+  "replayHint": "Watch the route again; your photos and videos appear where you took them.",
+  "replayNoMedia": "No photos or videos on this trip yet. The route will replay on its own.",
+  "replayNoRoute": "No route track for this trip. Your photos and videos will play in order.",
+  "replayEmpty": "No route or photos/videos to replay yet.",
+  "replayMomentCount": "{count} moments",
+  "@replayMomentCount": {"placeholders": {"count": {"type": "int"}}},
+  "replayPhoto": "Photo",
+  "replayVideo": "Video",
+  "attachFromGallery": "Attach from gallery",
+  "replayFinished": "Replay finished",
+  "momentAdded": "Moment added to this trip."
 }

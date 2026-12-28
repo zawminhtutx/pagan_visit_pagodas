@@ -658,4 +658,39 @@ class AppLocalizationsMy extends AppLocalizations {
   String deleteTripConfirmMessage(String name) {
     return '$name နှင့် ပုံ/ဗီဒီယိုများကို ဖျက်မည်။';
   }
+
+  @override
+  String get replayTitle => 'လမ်းကြောင်း ပြန်ကြည့်ရန်';
+
+  @override
+  String get replayHint => 'လမ်းကြောင်းကို ပြန်ကြည့်ပါ။ ရိုက်ခဲ့သော နေရာများတွင် ဓာတ်ပုံ/ဗီဒီယိုများ ပေါ်လာမည်။';
+
+  @override
+  String get replayNoMedia => 'ဤခရီးတွင် ဓာတ်ပုံ/ဗီဒီယို မရှိသေးပါ။ လမ်းကြောင်းသာ ပြန်ပြမည်။';
+
+  @override
+  String get replayNoRoute => 'ဤခရီးတွင် လမ်းကြောင်း မှတ်တမ်း မရှိပါ။ ဓာတ်ပုံ/ဗီဒီယိုများကို အစဉ်လိုက် ပြမည်။';
+
+  @override
+  String get replayEmpty => 'ပြန်ကြည့်ရန် လမ်းကြောင်း သို့မဟုတ် ဓာတ်ပုံ/ဗီဒီယို မရှိသေးပါ။';
+
+  @override
+  String replayMomentCount(int count) {
+    return 'အမှတ်တရ $count ခု';
+  }
+
+  @override
+  String get replayPhoto => 'ဓာတ်ပုံ';
+
+  @override
+  String get replayVideo => 'ဗီဒီယို';
+
+  @override
+  String get attachFromGallery => 'Gallery မှ ထည့်ရန်';
+
+  @override
+  String get replayFinished => 'ပြန်ကြည့်ခြင်း ပြီးပါပြီ';
+
+  @override
+  String get momentAdded => 'ဤခရီးသို့ အမှတ်တရ ထည့်ပြီးပါပြီ။';
 }

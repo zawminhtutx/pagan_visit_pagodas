@@ -14,6 +14,7 @@ import 'package:bagan_pilgrimage/models/place_review.dart';
 import 'package:bagan_pilgrimage/models/place_state.dart';
 import 'package:bagan_pilgrimage/models/social.dart';
 import 'package:bagan_pilgrimage/models/travel_post.dart';
+import 'package:bagan_pilgrimage/models/trip_log.dart';
 import 'package:bagan_pilgrimage/models/user_journey.dart';
 import 'package:bagan_pilgrimage/models/user_profile.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
@@ -551,6 +552,110 @@ class ApiClient {
         'type': media.isVideo ? 'VIDEO' : 'IMAGE',
       },
     );
+  }
+
+  // Trip photo/video moments ("replay moments") contract:
+  //   POST   /trips/:id/media          multipart file + metadata fields
+  //   GET    /trips/:id/media          list of moments
+  //   DELETE /trips/:id/media/:mediaId
+  // Moment fields: id, clientId, type (photo|video), url, capturedAt,
+  // lat, lng, caption, durationSec. The older addTripMedia above is the
+  // post-publishing flow (JSON url, IMAGE|VIDEO) and stays as is.
+  // Responses are read tolerantly (bare object/list or wrapped under
+  // media/data/items) so the app keeps working while the backend
+  // shape settles; failures leave moments queued locally.
+
+  /// Uploads one moment file with its metadata. Returns the server
+  /// moment (id/url filled in). [clientId] inside the fields makes a
+  /// retry after a lost response idempotent on the server side.
+  Future<TripMedia> uploadTripMoment({
+    required String serverTripId,
+    required TripMedia moment,
+    required String filePath,
+  }) async {
+    final uri = _uri('/trips/$serverTripId/media');
+    final request = http.MultipartRequest('POST', uri);
+    request.headers.addAll(_headers());
+    request.fields.addAll(moment.toServerFields());
+    request.files.add(
+      await http.MultipartFile.fromPath(
+        'file',
+        filePath,
+        filename: moment.isVideo ? 'moment.mp4' : 'moment.jpg',
+        contentType: MediaType(
+          moment.isVideo ? 'video' : 'image',
+          moment.isVideo ? 'mp4' : 'jpeg',
+        ),
+      ),
+    );
+    late http.Response response;
+    try {
+      final streamed = await request.send().timeout(
+        const Duration(seconds: 180),
+      );
+      response = await http.Response.fromStream(streamed);
+    } catch (_) {
+      throw ApiException('Server ချိတ်ဆက်မရပါ။ လိပ်စာနှင့် ကွန်ရက်ကို စစ်ပါ။');
+    }
+    dynamic decoded;
+    if (response.body.isNotEmpty) {
+      try {
+        decoded = jsonDecode(response.body);
+      } catch (_) {
+        throw ApiException('Server တုံ့ပြန်ချက် ပုံစံမမှန်ပါ။');
+      }
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = decoded is Map ? decoded['error']?.toString() : null;
+      throw ApiException(
+        message ?? 'Server အမှား (${response.statusCode})',
+        statusCode: response.statusCode,
+      );
+    }
+    final map = _momentMapFrom(decoded);
+    if (map.isEmpty) {
+      // Upload accepted but nothing usable came back: mark synced with
+      // what we know rather than re-uploading the file forever. The
+      // next GET fills in id/url.
+      return moment.copyWith(syncPending: false);
+    }
+    final server = TripMedia.fromServerJson(map);
+    return moment.mergedWithServer(
+      server.copyWith(
+        serverId: server.serverId,
+        remoteUrl: server.remoteUrl,
+      ),
+    );
+  }
+
+  Future<List<TripMedia>> tripMoments(String serverTripId) async {
+    final raw = await _request('GET', '/trips/$serverTripId/media');
+    final List<dynamic> items = switch (raw) {
+      final List<dynamic> list => list,
+      final Map map =>
+        (map['media'] ?? map['items'] ?? map['data']) as List<dynamic>? ??
+            const <dynamic>[],
+      _ => const <dynamic>[],
+    };
+    return [
+      for (final item in items)
+        if (item is Map)
+          TripMedia.fromServerJson(Map<String, dynamic>.from(item)),
+    ];
+  }
+
+  Future<void> deleteTripMoment(String serverTripId, String mediaId) async {
+    await _send('DELETE', '/trips/$serverTripId/media/$mediaId');
+  }
+
+  static Map<String, dynamic> _momentMapFrom(dynamic decoded) {
+    if (decoded is! Map) return {};
+    final map = Map<String, dynamic>.from(decoded);
+    for (final key in const ['media', 'data', 'moment']) {
+      final nested = map[key];
+      if (nested is Map) return Map<String, dynamic>.from(nested);
+    }
+    return map;
   }
 
   Future<List<StoryItem>> stories() async {

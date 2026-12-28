@@ -120,6 +120,16 @@ class Pagoda {
     return key.isEmpty ? '' : 'c:$key';
   }
   bool get isCustom => id.startsWith('local-');
+
+  /// Auto-generated route waypoint: sampled GPS/track points stored as
+  /// custom places when a shared trip route is saved
+  /// (`JourneyStore.saveSharedPostRoute`, ids `local-from-<post>-<i>`).
+  /// They exist only so the saved route can resolve its stops on the
+  /// route/replay map; the user never added them as places, so they
+  /// must not appear in saved-places lists or counts. The server copy
+  /// keeps the same id as its clientId, so check both.
+  bool get isAutoRouteWaypoint =>
+      id.startsWith('local-from-') || clientId.startsWith('local-from-');
   bool get isShared => authorId.isNotEmpty && !isCustom;
   bool ownedBy(String userId) =>
       isCustom || (userId.isNotEmpty && authorId == userId);

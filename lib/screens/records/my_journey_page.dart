@@ -133,7 +133,9 @@ class _MyJourneyPageState extends State<MyJourneyPage> {
                 label: 'မှတ်ထားသော နေရာများ',
                 count: {
                   ...visited.map((place) => place.id),
-                  ...customPlaces.map((place) => place.id),
+                  ...customPlaces
+                      .where((place) => !place.isAutoRouteWaypoint)
+                      .map((place) => place.id),
                   ...favorites.map((place) => place.id),
                 }.length,
                 onTap: () async {

@@ -77,6 +77,14 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
         journey.favoritePlaceIds.toList().reversed,
         extra: customPlaces,
       );
+      // Auto-generated GPS route waypoints are not places the user
+      // saved; they only back the saved route's map. Keep them out of
+      // the custom list (visited/favorites above only contain them if
+      // the user explicitly marked them).
+      final userCustomPlaces = [
+        for (final place in customPlaces)
+          if (!place.isAutoRouteWaypoint) place,
+      ];
       return Scaffold(
         appBar: AppBar(title: const Text('မှတ်ထားသော နေရာများ')),
         body: ListView(
@@ -92,7 +100,7 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
             const SizedBox(height: 20),
             JourneySection(
               title: 'ကိုယ်တိုင် မှတ်ထားသော နေရာများ',
-              places: customPlaces,
+              places: userCustomPlaces,
               onChanged: _refresh,
               onEdit: (place) => _edit(journey, place),
               onDelete: (place) => _delete(journey, place),

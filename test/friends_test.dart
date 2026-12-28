@@ -89,5 +89,42 @@ void main() {
       }, myId: 'me');
       expect(legacy.peer.displayName, 'Su');
     });
+
+    test('Friendship accepts friend/user/flat shapes (accepted friend)', () {
+      expect(
+        Friendship.fromJson({
+          'id': 'f-3',
+          'friend': {'id': 'u-3', 'displayName': 'Aung'},
+        }).peer.displayName,
+        'Aung',
+      );
+      expect(
+        Friendship.fromJson({
+          'id': 'f-4',
+          'user': {'id': 'u-4', 'displayName': 'May'},
+        }).peer.displayName,
+        'May',
+      );
+      final flat = Friendship.fromJson({
+        'id': 'u-5',
+        'displayName': 'Thiri',
+        'username': 'thiri',
+      });
+      expect(flat.peer.id, 'u-5');
+      expect(flat.peer.displayName, 'Thiri');
+    });
+
+    test('FriendRequest accepts sender/receiver shapes', () {
+      final incoming = FriendRequest.fromJson({
+        'id': 'f-6',
+        'sender': {'id': 'u-6', 'displayName': 'Ko'},
+      });
+      expect(incoming.from.displayName, 'Ko');
+      final sent = FriendRequest.fromJson({
+        'id': 'f-7',
+        'receiver': {'id': 'u-7', 'displayName': 'Nilar'},
+      });
+      expect(sent.to?.displayName, 'Nilar');
+    });
   });
 }

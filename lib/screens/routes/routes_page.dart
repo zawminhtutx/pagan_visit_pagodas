@@ -4,7 +4,9 @@ import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/routes/create_custom_route_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/route_detail_page.dart';
+import 'package:bagan_pilgrimage/screens/routes/transit_routes_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/ybs_routes_page.dart';
+import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/start_trip_section.dart';
 
 class RoutesPage extends StatefulWidget {
@@ -82,6 +84,81 @@ class _RoutesPageState extends State<RoutesPage> {
           // single Start Trip entry on the Trips screen.
           StartTripSection(data: widget.data, onChanged: _refresh),
           const SizedBox(height: 24),
+          // Bangkok / Prague public transport (BTS, MRT, metro, tram,
+          // ferry, intercity trains), mirroring the Yangon YBS card
+          // below. Shown only for cities with seeded transit lines.
+          if (transitCityIdFor(
+                TripSession.city.id,
+                engName: TripSession.city.engName,
+              )
+              case final transitCityId?) ...[
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => TransitRoutesPage(
+                      cityId: transitCityId,
+                      cityNameMy: TripSession.city.mmName,
+                      cityNameEn: TripSession.city.engName,
+                      center: TripSession.city.point,
+                    ),
+                  ),
+                ),
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Brand.cream, Color(0xFFF3E2C7)],
+                    ),
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      TransitBadge(
+                        mode: transitCityId == 'prague' ? 'tram' : 'metro',
+                        shortName: transitCityId == 'prague' ? 'A' : 'BTS',
+                        colorValue: transitCityId == 'prague'
+                            ? 0xFF00A550
+                            : 0xFF8DC63F,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${TripSession.city.mmName} '
+                              'သယ်ယူပို့ဆောင်ရေး လိုင်းများ',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: Brand.terracotta,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              transitCityId == 'prague'
+                                  ? 'Metro A/B/C · Tram · ရထား လိုင်းများနှင့် '
+                                        'ဘူတာများ'
+                                  : 'BTS · MRT · Airport Rail Link · လှေ · '
+                                        'ရထား လိုင်းများနှင့် ဘူတာများ',
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right,
+                        color: Brand.terracotta,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
           if (TripSession.city.id == 'yangon') ...[
             Card(
               child: ListTile(

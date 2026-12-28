@@ -15,6 +15,7 @@ abstract final class CommunityTarget {
   static const place = 'place';
   static const city = 'city';
   static const ybsRoute = 'ybs_route';
+  static const transitRoute = 'transit_route';
 }
 
 String _str(Object? value) => value?.toString().trim() ?? '';

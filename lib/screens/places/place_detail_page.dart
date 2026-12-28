@@ -6,6 +6,7 @@ import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
 import 'package:bagan_pilgrimage/screens/places/place_report_sheet.dart';
 import 'package:bagan_pilgrimage/screens/places/place_reviews_section.dart';
+import 'package:bagan_pilgrimage/screens/community/community_section.dart';
 import 'package:bagan_pilgrimage/screens/routes/navigation_route_page.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
 import 'package:bagan_pilgrimage/screens/social/compose_post_page.dart';
@@ -232,6 +233,19 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
           ),
           const SizedBox(height: 24),
           PersonalContent(place: place),
+          if (!place.isCustom) ...[
+            const SizedBox(height: 24),
+            CommunitySection(
+              key: ValueKey('community-${place.id}'),
+              targetType: CommunityTarget.place,
+              targetId: place.id,
+              targetTitle: place.mmName,
+              initialName: place.mmName,
+              initialEngName: place.engName,
+              initialDescription: place.description ?? '',
+              cityId: place.cityId,
+            ),
+          ],
           if (place.isShared) ...[
             const SizedBox(height: 24),
             PlaceReviewsSection(place: place),

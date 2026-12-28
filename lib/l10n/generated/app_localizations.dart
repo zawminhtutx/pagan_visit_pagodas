@@ -1307,6 +1307,222 @@ Use “Add a city” below to add one yourself.'**
   /// In en, this message translates to:
   /// **'{name} and its photos/videos will be deleted.'**
   String deleteTripConfirmMessage(String name);
+
+  /// No description provided for @{communityTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Community'**
+  String get communityTitle;
+
+  /// No description provided for @{communityLoginHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Log in to rate, comment and suggest corrections.'**
+  String get communityLoginHint;
+
+  /// No description provided for @{communityRatingTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get communityRatingTitle;
+
+  /// No description provided for @{communityNoRatings}.
+  ///
+  /// In en, this message translates to:
+  /// **'No ratings yet. Be the first to rate.'**
+  String get communityNoRatings;
+
+  /// No description provided for @{communityRatingCount}.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} ratings'**
+  String communityRatingCount(String count);
+
+  /// No description provided for @{communityTapToRate}.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a star to rate.'**
+  String get communityTapToRate;
+
+  /// No description provided for @{communityMyRating}.
+  ///
+  /// In en, this message translates to:
+  /// **'Your rating: {stars} stars'**
+  String communityMyRating(String stars);
+
+  /// No description provided for @{communityRecommendationsTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'User recommendations'**
+  String get communityRecommendationsTitle;
+
+  /// No description provided for @{communityNoRecommendations}.
+  ///
+  /// In en, this message translates to:
+  /// **'No user recommendations yet.'**
+  String get communityNoRecommendations;
+
+  /// No description provided for @{communityCommentsTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get communityCommentsTitle;
+
+  /// No description provided for @{communityNoComments}.
+  ///
+  /// In en, this message translates to:
+  /// **'No comments yet. Write the first one.'**
+  String get communityNoComments;
+
+  /// No description provided for @{communityCommentHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a comment…'**
+  String get communityCommentHint;
+
+  /// No description provided for @{communityUnavailable}.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available yet. Please try again later.'**
+  String get communityUnavailable;
+
+  /// No description provided for @{communitySuggestCorrection}.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest a correction'**
+  String get communitySuggestCorrection;
+
+  /// No description provided for @{communitySuggestCityCorrection}.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest a city correction'**
+  String get communitySuggestCityCorrection;
+
+  /// No description provided for @{communityCorrectionHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin reviews every suggestion. It becomes official only after approval.'**
+  String get communityCorrectionHint;
+
+  /// No description provided for @{communityFieldName}.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get communityFieldName;
+
+  /// No description provided for @{communityFieldEngName}.
+  ///
+  /// In en, this message translates to:
+  /// **'English name'**
+  String get communityFieldEngName;
+
+  /// No description provided for @{communityFieldDescription}.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get communityFieldDescription;
+
+  /// No description provided for @{communityFieldLocationNote}.
+  ///
+  /// In en, this message translates to:
+  /// **'Location note'**
+  String get communityFieldLocationNote;
+
+  /// No description provided for @{communityFieldFrom}.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get communityFieldFrom;
+
+  /// No description provided for @{communityFieldTo}.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get communityFieldTo;
+
+  /// No description provided for @{communityFieldStopsNote}.
+  ///
+  /// In en, this message translates to:
+  /// **'Stops note'**
+  String get communityFieldStopsNote;
+
+  /// No description provided for @{communityFieldReason}.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason for the correction'**
+  String get communityFieldReason;
+
+  /// No description provided for @{communityCorrectionNeedChange}.
+  ///
+  /// In en, this message translates to:
+  /// **'Change at least one field and give a reason.'**
+  String get communityCorrectionNeedChange;
+
+  /// No description provided for @{communityCorrectionSent}.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestion sent. Thank you — an admin will review it.'**
+  String get communityCorrectionSent;
+
+  /// No description provided for @{communityMyProposals}.
+  ///
+  /// In en, this message translates to:
+  /// **'My correction suggestions'**
+  String get communityMyProposals;
+
+  /// No description provided for @{communityMyProposalsSubtitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions you sent to the admin'**
+  String get communityMyProposalsSubtitle;
+
+  /// No description provided for @{communityNoProposals}.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not suggested any corrections yet.'**
+  String get communityNoProposals;
+
+  /// No description provided for @{communityStatusPending}.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending review'**
+  String get communityStatusPending;
+
+  /// No description provided for @{communityStatusApproved}.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get communityStatusApproved;
+
+  /// No description provided for @{communityStatusRejected}.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get communityStatusRejected;
+
+  /// No description provided for @{communityTargetPlace}.
+  ///
+  /// In en, this message translates to:
+  /// **'Place'**
+  String get communityTargetPlace;
+
+  /// No description provided for @{communityTargetCity}.
+  ///
+  /// In en, this message translates to:
+  /// **'City'**
+  String get communityTargetCity;
+
+  /// No description provided for @{communityTargetYbsRoute}.
+  ///
+  /// In en, this message translates to:
+  /// **'YBS route'**
+  String get communityTargetYbsRoute;
+
+  /// No description provided for @{communityDeleteCommentTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this comment?'**
+  String get communityDeleteCommentTitle;
 }
 
 

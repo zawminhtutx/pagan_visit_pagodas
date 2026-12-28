@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:bagan_pilgrimage/models/community.dart';
 import 'package:bagan_pilgrimage/models/ybs.dart';
+import 'package:bagan_pilgrimage/screens/community/community_section.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 
@@ -201,15 +203,26 @@ class _YbsRouteDetailPageState extends State<YbsRouteDetailPage> {
                 ),
               ),
               Expanded(
-                child: ListView.builder(
-                  itemCount: route.stops.length,
-                  itemBuilder: (context, index) {
-                    final stop = route.stops[index];
-                    return ListTile(
-                      leading: CircleAvatar(child: Text('${index + 1}')),
-                      title: Text(stop.name),
-                    );
-                  },
+                child: ListView(
+                  children: [
+                    for (var index = 0; index < route.stops.length; index++)
+                      ListTile(
+                        leading: CircleAvatar(child: Text('${index + 1}')),
+                        title: Text(route.stops[index].name),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                      child: CommunitySection(
+                        key: ValueKey('community-ybs-${route.id}'),
+                        targetType: CommunityTarget.ybsRoute,
+                        targetId: '${route.id}',
+                        targetTitle: 'YBS ${route.id}',
+                        initialName: '${route.from} → ${route.to}',
+                        initialFrom: route.from,
+                        initialTo: route.to,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

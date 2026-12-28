@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
+import 'package:bagan_pilgrimage/widgets/post_time.dart';
 
 Future<int?> showCommentsSheet(BuildContext context, TravelPost post) {
   return showModalBottomSheet<int>(
@@ -90,7 +91,14 @@ class _CommentsBodyState extends State<_CommentsBody> {
                     contentPadding: EdgeInsets.zero,
                     leading: CircleAvatar(child: Text(item.author.initial)),
                     title: Text(item.author.displayName),
-                    subtitle: Text(item.text),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.text),
+                        const SizedBox(height: 2),
+                        PostTimeText(item.createdAt, compact: true),
+                      ],
+                    ),
                   );
                 },
               );

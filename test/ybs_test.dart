@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bagan_pilgrimage/models/ybs.dart';
@@ -84,5 +85,23 @@ void main() {
     expect(find.text('ဆူးလေ'), findsOneWidget);
     expect(find.byIcon(Icons.flag), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('ybsNearestRouteId picks the tapped line, null when far', () {
+    YbsRouteDetail route(int id, double lat) => YbsRouteDetail(
+      id: id,
+      busType: null,
+      from: 'A',
+      to: 'B',
+      stops: const [],
+      lines: [
+        [LatLng(lat, 96.10), LatLng(lat, 96.20)],
+      ],
+    );
+    final routes = {7: route(7, 16.80), 61: route(61, 16.90)};
+    expect(ybsNearestRouteId(const LatLng(16.801, 96.15), routes), 7);
+    expect(ybsNearestRouteId(const LatLng(16.899, 96.15), routes), 61);
+    expect(ybsNearestRouteId(const LatLng(16.50, 96.15), routes), isNull);
+    expect(ybsRouteColor(7), ybsRouteColor(7));
   });
 }

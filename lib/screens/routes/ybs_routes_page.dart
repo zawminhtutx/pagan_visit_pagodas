@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -189,8 +190,69 @@ class YbsStopLabel extends StatelessWidget {
   }
 }
 
-/// Yangon YBS bus routes: browse lines, see route polyline + stops on map.
-/// Any logged-in user can use this; guests are prompted to log in.
+/// Deterministic colour for a YBS line on the all-routes map, so a
+/// line keeps the same colour between visits.
+Color ybsRouteColor(int routeId) {
+  const palette = [
+    Color(0xFFB8542F),
+    Color(0xFF1B8EF2),
+    Color(0xFF2E9E5B),
+    Color(0xFF8E44AD),
+    Color(0xFFE67E22),
+    Color(0xFF16A3A3),
+    Color(0xFFD6336C),
+    Color(0xFF5B7C1E),
+    Color(0xFF3D5AFE),
+    Color(0xFFA05A2C),
+    Color(0xFF00838F),
+    Color(0xFF6D4C41),
+  ];
+  return palette[routeId.abs() % palette.length];
+}
+
+/// Nearest YBS line to a tapped map point, or null when the tap is
+/// farther than [maxDegrees] from every drawn route segment.
+int? ybsNearestRouteId(
+  LatLng tap,
+  Map<int, YbsRouteDetail> routes, {
+  double maxDegrees = 0.004,
+}) {
+  int? bestId;
+  var bestSquared = maxDegrees * maxDegrees;
+  double segmentDistanceSquared(LatLng a, LatLng b) {
+    final dx = b.longitude - a.longitude;
+    final dy = b.latitude - a.latitude;
+    final length2 = dx * dx + dy * dy;
+    final t = length2 == 0
+        ? 0.0
+        : (((tap.longitude - a.longitude) * dx +
+                      (tap.latitude - a.latitude) * dy) /
+                  length2)
+              .clamp(0.0, 1.0);
+    final px = a.longitude + dx * t - tap.longitude;
+    final py = a.latitude + dy * t - tap.latitude;
+    return px * px + py * py;
+  }
+
+  for (final route in routes.values) {
+    for (final line in route.lines) {
+      for (var i = 1; i < line.length; i++) {
+        final distance = segmentDistanceSquared(line[i - 1], line[i]);
+        if (distance < bestSquared) {
+          bestSquared = math.max(distance, 0);
+          bestId = route.id;
+        }
+      }
+    }
+  }
+  return bestId;
+}
+
+/// Yangon YBS, map first: entering shows Yangon with every YBS route
+/// drawn, location/compass/fullscreen controls, and a button on the
+/// map opening the route list to choose a line. Tapping a drawn
+/// route opens that line. Any logged-in user can use this; guests
+/// are prompted to log in.
 class YbsRoutesPage extends StatefulWidget {
   const YbsRoutesPage({super.key});
 
@@ -199,7 +261,120 @@ class YbsRoutesPage extends StatefulWidget {
 }
 
 class _YbsRoutesPageState extends State<YbsRoutesPage> {
-  late Future<List<YbsRouteSummary>> _routes = ApiClient.instance.ybsRoutes();
+  final _mapController = MapController();
+  final _location = const LocationService();
+  final Map<int, YbsRouteDetail> _routes = {};
+  bool _mapReady = false;
+  bool _mapFullscreen = false;
+  bool _satellite = false;
+  bool _locating = false;
+  bool _loading = true;
+  String? _error;
+  int _total = 0;
+  double _rotation = 0;
+  LatLng? _current;
+
+  @override
+  void initState() {
+    super.initState();
+    if (ApiClient.instance.isLoggedIn) _load();
+  }
+
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final summaries = await ApiClient.instance.ybsRoutes();
+      if (!mounted) return;
+      setState(() => _total = summaries.length);
+      // Draw routes progressively in small batches so the map fills
+      // in instead of waiting for every line's geometry.
+      const batch = 8;
+      for (var i = 0; i < summaries.length; i += batch) {
+        final slice = summaries.skip(i).take(batch);
+        final details = await Future.wait([
+          for (final summary in slice)
+            ApiClient.instance
+                .ybsRoute(summary.id)
+                .then<YbsRouteDetail?>((value) => value)
+                .catchError((_) => null),
+        ]);
+        if (!mounted) return;
+        setState(() {
+          for (final detail in details) {
+            if (detail != null) _routes[detail.id] = detail;
+          }
+        });
+      }
+      if (mounted) setState(() => _loading = false);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = '$error';
+      });
+    }
+  }
+
+  void _zoomBy(double delta) {
+    if (!_mapReady) return;
+    final camera = _mapController.camera;
+    final next = (camera.zoom + delta).clamp(
+      5.0,
+      MapBasemap.maxZoomFor(_satellite),
+    );
+    _mapController.move(camera.center, next);
+  }
+
+  void _resetNorth() {
+    if (!_mapReady) return;
+    _mapController.rotate(0);
+    setState(() => _rotation = 0);
+  }
+
+  Future<void> _goToMyLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      final current = await _location.current();
+      if (!mounted) return;
+      setState(() {
+        _current = current;
+        _locating = false;
+      });
+      if (_mapReady) _mapController.move(current, 15);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _locating = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
+
+  void _openRouteList() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const _YbsRouteListPage()),
+    );
+  }
+
+  void _onMapTap(TapPosition position, LatLng point) {
+    final routeId = ybsNearestRouteId(point, _routes);
+    if (routeId == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => YbsRouteDetailPage(routeId: routeId)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -217,8 +392,251 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
         ),
       );
     }
+    return PopScope(
+      canPop: !_mapFullscreen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _mapFullscreen) {
+          setState(() => _mapFullscreen = false);
+        }
+      },
+      child: Scaffold(
+        appBar: _mapFullscreen
+            ? null
+            : AppBar(title: const Text('YBS ယာဉ်လိုင်းများ')),
+        body: Stack(
+          children: [
+            FlutterMap(
+              mapController: _mapController,
+              options: MapOptions(
+                initialCenter: const LatLng(16.8409, 96.1735),
+                initialZoom: 11,
+                maxZoom: MapBasemap.maxZoomFor(_satellite),
+                minZoom: 5,
+                onTap: _onMapTap,
+                onMapReady: () => _mapReady = true,
+                onMapEvent: (event) {
+                  final rotation = event.camera.rotation;
+                  if ((rotation - _rotation).abs() > 0.2) {
+                    setState(() => _rotation = rotation);
+                  }
+                },
+                interactionOptions: const InteractionOptions(
+                  flags:
+                      InteractiveFlag.pinchZoom |
+                      InteractiveFlag.doubleTapZoom |
+                      InteractiveFlag.scrollWheelZoom |
+                      InteractiveFlag.drag |
+                      InteractiveFlag.pinchMove |
+                      InteractiveFlag.rotate,
+                ),
+              ),
+              children: [
+                MapBasemap.layer(satellite: _satellite),
+                PolylineLayer(
+                  polylines: [
+                    for (final route in _routes.values)
+                      for (final line in route.lines)
+                        if (line.length > 1)
+                          Polyline(
+                            points: line,
+                            strokeWidth: 2.6,
+                            color: ybsRouteColor(
+                              route.id,
+                            ).withValues(alpha: 0.78),
+                          ),
+                  ],
+                ),
+                if (_current != null)
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: _current!,
+                        width: 28,
+                        height: 28,
+                        child: const Icon(
+                          Icons.my_location,
+                          color: Colors.blue,
+                          size: 22,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+            Positioned.fill(
+              child: SafeArea(
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      child: MapZoomButtons(
+                        onZoomIn: () => _zoomBy(1),
+                        onZoomOut: () => _zoomBy(-1),
+                      ),
+                    ),
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: Column(
+                        children: [
+                          SatelliteToggleButton(
+                            satellite: _satellite,
+                            heroTag: 'ybs-all-satellite',
+                            onPressed: () {
+                              final next = !_satellite;
+                              setState(() => _satellite = next);
+                              if (_mapReady) {
+                                MapBasemap.clampZoom(
+                                  _mapController,
+                                  satellite: next,
+                                );
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          FullscreenMapButton(
+                            fullscreen: _mapFullscreen,
+                            heroTag: 'ybs-all-fullscreen',
+                            onPressed: () => setState(
+                              () => _mapFullscreen = !_mapFullscreen,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      right: 8,
+                      bottom: 96,
+                      child: Column(
+                        children: [
+                          CompassButton(
+                            rotation: _rotation,
+                            onPressed: _resetNorth,
+                          ),
+                          const SizedBox(height: 8),
+                          FloatingActionButton.small(
+                            heroTag: 'ybs-all-my-location',
+                            tooltip: context.l10n.currentLocation,
+                            onPressed: _goToMyLocation,
+                            child: _locating
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.my_location),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 10,
+                      child: Center(
+                        child: _loading || _error != null
+                            ? Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 8,
+                                  ),
+                                  child: _error != null
+                                      ? Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Text(
+                                              'YBS အချက်အလက် မရသေးပါ။',
+                                            ),
+                                            TextButton(
+                                              onPressed: _load,
+                                              child: const Text('Retry'),
+                                            ),
+                                          ],
+                                        )
+                                      : Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child:
+                                                  CircularProgressIndicator(
+                                                    strokeWidth: 2,
+                                                  ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Text(
+                                              _total == 0
+                                                  ? 'YBS လိုင်းများ ဆွဲနေသည်…'
+                                                  : 'YBS ${_routes.length}/$_total လိုင်း',
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                              )
+                            : Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 8,
+                                  ),
+                                  child: Text('YBS ${_routes.length} လိုင်း'),
+                                ),
+                              ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 16,
+                      right: 76,
+                      bottom: 20,
+                      child: FilledButton.icon(
+                        onPressed: _openRouteList,
+                        icon: const Icon(Icons.directions_bus),
+                        label: const Text('လိုင်းရွေးမည်'),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          textStyle: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 8,
+                      bottom: 8,
+                      child: MapAttribution(satellite: _satellite),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Route list to choose a YBS line (opened from the all-routes map).
+class _YbsRouteListPage extends StatefulWidget {
+  const _YbsRouteListPage();
+
+  @override
+  State<_YbsRouteListPage> createState() => _YbsRouteListPageState();
+}
+
+class _YbsRouteListPageState extends State<_YbsRouteListPage> {
+  late Future<List<YbsRouteSummary>> _routes = ApiClient.instance.ybsRoutes();
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('YBS ယာဉ်လိုင်းများ')),
+      appBar: AppBar(title: const Text('YBS လိုင်းရွေးရန်')),
       body: Column(
         children: [
           Padding(

@@ -104,4 +104,68 @@ void main() {
     expect(ybsNearestRouteId(const LatLng(16.50, 96.15), routes), isNull);
     expect(ybsRouteColor(7), ybsRouteColor(7));
   });
+
+  test('ybsRouteLabelAnchors thins numbers at overview, repeats zoomed', () {
+    YbsRouteDetail route(int id, double lat) => YbsRouteDetail(
+      id: id,
+      busType: null,
+      from: 'A',
+      to: 'B',
+      stops: const [],
+      lines: [
+        [LatLng(lat, 96.00), LatLng(lat, 96.40)],
+      ],
+    );
+    // Ten lines stacked on the same road: overview keeps only a
+    // couple of spread-out numbers instead of ten overlapping chips.
+    final stacked = {for (var i = 1; i <= 10; i++) i: route(i, 16.80)};
+    final overview = ybsRouteLabelAnchors(stacked, 11);
+    expect(overview.length, greaterThan(0));
+    expect(overview.length, lessThan(5));
+    // Below overview zoom there are no number labels at all.
+    expect(ybsRouteLabelAnchors(stacked, 10), isEmpty);
+    // Street zoom repeats one line's number along its length, on the line.
+    final zoomed = ybsRouteLabelAnchors({61: route(61, 16.80)}, 15);
+    expect(zoomed.length, greaterThan(3));
+    expect(zoomed.every((a) => a.routeId == 61), isTrue);
+    expect(zoomed.every((a) => a.point.latitude == 16.80), isTrue);
+    // Lines far apart each keep their own number at overview zoom.
+    final spread = {7: route(7, 16.70), 61: route(61, 16.95)};
+    expect(
+      ybsRouteLabelAnchors(spread, 11).map((a) => a.routeId).toSet(),
+      {7, 61},
+    );
+  });
+
+  testWidgets('YbsRouteNumberLabel shows bus icon and line number', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: YbsRouteNumberLabel(routeId: 61)),
+      ),
+    );
+    expect(find.byIcon(Icons.directions_bus), findsOneWidget);
+    expect(find.text('61'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('selected YBS line is thicker and others dim', () {
+    expect(ybsRouteStrokeWidth(61, 61), greaterThan(ybsRouteStrokeWidth(7, 61)));
+    expect(ybsRouteStrokeAlpha(61, 61), greaterThan(ybsRouteStrokeAlpha(7, 61)));
+    // No selection: every line at full strength.
+    expect(ybsRouteStrokeAlpha(7, null), ybsRouteStrokeAlpha(61, null));
+    // A lone selected line always keeps its number label at overview.
+    final selected = YbsRouteDetail(
+      id: 61,
+      busType: null,
+      from: 'A',
+      to: 'B',
+      stops: const [],
+      lines: const [
+        [LatLng(16.80, 96.00), LatLng(16.80, 96.40)],
+      ],
+    );
+    expect(ybsRouteLabelAnchors({61: selected}, 11), hasLength(1));
+  });
 }

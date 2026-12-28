@@ -14,6 +14,7 @@ import 'package:bagan_pilgrimage/models/place_review.dart';
 import 'package:bagan_pilgrimage/models/place_state.dart';
 import 'package:bagan_pilgrimage/models/social.dart';
 import 'package:bagan_pilgrimage/models/travel_post.dart';
+import 'package:bagan_pilgrimage/models/travel_stats.dart';
 import 'package:bagan_pilgrimage/models/trip_log.dart';
 import 'package:bagan_pilgrimage/models/user_journey.dart';
 import 'package:bagan_pilgrimage/models/user_profile.dart';
@@ -498,14 +499,18 @@ class ApiClient {
   }
 
   /// Feed items are trips (type 'trip' or absent, existing shape) merged
-  /// with place posts (type 'place_review'). Unknown types are skipped so a
+  /// with place posts (type 'place_review') and auto trip-replay clips
+  /// (type 'clip' / kind 'trip_replay'). Unknown types are skipped so a
   /// future backend item kind cannot break the feed on older builds.
   List<TravelPost> _parseFeedItems(List<Map<String, dynamic>> items) => [
     for (final item in items)
       if (item['type'] == null ||
           item['type'].toString().isEmpty ||
           item['type'].toString() == 'trip' ||
-          item['type'].toString() == 'place_review')
+          item['type'].toString() == 'place_review' ||
+          item['type'].toString() == 'clip' ||
+          item['type'].toString() == 'trip_replay' ||
+          item['kind']?.toString() == 'trip_replay')
         TravelPost.fromFeedItem(item),
   ];
 
@@ -646,6 +651,166 @@ class ApiClient {
 
   Future<void> deleteTripMoment(String serverTripId, String mediaId) async {
     await _send('DELETE', '/trips/$serverTripId/media/$mediaId');
+  }
+
+  // Auto trip-replay Clips + travel stats contract (backend in
+  // flight, read defensively):
+  //   GET    /clips            public + own clips (kind trip_replay)
+  //   GET    /clips/friends    friends-scope clips
+  //   GET    /me/clips         own clips (profile)
+  //   DELETE /clips/:id        delete own clip (trip stays)
+  //   GET    /me/stats         {totalKm, citiesVisited,
+  //                             countriesVisited, tripCount}
+  // The backend auto-creates a clip when a trip finishes, mirroring
+  // the trip visibility; the app never creates one itself, it only
+  // refreshes Clips after finish sync. Every call here may 404 on an
+  // older backend — callers treat that as "no clips / local stats".
+
+  Future<List<TravelPost>> clips({required bool following}) async {
+    final paths = following
+        ? const ['/clips/friends', '/clips?scope=friends']
+        : const ['/clips', '/clips/public'];
+    return _clipsFromPaths(paths, auth: isLoggedIn);
+  }
+
+  Future<List<TravelPost>> myClips() =>
+      _clipsFromPaths(const ['/me/clips', '/clips/mine'], auth: true);
+
+  Future<List<TravelPost>> _clipsFromPaths(
+    List<String> paths, {
+    required bool auth,
+  }) async {
+    Object? lastError;
+    for (final path in paths) {
+      try {
+        final raw = await _request('GET', path, auth: auth);
+        final List<dynamic> items = switch (raw) {
+          final List<dynamic> list => list,
+          final Map map =>
+            (map['clips'] ?? map['items'] ?? map['data']) as List<dynamic>? ??
+                const <dynamic>[],
+          _ => const <dynamic>[],
+        };
+        return [
+          for (final item in items)
+            if (item is Map)
+              TravelPost.fromClipJson(Map<String, dynamic>.from(item)),
+        ];
+      } on ApiException catch (error) {
+        lastError = error;
+        // Only a missing endpoint is worth trying the next spelling;
+        // auth/network failures would fail the same way.
+        if (error.statusCode != 404) rethrow;
+      }
+    }
+    throw lastError ?? ApiException('Clips မရရှိပါ။');
+  }
+
+  Future<void> deleteClip(TravelPost post) async {
+    final clipId = post.clipId;
+    if (clipId.isNotEmpty) {
+      try {
+        await _send('DELETE', '/clips/$clipId');
+        return;
+      } on ApiException catch (error) {
+        if (error.statusCode != 404) rethrow;
+      }
+    }
+    final tripId = post.clipTripId.isNotEmpty
+        ? post.clipTripId
+        : (post.serverTripId ?? '');
+    if (tripId.isEmpty) throw ApiException('Clip ID မရှိပါ။');
+    await _send('DELETE', '/trips/$tripId/clip');
+  }
+
+  /// Server travel totals, or null when the endpoint is absent /
+  /// returns nothing usable. Throws only on network/auth failure;
+  /// callers fall back to locally computed stats either way.
+  Future<TravelStats?> myStats() async {
+    try {
+      final raw = await _send('GET', '/me/stats');
+      return TravelStats.fromServerJson(raw);
+    } on ApiException catch (error) {
+      if (error.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  /// Uploads the recorded track (with timestamps) for a server trip,
+  /// in batches, so replay works on other devices / for other
+  /// viewers the trip visibility allows. Points are sampled to at
+  /// most 1000, always keeping the first and last.
+  Future<void> uploadTrackPoints(
+    String serverTripId,
+    List<TripTrackPoint> track,
+  ) async {
+    final valid = [
+      for (final point in track)
+        if (point.isValid) point,
+    ]..sort((a, b) => a.at.compareTo(b.at));
+    if (valid.isEmpty) return;
+    final sampled = valid.length <= 1000
+        ? valid
+        : [
+            for (var i = 0; i < 1000; i++)
+              valid[((i * (valid.length - 1)) / 999).round()],
+          ];
+    for (var start = 0; start < sampled.length; start += 200) {
+      final end = start + 200 > sampled.length
+          ? sampled.length
+          : start + 200;
+      await _send(
+        'POST',
+        '/trips/$serverTripId/track-points/batch',
+        body: {
+          'points': [
+            for (final point in sampled.sublist(start, end))
+              point.toServerJson(),
+          ],
+        },
+      );
+    }
+  }
+
+  /// Server track points for replaying a trip that is not on this
+  /// device. Privacy is the backend's call: a trip the viewer may
+  /// not see answers 403/404 and this returns empty (the caller then
+  /// replays moments only, never a guessed route).
+  Future<List<TripTrackPoint>> tripTrackPoints(String serverTripId) async {
+    if (serverTripId.isEmpty) return const [];
+    for (final path in [
+      '/trips/$serverTripId/track-points',
+      '/trips/$serverTripId',
+    ]) {
+      try {
+        final raw = await _request('GET', path, auth: isLoggedIn);
+        final List<dynamic> items = switch (raw) {
+          final List<dynamic> list => list,
+          final Map map =>
+            (map['trackPoints'] ??
+                    map['points'] ??
+                    map['items'] ??
+                    map['data'] ??
+                    (map['trip'] is Map
+                        ? (map['trip'] as Map)['trackPoints']
+                        : null))
+                as List<dynamic>? ??
+                const <dynamic>[],
+          _ => const <dynamic>[],
+        };
+        final points = [
+          for (final item in items)
+            if (item is Map)
+              TripTrackPoint.fromJson(Map<String, dynamic>.from(item)),
+        ].where((point) => point.isValid).toList()
+          ..sort((a, b) => a.at.compareTo(b.at));
+        if (points.isNotEmpty) return points;
+      } on ApiException catch (error) {
+        if (error.statusCode == 403 || error.statusCode == 404) continue;
+        rethrow;
+      }
+    }
+    return const [];
   }
 
   static Map<String, dynamic> _momentMapFrom(dynamic decoded) {
@@ -1069,7 +1234,7 @@ class ApiClient {
       } catch (_) {}
     }
     final track = [
-      for (final point in PostPathPoint.sample(post.displayPath, max: 80))
+      for (final point in PostPathPoint.sample(post.displayPath, max: 500))
         if (point.isValid) point,
     ];
     if (track.isNotEmpty) {
@@ -1083,6 +1248,12 @@ class ApiClient {
                 {
                   'latitude': point.latitude,
                   'longitude': point.longitude,
+                  'lat': point.latitude,
+                  'lng': point.longitude,
+                  if (point.recordedAt != null) ...{
+                    'recordedAt': point.recordedAt!.toUtc().toIso8601String(),
+                    'at': point.recordedAt!.toUtc().toIso8601String(),
+                  },
                 },
             ],
           },

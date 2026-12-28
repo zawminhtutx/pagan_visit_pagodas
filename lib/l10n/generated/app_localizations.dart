@@ -1373,6 +1373,90 @@ Use “Add a city” below to add one yourself.'**
   /// In en, this message translates to:
   /// **'Moment added to this trip.'**
   String get momentAdded;
+
+  /// No description provided for @{statsTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Your travels so far'**
+  String get statsTitle;
+
+  /// No description provided for @{statsTotalKm}.
+  ///
+  /// In en, this message translates to:
+  /// **'Total distance'**
+  String get statsTotalKm;
+
+  /// No description provided for @{statsCitiesVisited}.
+  ///
+  /// In en, this message translates to:
+  /// **'Cities visited'**
+  String get statsCitiesVisited;
+
+  /// No description provided for @{statsCountriesVisited}.
+  ///
+  /// In en, this message translates to:
+  /// **'Countries visited'**
+  String get statsCountriesVisited;
+
+  /// No description provided for @{statsTrips}.
+  ///
+  /// In en, this message translates to:
+  /// **'Trips finished'**
+  String get statsTrips;
+
+  /// No description provided for @{statsEmptyHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish your first trip and your totals will grow here.'**
+  String get statsEmptyHint;
+
+  /// No description provided for @{statsOfflineNote}.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing totals from this device. Connect to sync with the server.'**
+  String get statsOfflineNote;
+
+  /// No description provided for @{clipPostedNotice}.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted to Clips'**
+  String get clipPostedNotice;
+
+  /// No description provided for @{clipReplayHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to watch the route replay with its moments.'**
+  String get clipReplayHint;
+
+  /// No description provided for @{clipDeleteConfirmTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this clip?'**
+  String get clipDeleteConfirmTitle;
+
+  /// No description provided for @{clipDeleteConfirmMessage}.
+  ///
+  /// In en, this message translates to:
+  /// **'The clip leaves Clips. Your trip and its replay stay in trip history.'**
+  String get clipDeleteConfirmMessage;
+
+  /// No description provided for @{clipDeleted}.
+  ///
+  /// In en, this message translates to:
+  /// **'Clip deleted.'**
+  String get clipDeleted;
+
+  /// No description provided for @{clipDeleteFailed}.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the clip. Try again when you are online.'**
+  String get clipDeleteFailed;
+
+  /// No description provided for @{clipPrivateNote}.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can see this clip.'**
+  String get clipPrivateNote;
 }
 
 

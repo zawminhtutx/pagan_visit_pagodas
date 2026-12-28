@@ -211,5 +211,19 @@
   "replayVideo": "ဗီဒီယို",
   "attachFromGallery": "Gallery မှ ထည့်ရန်",
   "replayFinished": "ပြန်ကြည့်ခြင်း ပြီးပါပြီ",
-  "momentAdded": "ဤခရီးသို့ အမှတ်တရ ထည့်ပြီးပါပြီ။"
+  "momentAdded": "ဤခရီးသို့ အမှတ်တရ ထည့်ပြီးပါပြီ။",
+  "statsTitle": "သင်၏ ခရီးသွား စုစုပေါင်း",
+  "statsTotalKm": "စုစုပေါင်း အကွာအဝေး",
+  "statsCitiesVisited": "ရောက်ဖူးသော မြို့များ",
+  "statsCountriesVisited": "ရောက်ဖူးသော နိုင်ငံများ",
+  "statsTrips": "ပြီးဆုံးသော ခရီးများ",
+  "statsEmptyHint": "ပထမခရီးကို ပြီးဆုံးအောင် သွားလိုက်ပါ။ စုစုပေါင်းများ ဒီမှာ တိုးလာမည်။",
+  "statsOfflineNote": "ဒီဖုန်းထဲက စုစုပေါင်းကို ပြထားသည်။ Server နှင့် ချိတ်ဆက်ရန် အင်တာနက် ဖွင့်ပါ။",
+  "clipPostedNotice": "Clips မှာ တင်ထားပြီ",
+  "clipReplayHint": "လမ်းကြောင်းနှင့် အမှတ်တရများကို ပြန်ကြည့်ရန် နှိပ်ပါ။",
+  "clipDeleteConfirmTitle": "ဤ Clip ကို ဖျက်မည်လား",
+  "clipDeleteConfirmMessage": "Clip သည် Clips မှ ပျောက်သွားမည်။ သင့်ခရီးနှင့် ပြန်ကြည့်မှုက ခရီးမှတ်တမ်းမှာ ကျန်နေမည်။",
+  "clipDeleted": "Clip ဖျက်ပြီးပါပြီ။",
+  "clipDeleteFailed": "Clip ကို ဖျက်မရပါ။ အင်တာနက် ရသောအခါ ထပ်ကြိုးစားပါ။",
+  "clipPrivateNote": "သင်တစ်ယောက်သာ မြင်ရသည်။"
 }

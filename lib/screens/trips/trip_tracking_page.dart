@@ -267,10 +267,20 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     if (!mounted) return;
     setState(() => _finishing = false);
     if (done == null) return;
+    // The backend auto-creates the trip-replay Clip on finish sync,
+    // mirroring trip visibility. Only public/friends trips get the
+    // "posted to Clips" notice; a private trip is never announced
+    // as posted, and guests have no server clip at all.
+    final clipNotice =
+        done.isFromHere &&
+        ApiClient.instance.isLoggedIn &&
+        clipNoticeForVisibility(done.visibility)
+        ? '  •  ${l10n.clipPostedNotice}'
+        : '';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${l10n.tripFinished}  •  ${TripLog.formatClock(done.elapsedDurationAt(DateTime.now()))}  •  ${TripLog.formatKm(done.distanceMeters)}',
+          '${l10n.tripFinished}  •  ${TripLog.formatClock(done.elapsedDurationAt(DateTime.now()))}  •  ${TripLog.formatKm(done.distanceMeters)}$clipNotice',
         ),
       ),
     );

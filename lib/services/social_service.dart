@@ -1,7 +1,9 @@
 import 'package:bagan_pilgrimage/models/travel_post.dart';
+import 'package:bagan_pilgrimage/models/trip_clip.dart';
 import 'package:bagan_pilgrimage/models/trip_video.dart';
 import 'package:bagan_pilgrimage/models/user_profile.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/clips_signal.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/journey_sync.dart';
@@ -13,6 +15,7 @@ class SocialService {
 
   final _api = ApiClient.instance;
   final _settings = AppSettings.instance;
+
 
   Future<UserProfileData> loadProfile() async {
     final local = (await JourneyStore.loadApp()).profile;
@@ -222,21 +225,61 @@ class SocialService {
     return allPosts();
   }
 
+  /// Clips feed: auto trip-replay clips from the backend merged with
+  /// the existing route-flyover posts and this device's finished
+  /// trips. A trip that already has a clip appears once, as the
+  /// clip (tapping it opens the replay player). Private clips of
+  /// other people are never rendered, whatever the backend sent.
   Future<List<TravelPost>> videoPosts({required bool following}) async {
-    if (following) {
-      return [
-        for (final post in await friendsPosts())
-          if (post.displayPath.length >= 2) post,
-      ];
+    final viewerId = _settings.authUserId;
+    var clips = const <TravelPost>[];
+    try {
+      clips = await _api.clips(following: following);
+    } catch (_) {
+      // Older backend without clips: the flyover feed still works.
     }
-    final posts = [
-      for (final post in await allPosts())
-        if (post.displayPath.length >= 2) post,
-    ];
+    clips = visibleClips(
+      clips,
+      viewerId: viewerId,
+      friendsScope: following,
+    );
+    final clipTripIds = {
+      for (final clip in clips)
+        if (clip.clipTripId.isNotEmpty) clip.clipTripId,
+    };
+    bool shadowedByClip(TravelPost post) =>
+        !post.isTripReplayClip &&
+        post.serverTripId != null &&
+        clipTripIds.contains(post.serverTripId);
+
+    if (following) {
+      final posts = visibleClips(
+        [
+          for (final post in await friendsPosts())
+            if ((post.displayPath.length >= 2 || post.isTripReplayClip) &&
+                !shadowedByClip(post))
+              post,
+        ],
+        viewerId: viewerId,
+        friendsScope: true,
+      );
+      return _mergeClips(clips, posts);
+    }
+    final posts = visibleClips(
+      [
+        for (final post in await allPosts())
+          if ((post.displayPath.length >= 2 || post.isTripReplayClip) &&
+              !shadowedByClip(post))
+            post,
+      ],
+      viewerId: viewerId,
+      friendsScope: false,
+    );
     final seen = {
       for (final post in posts)
         if (post.tripLogId != null && post.tripLogId!.isNotEmpty)
           post.tripLogId!,
+      for (final clip in clips) clip.clipTripId,
     };
     final app = await JourneyStore.loadApp();
     final extras = <TravelPost>[];
@@ -244,17 +287,86 @@ class SocialService {
       for (final log in journey.tripLogs) {
         if (log.isOpen || log.track.length < 2) continue;
         if (seen.contains(log.id)) continue;
+        if (log.serverTripId.isNotEmpty &&
+            clipTripIds.contains(log.serverTripId)) {
+          continue;
+        }
+        // Own finished trips replay from the local log; keep the
+        // trip's real visibility so a private trip is badged (and
+        // treated) as private even in the owner's own feed.
         extras.add(
           TripVideoSource.fromLog(
             log,
             profile: app.profile,
-            authorId: _settings.authUserId,
-          ).toPost(),
+            authorId: viewerId,
+          ).toPost(
+            visibility: PostVisibilityUi.fromRaw(log.visibility),
+          ).copyWith(
+            clipKind: 'trip_replay',
+            clipTripId: log.serverTripId,
+            feedType: 'clip',
+          ),
         );
       }
     }
     extras.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return [...extras, ...posts];
+    return _mergeClips(clips, [...extras, ...posts]);
+  }
+
+  List<TravelPost> _mergeClips(
+    List<TravelPost> clips,
+    List<TravelPost> posts,
+  ) {
+    final seen = <String>{};
+    final merged = <TravelPost>[];
+    for (final post in [...clips, ...posts]) {
+      final keys = [
+        post.id,
+        if (post.clipId.isNotEmpty) 'clip:${post.clipId}',
+      ];
+      if (keys.any(seen.contains)) continue;
+      seen.addAll(keys);
+      merged.add(post);
+    }
+    merged.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return merged;
+  }
+
+  /// Own clips for the profile Clips tab (private ones included —
+  /// it is the owner's own profile). Falls back to filtering the
+  /// general clips list when `/me/clips` is not there yet.
+  Future<List<TravelPost>> myClips() async {
+    if (!_settings.isLoggedIn) return const [];
+    try {
+      final mine = await _api.myClips();
+      return visibleClips(
+        mine,
+        viewerId: _settings.authUserId,
+        friendsScope: true,
+      );
+    } catch (_) {}
+    try {
+      final all = await _api.clips(following: false);
+      return [
+        for (final clip in all)
+          if (clip.authorId.isNotEmpty &&
+              clip.authorId == _settings.authUserId)
+            clip,
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Deletes an own clip. The trip itself (and its replay in trip
+  /// history) stays; only the Clips post goes.
+  Future<void> deleteClip(TravelPost post) async {
+    if (post.clipId.isEmpty && post.clipTripId.isEmpty) {
+      // Local-only replay entry: nothing on the server to delete.
+      return;
+    }
+    await _api.deleteClip(post);
+    ClipsSignal.notifyChanged();
   }
 
   Future<List<TravelPost>> myTimeline() async {

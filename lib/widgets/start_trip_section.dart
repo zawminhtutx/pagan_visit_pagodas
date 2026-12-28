@@ -143,12 +143,19 @@ class _StartTripSectionState extends State<StartTripSection> {
     );
     if (!mounted) return;
     setState(() => _busy = false);
+    // Auto-clip notice only when visibility allows a posted clip
+    // (public/friends, logged in); private trips get no such note.
+    final clipNotice =
+        ApiClient.instance.isLoggedIn &&
+            clipNoticeForVisibility(done.visibility)
+        ? '  •  ${l10n.clipPostedNotice}'
+        : '';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           '${l10n.tripFinished}  •  '
           '${TripLog.formatClock(done.elapsedDurationAt(DateTime.now()))}  •  '
-          '${TripLog.formatKm(done.distanceMeters)}',
+          '${TripLog.formatKm(done.distanceMeters)}$clipNotice',
         ),
       ),
     );

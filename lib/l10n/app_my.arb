@@ -370,5 +370,13 @@
   "feedbackStatusNew": "လက်ခံရရှိပြီး",
   "feedbackStatusInProgress": "လုပ်ဆောင်နေဆဲ",
   "feedbackStatusDone": "ပြီးစီးပြီး",
-  "feedbackStatusRejected": "ပိတ်သိမ်းပြီး"
+  "feedbackStatusRejected": "ပိတ်သိမ်းပြီး",
+  "notificationsSectionTitle": "အသိပေးချက်များ",
+  "pushNotificationsTitle": "Push အသိပေးချက်များ",
+  "pushNotificationsSubtitle": "သူငယ်ချင်း တောင်းခံချက်၊ မျှဝေထားသော နေရာနှင့် ခရီးစဉ် အခြေအနေများကို အသိပေးမည်။",
+  "pushPermissionDenied": "ဤ app အတွက် အသိပေးချက်များ ပိတ်ထားပါသည်။ ဖုန်း Settings တွင် ခွင့်ပြုပြီး ထပ်စမ်းပါ။",
+  "pushUnavailable": "ဤ build တွင် push အသိပေးချက် မတပ်ဆင်ရသေးပါ။",
+  "pushNotificationTitle": "အသိပေးချက် အသစ်",
+  "friendsAccepted": "{name} သည် သင်၏ သူငယ်ချင်း ဖြစ်သွားပါပြီ။",
+  "@friendsAccepted": {"placeholders": {"name": {"type": "String"}}}
 }

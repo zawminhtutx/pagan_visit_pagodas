@@ -740,6 +740,21 @@ class AppLocalizationsMy extends AppLocalizations {
   }
 
   @override
+  String get finishShareTitle => 'ဒီခရီးကို မျှဝေမလား';
+
+  @override
+  String get finishShareHint => 'ဒီခရီးကို ပို့စ်အဖြစ် ဘယ်သူတွေ မြင်ရမလဲ ရွေးပါ။ ဒီမှာ Public မရွေးလျှင် လူထုသို့ မမျှဝေပါ။';
+
+  @override
+  String get finishSharePublicHint => 'လူတိုင်း Feed နှင့် Clips တွင် မြင်ရမည်';
+
+  @override
+  String get finishShareFriendsHint => 'သူငယ်ချင်းများသာ မြင်ရမည်';
+
+  @override
+  String get finishSharePrivateHint => 'ကိုယ့် Timeline နှင့် Profile တွင်သာ ရှိမည်';
+
+  @override
   String get clipPostedNotice => 'Clips မှာ တင်ထားပြီ';
 
   @override

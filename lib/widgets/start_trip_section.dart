@@ -9,6 +9,7 @@ import 'package:bagan_pilgrimage/screens/trips/start_trip_map_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_tracking_page.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
+import 'package:bagan_pilgrimage/widgets/trip_share_prompt.dart';
 
 /// "Start a trip from here" section: a prominent start button (shown even
 /// with zero trips, any selected city or none, logged in or guest) and,
@@ -136,10 +137,19 @@ class _StartTripSectionState extends State<StartTripSection> {
       destructive: false,
     );
     if (!ok || !mounted) return;
+    // Share prompt before anything syncs: the trip-settings
+    // visibility is pre-selected, but only a confirmed choice here
+    // can make the post public/friends. Dismissing = Only me.
+    final share = await showTripSharePrompt(
+      context,
+      initial: PostVisibilityUi.fromRaw(ongoing.log.visibility),
+    );
+    if (!mounted) return;
     setState(() => _busy = true);
     final done = await FreeTripService.finishHere(
       log: ongoing.log,
       store: JourneyStore(ongoing.cityId),
+      visibility: (share ?? PostVisibility.private).apiValue,
     );
     if (!mounted) return;
     setState(() => _busy = false);

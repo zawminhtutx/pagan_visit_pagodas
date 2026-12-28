@@ -740,6 +740,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get finishShareTitle => 'Share this trip?';
+
+  @override
+  String get finishShareHint => 'Choose who can see this trip as a post. Nothing is shared publicly unless you choose Public here.';
+
+  @override
+  String get finishSharePublicHint => 'Everyone can see it in the feed and Clips';
+
+  @override
+  String get finishShareFriendsHint => 'Only your friends can see it';
+
+  @override
+  String get finishSharePrivateHint => 'Only on your own timeline and profile';
+
+  @override
   String get clipPostedNotice => 'Posted to Clips';
 
   @override

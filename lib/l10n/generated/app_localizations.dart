@@ -1458,6 +1458,36 @@ Use “Add a city” below to add one yourself.'**
   /// **'{count} trips'**
   String statsTripsCount(int count);
 
+  /// No description provided for @{finishShareTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this trip?'**
+  String get finishShareTitle;
+
+  /// No description provided for @{finishShareHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose who can see this trip as a post. Nothing is shared publicly unless you choose Public here.'**
+  String get finishShareHint;
+
+  /// No description provided for @{finishSharePublicHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone can see it in the feed and Clips'**
+  String get finishSharePublicHint;
+
+  /// No description provided for @{finishShareFriendsHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Only your friends can see it'**
+  String get finishShareFriendsHint;
+
+  /// No description provided for @{finishSharePrivateHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Only on your own timeline and profile'**
+  String get finishSharePrivateHint;
+
   /// No description provided for @{clipPostedNotice}.
   ///
   /// In en, this message translates to:

@@ -1385,6 +1385,7 @@ class ApiClient {
     double? endLat,
     double? endLng,
     String endPlaceName = '',
+    String? visibility,
   }) async {
     await _send(
       'POST',
@@ -1394,6 +1395,10 @@ class ApiClient {
         'endLat': ?endLat,
         'endLng': ?endLng,
         'endPlaceName': endPlaceName,
+        // Confirmed at the finish share prompt; applied by the
+        // backend in the same update that completes the trip,
+        // before the auto Clip is created.
+        'visibility': ?visibility,
       },
     );
   }

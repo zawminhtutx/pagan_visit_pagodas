@@ -147,9 +147,14 @@ class FreeTripService {
 
   /// Finishes the ongoing trip at the current/last known location.
   /// Local completion is persisted before any network sync is attempted.
+  /// [visibility] is the finish-time share choice (PUBLIC / FRIENDS /
+  /// PRIVATE). It replaces the trip-settings visibility before any
+  /// sync, so the auto Clip/feed post can only ever mirror what the
+  /// user confirmed at finish. Null keeps the existing visibility.
   static Future<TripLog> finishHere({
     required TripLog log,
     required JourneyStore store,
+    String? visibility,
   }) async {
     if (!log.isOpen) return log;
     final tracker = LiveTripTracker.instance;
@@ -164,6 +169,7 @@ class FreeTripService {
     final endPoint = done.lastPoint ?? await currentPointOrNull();
     final endPlaceName = await placeNameFor(endPoint);
     final next = done.copyWith(
+      visibility: visibility ?? done.visibility,
       endLatitude: endPoint?.latitude,
       endLongitude: endPoint?.longitude,
       endPlaceName: endPlaceName.isEmpty ? done.endPlaceName : endPlaceName,
@@ -196,7 +202,11 @@ class FreeTripService {
         ? await tracker.cancel() ?? TripEngine.cancel(latest, DateTime.now())
         : TripEngine.cancel(latest, DateTime.now());
     if (tracker.log?.id != log.id) await tracker.discard();
+    // A cancelled trip never posts publicly: force it private
+    // locally, and the server cancel does the same (no feed/Clips
+    // entry is ever created for a cancelled trip).
     final next = cancelled.copyWith(
+      visibility: 'PRIVATE',
       endLatitude: latest.lastLatitude,
       endLongitude: latest.lastLongitude,
       syncState: _terminalSyncState(cancelled, TripSyncState.pendingCancel),
@@ -253,12 +263,23 @@ class FreeTripService {
       // A synced trip reaching here only owes its track upload;
       // do not finish it a second time.
       if (log.syncState != TripSyncState.synced) {
+        // Apply the confirmed share visibility BEFORE finishing, so
+        // the backend auto-Clip (created on finish, mirroring trip
+        // visibility) can never be more public than the user chose
+        // at finish — even on a backend that ignores the visibility
+        // field on finish itself. A failure here keeps the finish
+        // queued for retry instead of posting with stale visibility.
+        await ApiClient.instance.updatePost(
+          tripId: serverId,
+          visibility: log.visibility,
+        );
         await ApiClient.instance.finishTripFromHere(
           serverId,
           endedAt: log.endedAt ?? DateTime.now(),
           endLat: log.endLatitude,
           endLng: log.endLongitude,
           endPlaceName: log.endPlaceName,
+          visibility: log.visibility,
         );
       }
       // Backend auto-creates the trip-replay Clip on finish,
@@ -298,6 +319,15 @@ class FreeTripService {
     if (!log.isFromHere || !ApiClient.instance.isLoggedIn) return log;
     try {
       final serverId = await _ensureServerTrip(log, store);
+      // Best-effort: make it private before cancelling too (the
+      // server cancel also forces PRIVATE and never creates a
+      // feed/Clips post for a cancelled trip).
+      try {
+        await ApiClient.instance.updatePost(
+          tripId: serverId,
+          visibility: 'PRIVATE',
+        );
+      } catch (_) {}
       await ApiClient.instance.cancelTripFromHere(serverId);
       return _storeSyncResult(
         store,

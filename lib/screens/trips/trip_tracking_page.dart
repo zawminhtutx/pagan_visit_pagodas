@@ -18,6 +18,7 @@ import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/map/pagoda_map_pin.dart';
 import 'package:bagan_pilgrimage/widgets/trip_share_card.dart';
+import 'package:bagan_pilgrimage/widgets/trip_share_prompt.dart';
 
 class TripTrackingPage extends StatefulWidget {
   const TripTrackingPage({
@@ -278,17 +279,32 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
       destructive: false,
     );
     if (!ok || !mounted) return;
-    setState(() => _finishing = true);
     final log = _tracker.log;
+    // Share prompt before anything syncs/posts: trip-settings
+    // visibility pre-selected, dismissal = Only me (never public
+    // by default).
+    final share = await showTripSharePrompt(
+      context,
+      initial: PostVisibilityUi.fromRaw(log?.visibility),
+    );
+    if (!mounted) return;
+    final shareVisibility = (share ?? PostVisibility.private).apiValue;
+    setState(() => _finishing = true);
     // Free trips finish through FreeTripService so the end place is
     // recorded and the server finish sync is queued; route trips keep
-    // the existing behaviour.
-    final done = log != null && log.isFromHere
+    // the existing behaviour, with the chosen visibility stored on
+    // the finished log.
+    var done = log != null && log.isFromHere
         ? await FreeTripService.finishHere(
             log: log,
             store: JourneyStore(_tracker.cityId),
+            visibility: shareVisibility,
           )
         : await _tracker.complete();
+    if (done != null && !done.isFromHere && done.visibility != shareVisibility) {
+      done = done.copyWith(visibility: shareVisibility);
+      await JourneyStore(_tracker.cityId).upsertTripLog(done);
+    }
     if (!mounted) return;
     setState(() => _finishing = false);
     if (done == null) return;

@@ -274,7 +274,6 @@ class _StoryPhotoCardState extends State<_StoryPhotoCard>
   late final AnimationController _zoom;
   Timer? _cycle;
   int _index = 0;
-  int _videoLoop = 0;
 
   StoryRing get ring => widget.ring;
 
@@ -310,8 +309,15 @@ class _StoryPhotoCardState extends State<_StoryPhotoCard>
     // Stories often arrive after first build (pending upload added,
     // refetch): the cycle timer must start then too, not only when
     // the ring already had >1 item in initState.
-    if (oldWidget.ring.items.length != ring.items.length) {
+    final oldIds = oldWidget.ring.items.map((item) => item.id).join(',');
+    final newIds = ring.items.map((item) => item.id).join(',');
+    if (oldIds != newIds) {
       _startCycle();
+    }
+    // Self-heal the Ken Burns zoom if its ticker was muted/stopped
+    // (tab switch, strip rebuilt) so previews never sit static.
+    if (!_zoom.isAnimating) {
+      _zoom.repeat(reverse: true);
     }
   }
 
@@ -325,15 +331,15 @@ class _StoryPhotoCardState extends State<_StoryPhotoCard>
   Widget _animatedCover(StoryItem cover) {
     if (cover.isVideo) {
       return MediaFill(
-        key: ValueKey('story-preview-${cover.id}-$_videoLoop'),
+        key: ValueKey('story-preview-${cover.id}'),
         url: cover.mediaUrl,
         isVideo: true,
         autoplay: true,
         muted: true,
+        // Loop in place: recreating the player on every end left
+        // the cover static/black while it re-initialized.
+        loop: true,
         onTap: widget.onTap,
-        onEnded: () {
-          if (mounted) setState(() => _videoLoop += 1);
-        },
       );
     }
     final image = ProfilePhoto.provider(cover.mediaUrl, cacheWidth: 336);

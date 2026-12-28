@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -90,12 +91,18 @@ class MediaFill extends StatelessWidget {
     this.onReady,
     this.onTap,
     this.muted = false,
+    this.loop = false,
   });
 
   final String url;
   final bool isVideo;
   final bool autoplay;
   final bool paused;
+
+  /// Loop in place (story-strip previews) instead of firing
+  /// [onEnded] and being rebuilt from scratch by the parent, which
+  /// re-initialized the player and left a static/black cover.
+  final bool loop;
   final VoidCallback? onEnded;
   final ValueChanged<Duration>? onReady;
 
@@ -115,6 +122,7 @@ class MediaFill extends StatelessWidget {
         onReady: onReady,
         onTap: onTap,
         muted: muted,
+        loop: loop,
       );
     }
     return _ImageFill(url: url);
@@ -166,6 +174,7 @@ class _VideoFill extends StatefulWidget {
     this.onReady,
     this.onTap,
     this.muted = false,
+    this.loop = false,
   });
 
   final String url;
@@ -175,6 +184,7 @@ class _VideoFill extends StatefulWidget {
   final ValueChanged<Duration>? onReady;
   final VoidCallback? onTap;
   final bool muted;
+  final bool loop;
 
   @override
   State<_VideoFill> createState() => _VideoFillState();
@@ -187,7 +197,7 @@ class _VideoFillState extends State<_VideoFill> {
   @override
   void initState() {
     super.initState();
-    _open();
+    unawaited(_open());
   }
 
   @override
@@ -197,39 +207,62 @@ class _VideoFillState extends State<_VideoFill> {
       _controller?.removeListener(_onTick);
       _controller?.dispose();
       _ended = false;
-      _open();
+      _retries = 0;
+      unawaited(_open());
       return;
     }
+    _ensurePlaying();
+  }
+
+  int _retries = 0;
+
+  Future<void> _open() async {
+    final url = widget.url;
+    final controller = url.startsWith('http')
+        ? VideoPlayerController.networkUrl(Uri.parse(url))
+        : VideoPlayerController.file(
+            File(url.startsWith('file:') ? url.substring(5) : url),
+          );
+    _controller = controller;
+    controller.addListener(_onTick);
+    try {
+      await controller.initialize();
+    } catch (_) {
+      // A failed initialize (cold server, transient network) used to
+      // leave the cover static forever with an unhandled error.
+      // Retry a couple of times before giving up.
+      if (!mounted || _controller != controller) return;
+      if (_retries < 2) {
+        _retries += 1;
+        controller.removeListener(_onTick);
+        await controller.dispose();
+        await Future<void>.delayed(const Duration(seconds: 2));
+        if (mounted && _controller == controller) await _open();
+      }
+      return;
+    }
+    if (!mounted || _controller != controller) return;
+    if (widget.muted) await controller.setVolume(0);
+    if (widget.loop) await controller.setLooping(true);
+    widget.onReady?.call(controller.value.duration);
+    if (widget.autoplay && !widget.paused) {
+      await controller.play();
+    }
+    if (mounted && _controller == controller) setState(() {});
+  }
+
+  void _ensurePlaying() {
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
     if (widget.paused) {
-      controller.pause();
+      if (controller.value.isPlaying) controller.pause();
     } else if (widget.autoplay && !controller.value.isPlaying) {
       controller.play();
     }
   }
 
-  void _open() {
-    final url = widget.url;
-    if (url.startsWith('http')) {
-      _controller = VideoPlayerController.networkUrl(Uri.parse(url));
-    } else {
-      final path = url.startsWith('file:') ? url.substring(5) : url;
-      _controller = VideoPlayerController.file(File(path));
-    }
-    _controller!.addListener(_onTick);
-    _controller!.initialize().then((_) {
-      if (!mounted) return;
-      if (widget.muted) _controller!.setVolume(0);
-      widget.onReady?.call(_controller!.value.duration);
-      if (widget.autoplay && !widget.paused) {
-        _controller!.play();
-      }
-      setState(() {});
-    });
-  }
-
   void _onTick() {
+    if (widget.loop) return;
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
     final duration = controller.value.duration;
@@ -250,6 +283,11 @@ class _VideoFillState extends State<_VideoFill> {
 
   @override
   Widget build(BuildContext context) {
+    // Self-heal: if autoplay should be running but the player is
+    // paused (tab switch, rebuild, lifecycle), restart it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _ensurePlaying();
+    });
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) {
       return const Center(

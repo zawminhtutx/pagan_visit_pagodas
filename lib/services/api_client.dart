@@ -1201,9 +1201,32 @@ class ApiClient {
     return map;
   }
 
+  StoryItem _withResolvedStoryUrl(StoryItem story) {
+    final resolved = resolveMediaUrl(story.mediaUrl);
+    if (resolved == story.mediaUrl) return story;
+    return StoryItem(
+      id: story.id,
+      user: story.user,
+      mediaUrl: resolved,
+      caption: story.caption,
+      isVideo: story.isVideo,
+      seen: story.seen,
+      mine: story.mine,
+      visibility: story.visibility,
+      createdAt: story.createdAt,
+      expiresAt: story.expiresAt,
+    );
+  }
+
   Future<List<StoryItem>> stories() async {
     final items = await _sendList('GET', '/stories');
-    return [for (final item in items) StoryItem.fromJson(item)];
+    // Story media may come back as a relative path; image/video
+    // widgets only render http(s), so an unresolved URL looked
+    // like a static, never-autoplaying cover.
+    return [
+      for (final item in items)
+        _withResolvedStoryUrl(StoryItem.fromJson(item)),
+    ];
   }
 
   Future<({String mediaUrl, bool isVideo})> uploadStoryMedia({
@@ -1272,7 +1295,7 @@ class ApiClient {
         'visibility': visibility,
       },
     );
-    return StoryItem.fromJson(decoded);
+    return _withResolvedStoryUrl(StoryItem.fromJson(decoded));
   }
 
   Future<void> viewStory(String storyId) async {

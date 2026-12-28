@@ -1161,4 +1161,25 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get feedbackStatusRejected => 'ပိတ်သိမ်းပြီး';
+
+  @override
+  String get notificationsSectionTitle => 'အသိပေးချက်များ';
+
+  @override
+  String get pushNotificationsTitle => 'Push အသိပေးချက်များ';
+
+  @override
+  String get pushNotificationsSubtitle => 'သူငယ်ချင်း တောင်းခံချက်၊ မျှဝေထားသော နေရာနှင့် ခရီးစဉ် အခြေအနေများကို အသိပေးမည်။';
+
+  @override
+  String get pushPermissionDenied => 'ဤ app အတွက် အသိပေးချက်များ ပိတ်ထားပါသည်။ ဖုန်း Settings တွင် ခွင့်ပြုပြီး ထပ်စမ်းပါ။';
+
+  @override
+  String get pushUnavailable => 'ဤ build တွင် push အသိပေးချက် မတပ်ဆင်ရသေးပါ။';
+
+  @override
+  String get pushNotificationTitle => 'အသိပေးချက် အသစ်';
+
+  @override
+  String friendsAccepted(String name) => '$name သည် သင်၏ သူငယ်ချင်း ဖြစ်သွားပါပြီ။';
 }

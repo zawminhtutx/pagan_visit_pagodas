@@ -4,6 +4,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/screens/home/home_page.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
+import 'package:bagan_pilgrimage/services/push_notifications.dart';
 import 'package:bagan_pilgrimage/services/story_publish.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 
@@ -15,7 +16,7 @@ class BaganPilgrimageApp extends StatefulWidget {
 }
 
 class _BaganPilgrimageAppState extends State<BaganPilgrimageApp> {
-  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  final _messenger = PushNotifications.messengerKey;
   String? _shownPublishMessage;
 
   @override
@@ -46,6 +47,7 @@ class _BaganPilgrimageAppState extends State<BaganPilgrimageApp> {
       onGenerateTitle: (context) => context.l10n.appTitle,
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: _messenger,
+      navigatorKey: PushNotifications.navigatorKey,
       // Default Burmese ('my'); changed in Settings, persisted by AppSettings.
       locale: AppLocales.localeOf(AppSettings.instance.localeCode),
       supportedLocales: AppLocales.supported,

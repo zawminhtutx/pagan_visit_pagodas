@@ -1307,6 +1307,150 @@ Use “Add a city” below to add one yourself.'**
   /// In en, this message translates to:
   /// **'{name} and its photos/videos will be deleted.'**
   String deleteTripConfirmMessage(String name);
+
+  /// No description provided for @{friendsSearchHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name or @username'**
+  String get friendsSearchHint;
+
+  /// No description provided for @{friendsSearchEmpty}.
+  ///
+  /// In en, this message translates to:
+  /// **'No one found. Check the spelling, or search their full email.'**
+  String get friendsSearchEmpty;
+
+  /// No description provided for @{friendsRequestsTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Friend requests'**
+  String get friendsRequestsTitle;
+
+  /// No description provided for @{friendsRequestsEmpty}.
+  ///
+  /// In en, this message translates to:
+  /// **'No new friend requests.'**
+  String get friendsRequestsEmpty;
+
+  /// No description provided for @{friendsSentTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent requests'**
+  String get friendsSentTitle;
+
+  /// No description provided for @{friendsSentEmpty}.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not sent any requests.'**
+  String get friendsSentEmpty;
+
+  /// No description provided for @{friendsEmpty}.
+  ///
+  /// In en, this message translates to:
+  /// **'No friends yet. Search above or find people from your contacts.'**
+  String get friendsEmpty;
+
+  /// No description provided for @{friendsSuggestionsTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'People you may know'**
+  String get friendsSuggestionsTitle;
+
+  /// No description provided for @{friendsSuggestionsHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends from your phone contacts who already use Travel Note.'**
+  String get friendsSuggestionsHint;
+
+  /// No description provided for @{friendsContactsPrivacy}.
+  ///
+  /// In en, this message translates to:
+  /// **'Your contacts stay on your phone. Only scrambled codes (hashes) of emails and phone numbers are sent to check who is already here — names and numbers are never uploaded or stored.'**
+  String get friendsContactsPrivacy;
+
+  /// No description provided for @{friendsContactsDenied}.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts permission was not allowed, so suggestions cannot be checked. You can allow it in system Settings.'**
+  String get friendsContactsDenied;
+
+  /// No description provided for @{friendsContactsNone}.
+  ///
+  /// In en, this message translates to:
+  /// **'None of your contacts are on Travel Note yet.'**
+  String get friendsContactsNone;
+
+  /// No description provided for @{friendsFromContacts}.
+  ///
+  /// In en, this message translates to:
+  /// **'In your contacts'**
+  String get friendsFromContacts;
+
+  /// No description provided for @{friendsSignInPrompt}.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to find friends and see requests.'**
+  String get friendsSignInPrompt;
+
+  /// No description provided for @{friendsRequestSent}.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent to {name}.'**
+  String friendsRequestSent(String name);
+
+  /// No description provided for @{friendsSettingsTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Discovery & privacy'**
+  String get friendsSettingsTitle;
+
+  /// No description provided for @{friendsPhoneLabel}.
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone number'**
+  String get friendsPhoneLabel;
+
+  /// No description provided for @{friendsPhoneHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'09 123 456 789 — so friends who have your number can find you. It is never shown to anyone.'**
+  String get friendsPhoneHint;
+
+  /// No description provided for @{friendsPhoneSaved}.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number saved.'**
+  String get friendsPhoneSaved;
+
+  /// No description provided for @{friendsPrivateProfile}.
+  ///
+  /// In en, this message translates to:
+  /// **'Private profile'**
+  String get friendsPrivateProfile;
+
+  /// No description provided for @{friendsPrivateProfileHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide me from search and contact suggestions. People cannot send me new friend requests.'**
+  String get friendsPrivateProfileHint;
+
+  /// No description provided for @{friendsDiscoverable}.
+  ///
+  /// In en, this message translates to:
+  /// **'Findable from contacts'**
+  String get friendsDiscoverable;
+
+  /// No description provided for @{friendsDiscoverableHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Let people who have my email or phone in their contacts find me as a suggestion.'**
+  String get friendsDiscoverableHint;
+
+  /// No description provided for @{friendsSearchResults}.
+  ///
+  /// In en, this message translates to:
+  /// **'Search results'**
+  String get friendsSearchResults;
 }
 
 

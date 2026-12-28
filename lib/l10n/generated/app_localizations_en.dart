@@ -658,4 +658,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String deleteTripConfirmMessage(String name) {
     return '$name and its photos/videos will be deleted.';
   }
+
+  @override
+  String get friendsSearchHint => 'Search by name or @username';
+
+  @override
+  String get friendsSearchEmpty => 'No one found. Check the spelling, or search their full email.';
+
+  @override
+  String get friendsRequestsTitle => 'Friend requests';
+
+  @override
+  String get friendsRequestsEmpty => 'No new friend requests.';
+
+  @override
+  String get friendsSentTitle => 'Sent requests';
+
+  @override
+  String get friendsSentEmpty => 'You have not sent any requests.';
+
+  @override
+  String get friendsEmpty => 'No friends yet. Search above or find people from your contacts.';
+
+  @override
+  String get friendsSuggestionsTitle => 'People you may know';
+
+  @override
+  String get friendsSuggestionsHint => 'Friends from your phone contacts who already use Travel Note.';
+
+  @override
+  String get friendsContactsPrivacy => 'Your contacts stay on your phone. Only scrambled codes (hashes) of emails and phone numbers are sent to check who is already here — names and numbers are never uploaded or stored.';
+
+  @override
+  String get friendsContactsDenied => 'Contacts permission was not allowed, so suggestions cannot be checked. You can allow it in system Settings.';
+
+  @override
+  String get friendsContactsNone => 'None of your contacts are on Travel Note yet.';
+
+  @override
+  String get friendsFromContacts => 'In your contacts';
+
+  @override
+  String get friendsSignInPrompt => 'Sign in to find friends and see requests.';
+
+  @override
+  String friendsRequestSent(String name) {
+    return 'Request sent to $name.';
+  }
+
+  @override
+  String get friendsSettingsTitle => 'Discovery & privacy';
+
+  @override
+  String get friendsPhoneLabel => 'Your phone number';
+
+  @override
+  String get friendsPhoneHint => '09 123 456 789 — so friends who have your number can find you. It is never shown to anyone.';
+
+  @override
+  String get friendsPhoneSaved => 'Phone number saved.';
+
+  @override
+  String get friendsPrivateProfile => 'Private profile';
+
+  @override
+  String get friendsPrivateProfileHint => 'Hide me from search and contact suggestions. People cannot send me new friend requests.';
+
+  @override
+  String get friendsDiscoverable => 'Findable from contacts';
+
+  @override
+  String get friendsDiscoverableHint => 'Let people who have my email or phone in their contacts find me as a suggestion.';
+
+  @override
+  String get friendsSearchResults => 'Search results';
 }

@@ -658,4 +658,78 @@ class AppLocalizationsMy extends AppLocalizations {
   String deleteTripConfirmMessage(String name) {
     return '$name နှင့် ပုံ/ဗီဒီယိုများကို ဖျက်မည်။';
   }
+
+  @override
+  String get friendsSearchHint => 'အမည် သို့မဟုတ် @username ဖြင့် ရှာမည်';
+
+  @override
+  String get friendsSearchEmpty => 'ရှာမတွေ့ပါ။ စာလုံးပေါင်း စစ်ပါ၊ သို့မဟုတ် email အပြည့်အစုံဖြင့် ရှာပါ။';
+
+  @override
+  String get friendsRequestsTitle => 'သူငယ်ချင်း တောင်းခံချက်များ';
+
+  @override
+  String get friendsRequestsEmpty => 'တောင်းခံချက် အသစ် မရှိပါ။';
+
+  @override
+  String get friendsSentTitle => 'ပို့ထားသော တောင်းခံချက်များ';
+
+  @override
+  String get friendsSentEmpty => 'တောင်းခံချက် ပို့ထားခြင်း မရှိပါ။';
+
+  @override
+  String get friendsEmpty => 'သူငယ်ချင်း မရှိသေးပါ။ အပေါ်မှာ ရှာပါ၊ သို့မဟုတ် ဖုန်း contacts မှ ရှာပါ။';
+
+  @override
+  String get friendsSuggestionsTitle => 'သိနိုင်ခြေရှိသူများ';
+
+  @override
+  String get friendsSuggestionsHint => 'ဖုန်း contacts ထဲမှ Travel Note သုံးနေပြီးသား သူငယ်ချင်းများ။';
+
+  @override
+  String get friendsContactsPrivacy => 'Contacts များသည် ဖုန်းထဲမှာပဲ ရှိပါသည်။ Email နှင့် ဖုန်းနံပါတ်များ၏ scrambled code (hash) များကိုသာ ပို့၍ စစ်ဆေးပါသည် — အမည်နှင့် နံပါတ်များကို လုံးဝ မတင်ပို့ပါ၊ မသိမ်းပါ။';
+
+  @override
+  String get friendsContactsDenied => 'Contacts permission မပေးထားသဖြင့် စစ်ဆေး၍ မရပါ။ System Settings တွင် ခွင့်ပြုနိုင်ပါသည်။';
+
+  @override
+  String get friendsContactsNone => 'Contacts ထဲမှ မည်သူမျှ Travel Note တွင် မရှိသေးပါ။';
+
+  @override
+  String get friendsFromContacts => 'Contacts ထဲမှ';
+
+  @override
+  String get friendsSignInPrompt => 'သူငယ်ချင်း ရှာရန်နှင့် တောင်းခံချက်များ ကြည့်ရန် အကောင့်ဝင်ပါ။';
+
+  @override
+  String friendsRequestSent(String name) {
+    return '$name ထံ တောင်းခံပြီးပါပြီ။';
+  }
+
+  @override
+  String get friendsSettingsTitle => 'ရှာတွေ့နိုင်မှု နှင့် ကိုယ်ရေးကိုယ်တာ';
+
+  @override
+  String get friendsPhoneLabel => 'သင့်ဖုန်းနံပါတ်';
+
+  @override
+  String get friendsPhoneHint => '09 123 456 789 — သင့်နံပါတ် ရှိသော သူငယ်ချင်းများ ရှာတွေ့နိုင်ရန်။ မည်သူ့ကိုမျှ မပြပါ။';
+
+  @override
+  String get friendsPhoneSaved => 'ဖုန်းနံပါတ် သိမ်းပြီးပါပြီ။';
+
+  @override
+  String get friendsPrivateProfile => 'ကိုယ်ပိုင် profile';
+
+  @override
+  String get friendsPrivateProfileHint => 'Search နှင့် contact အကြံပြုချက်များမှ ဖျောက်ထားမည်။ တောင်းခံချက် အသစ် ပို့၍ မရပါ။';
+
+  @override
+  String get friendsDiscoverable => 'Contacts မှ ရှာတွေ့နိုင်သည်';
+
+  @override
+  String get friendsDiscoverableHint => 'ကျွန်ုပ်၏ email သို့မဟုတ် ဖုန်းနံပါတ် contacts ထဲ ရှိသူများ အကြံပြုချက်အဖြစ် ရှာတွေ့နိုင်သည်။';
+
+  @override
+  String get friendsSearchResults => 'ရှာတွေ့သူများ';
 }

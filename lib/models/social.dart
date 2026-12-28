@@ -3,6 +3,18 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/models/travel_post.dart';
 
+/// How the signed-in user relates to another user, as reported by
+/// search / contact suggestions. Drives the Add Friend / Requested /
+/// Accept button state without extra requests.
+enum FriendRelationship { none, friends, pendingOutgoing, pendingIncoming }
+
+FriendRelationship friendRelationshipFromRaw(String? raw) => switch (raw) {
+  'friends' => FriendRelationship.friends,
+  'pending_outgoing' => FriendRelationship.pendingOutgoing,
+  'pending_incoming' => FriendRelationship.pendingIncoming,
+  _ => FriendRelationship.none,
+};
+
 class SocialUser {
   const SocialUser({
     required this.id,
@@ -10,6 +22,8 @@ class SocialUser {
     this.email = '',
     this.username = '',
     this.avatarUrl = '',
+    this.relationship = FriendRelationship.none,
+    this.requestId = '',
   });
 
   factory SocialUser.fromJson(Map<String, dynamic> json) {
@@ -21,10 +35,22 @@ class SocialUser {
       name:
           profile['displayName']?.toString().isNotEmpty == true
           ? profile['displayName'].toString()
-          : (json['name']?.toString() ?? ''),
+          : (json['displayName']?.toString().isNotEmpty == true
+                ? json['displayName'].toString()
+                : (json['name']?.toString() ?? '')),
+      // Discovery endpoints no longer return other users' emails; this
+      // stays only for payloads that legitimately carry our own.
       email: json['email']?.toString() ?? '',
-      username: profile['username']?.toString() ?? '',
-      avatarUrl: profile['avatarUrl']?.toString() ?? '',
+      username:
+          profile['username']?.toString() ?? json['username']?.toString() ?? '',
+      avatarUrl:
+          profile['avatarUrl']?.toString() ??
+          json['avatarUrl']?.toString() ??
+          '',
+      relationship: friendRelationshipFromRaw(
+        json['relationship']?.toString(),
+      ),
+      requestId: json['requestId']?.toString() ?? '',
     );
   }
 
@@ -33,25 +59,50 @@ class SocialUser {
   final String email;
   final String username;
   final String avatarUrl;
+  final FriendRelationship relationship;
+  final String requestId;
 
-  String get displayName => name.isNotEmpty ? name : (username.isNotEmpty ? username : email);
-  String get initial => displayName.isEmpty ? 'ခ' : displayName.characters.first;
+  String get displayName =>
+      name.isNotEmpty ? name : (username.isNotEmpty ? username : 'ခရီးသည်');
+  String get handle => username.isEmpty ? '' : '@$username';
+  String get initial =>
+      displayName.isEmpty ? 'ခ' : displayName.characters.first;
+
+  SocialUser copyWith({
+    FriendRelationship? relationship,
+    String? requestId,
+  }) => SocialUser(
+    id: id,
+    name: name,
+    email: email,
+    username: username,
+    avatarUrl: avatarUrl,
+    relationship: relationship ?? this.relationship,
+    requestId: requestId ?? this.requestId,
+  );
 }
 
 class FriendRequest {
-  const FriendRequest({required this.id, required this.from});
+  const FriendRequest({required this.id, required this.from, this.to});
 
-  factory FriendRequest.fromJson(Map<String, dynamic> json) => FriendRequest(
-    id: json['id']?.toString() ?? '',
-    from: SocialUser.fromJson(
-      json['requester'] is Map
-          ? Map<String, dynamic>.from(json['requester'] as Map)
-          : json,
-    ),
-  );
+  factory FriendRequest.fromJson(Map<String, dynamic> json) {
+    SocialUser? userOf(String key) => json[key] is Map
+        ? SocialUser.fromJson(Map<String, dynamic>.from(json[key] as Map))
+        : null;
+    return FriendRequest(
+      id: json['id']?.toString() ?? '',
+      from: userOf('requester') ?? userOf('from') ?? const SocialUser(id: ''),
+      to: userOf('addressee') ?? userOf('to'),
+    );
+  }
 
   final String id;
+
+  /// Who sent it (for incoming requests; empty for sent ones).
   final SocialUser from;
+
+  /// Who it was sent to (for sent requests).
+  final SocialUser? to;
 }
 
 class Friendship {
@@ -65,6 +116,14 @@ class Friendship {
     String myId = '',
     String myEmail = '',
   }) {
+    if (json['peer'] is Map) {
+      return Friendship(
+        id: json['id']?.toString() ?? '',
+        peer: SocialUser.fromJson(
+          Map<String, dynamic>.from(json['peer'] as Map),
+        ),
+      );
+    }
     final requester = json['requester'] is Map
         ? SocialUser.fromJson(Map<String, dynamic>.from(json['requester'] as Map))
         : const SocialUser(id: '');

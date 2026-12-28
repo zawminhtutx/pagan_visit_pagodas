@@ -47,6 +47,8 @@
 	<string>ခရီးစဉ် ဗီဒီယိုတွင် အသံသွင်းရန် မိုက်ခရိုဖုန်း လိုအပ်ပါသည်။</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Story နှင့် ခရီးမှတ်တမ်းအတွက် ပုံနှင့် ဗီဒီယို ရွေးရန် gallery ခွင့်ပြုချက် လိုအပ်ပါသည်။</string>
+	<key>NSContactsUsageDescription</key>
+	<string>သူငယ်ချင်း အကြံပြုချက်များအတွက် contacts ကို ဖတ်ပါသည်။ အမည်နှင့် နံပါတ်များကို မတင်ပို့ပါ — scrambled code (hash) များကိုသာ စစ်ဆေးပါသည်။</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

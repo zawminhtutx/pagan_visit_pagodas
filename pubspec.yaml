@@ -58,6 +58,12 @@ dependencies:
   # leave the device; see lib/services/contact_suggestions.dart).
   flutter_contacts: ^2.0.0
   crypto: ^3.0.6
+  # Push notifications (FCM). Pinned below firebase_messaging 17,
+  # which replaced FCM registration tokens with Firebase
+  # Installation IDs; the backend registers classic device tokens
+  # (POST /me/device-tokens). See docs/push-notifications-setup.md.
+  firebase_core: ^4.15.1
+  firebase_messaging: ^16.7.0
 
 dev_dependencies:
   flutter_test:

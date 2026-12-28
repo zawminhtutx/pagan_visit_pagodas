@@ -15,7 +15,6 @@ import 'package:bagan_pilgrimage/screens/routes/routes_page.dart';
 import 'package:bagan_pilgrimage/screens/social/live_map_page.dart';
 import 'package:bagan_pilgrimage/screens/social/notifications_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_tracking_page.dart';
-import 'package:bagan_pilgrimage/screens/video/videos_page.dart';
 import 'package:bagan_pilgrimage/widgets/google_logo.dart';
 import 'package:bagan_pilgrimage/widgets/load_error.dart';
 import 'package:bagan_pilgrimage/widgets/profile_avatar.dart';
@@ -224,7 +223,6 @@ class _BaganHomePageState extends State<BaganHomePage> {
       );
       final pages = [
         WelcomeHomePage(data: snapshot.data!),
-        const VideosPage(),
         locationMap(),
         TripSession.hasCity
             ? ExplorePage(
@@ -238,9 +236,7 @@ class _BaganHomePageState extends State<BaganHomePage> {
       ];
       final live = LiveTripTracker.instance.log;
       return Scaffold(
-        appBar: _selectedTab == 1
-            ? null
-            : AppBar(
+        appBar: AppBar(
           title: _selectedTab == 0
               ? Row(
                   children: [
@@ -260,7 +256,6 @@ class _BaganHomePageState extends State<BaganHomePage> {
               : Text(
                   [
                     context.l10n.appTitle,
-                    context.l10n.navClips,
                     TripSession.hasCity
                         ? context.l10n.cityMapTitle(_city.mmName)
                         : context.l10n.currentPlace,
@@ -336,11 +331,6 @@ class _BaganHomePageState extends State<BaganHomePage> {
               icon: Icon(Icons.home_outlined),
               selectedIcon: Icon(Icons.home),
               label: context.l10n.navHome,
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.movie_outlined),
-              selectedIcon: Icon(Icons.movie),
-              label: context.l10n.navClips,
             ),
             NavigationDestination(
               icon: Icon(Icons.map_outlined),

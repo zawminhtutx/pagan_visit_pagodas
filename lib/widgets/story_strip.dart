@@ -140,7 +140,7 @@ class StoryStrip extends StatelessWidget {
 }
 
 class _CreateStoryCard extends StatefulWidget {
-  const _CreateStoryCard({required this.onTap});
+  const _CreateStoryCard({super.key, required this.onTap});
   final VoidCallback onTap;
 
   @override
@@ -257,7 +257,7 @@ class _CreateStoryCardState extends State<_CreateStoryCard> {
 }
 
 class _StoryPhotoCard extends StatefulWidget {
-  const _StoryPhotoCard({required this.ring, required this.onTap});
+  const _StoryPhotoCard({super.key, required this.ring, required this.onTap});
   final StoryRing ring;
   final VoidCallback onTap;
 
@@ -476,7 +476,7 @@ class _StoryPhotoCardState extends State<_StoryPhotoCard>
 }
 
 class _VideoFallback extends StatelessWidget {
-  const _VideoFallback({required this.isVideo});
+  const _VideoFallback({super.key, required this.isVideo});
   final bool isVideo;
 
   @override

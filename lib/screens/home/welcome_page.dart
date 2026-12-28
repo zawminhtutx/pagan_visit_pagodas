@@ -8,6 +8,7 @@ import 'package:bagan_pilgrimage/screens/social/comments_sheet.dart';
 import 'package:bagan_pilgrimage/screens/social/compose_post_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
+import 'package:bagan_pilgrimage/widgets/friend_search_section.dart';
 import 'package:bagan_pilgrimage/widgets/story_publish_banner.dart';
 import 'package:bagan_pilgrimage/widgets/story_strip.dart';
 import 'package:bagan_pilgrimage/widgets/travel_post_card.dart';
@@ -230,6 +231,7 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
                       onChanged: _loadStories,
                     ),
                   ),
+                  const SliverToBoxAdapter(child: FriendSearchSection()),
                   SliverToBoxAdapter(child: _shareBar()),
                   if (_posts.isEmpty)
                     SliverFillRemaining(

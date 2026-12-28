@@ -233,6 +233,7 @@
   "finishSharePublicHint": "လူတိုင်း Feed နှင့် Clips တွင် မြင်ရမည်",
   "finishShareFriendsHint": "သူငယ်ချင်းများသာ မြင်ရမည်",
   "finishSharePrivateHint": "ကိုယ့် Timeline နှင့် Profile တွင်သာ ရှိမည်",
+  "friendSearchTitle": "သူငယ်ချင်း ရှာမည်",
   "clipPostedNotice": "Clips မှာ တင်ထားပြီ",
   "clipReplayHint": "လမ်းကြောင်းနှင့် အမှတ်တရများကို ပြန်ကြည့်ရန် နှိပ်ပါ။",
   "clipDeleteConfirmTitle": "ဤ Clip ကို ဖျက်မည်လား",

@@ -755,6 +755,9 @@ class AppLocalizationsMy extends AppLocalizations {
   String get finishSharePrivateHint => 'ကိုယ့် Timeline နှင့် Profile တွင်သာ ရှိမည်';
 
   @override
+  String get friendSearchTitle => 'သူငယ်ချင်း ရှာမည်';
+
+  @override
   String get clipPostedNotice => 'Clips မှာ တင်ထားပြီ';
 
   @override

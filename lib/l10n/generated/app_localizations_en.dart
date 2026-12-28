@@ -755,6 +755,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get finishSharePrivateHint => 'Only on your own timeline and profile';
 
   @override
+  String get friendSearchTitle => 'Find friends';
+
+  @override
   String get clipPostedNotice => 'Posted to Clips';
 
   @override

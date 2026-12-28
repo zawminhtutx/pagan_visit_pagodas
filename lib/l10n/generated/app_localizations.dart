@@ -1488,6 +1488,12 @@ Use “Add a city” below to add one yourself.'**
   /// **'Only on your own timeline and profile'**
   String get finishSharePrivateHint;
 
+  /// No description provided for @{friendSearchTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Find friends'**
+  String get friendSearchTitle;
+
   /// No description provided for @{clipPostedNotice}.
   ///
   /// In en, this message translates to:

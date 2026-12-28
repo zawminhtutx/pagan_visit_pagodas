@@ -26,6 +26,7 @@ Map<String, dynamic> placeJson({
   'description': 'အကြောင်းအရာ',
   'recommended': true,
   'source': 'MyanmarTravelMap-v3',
+  'catalogCityId': 'yangon',
 };
 
 void main() {
@@ -44,7 +45,9 @@ void main() {
       expect(place.displayName(isMy: false), 'Shwedagon Pagoda');
       expect(place.secondaryName(isMy: false), 'ရွှေတိဂုံစေတီတော်');
       expect(place.hasLocation, isTrue);
+      expect(place.catalogCityId, 'yangon');
       expect(place.toPagoda().id, 'recommended-7');
+      expect(place.toPagoda().cityId, 'yangon');
     });
 
     test('listFrom accepts bare list and wrapper, skips junk rows', () {
@@ -187,6 +190,29 @@ void main() {
           pagoda(latitude: 16.7744, longitude: 96.1588),
         ),
         isFalse,
+      );
+      // Bagan overlap: Shwezigon recommended pin ~11 m from the catalog
+      // "Shwe Zi Gon" pagoda dedupes by pin and by normalized name.
+      final shwezigon = RecommendedPlace.fromJson(
+        placeJson(
+          id: 'city-bagan-shwezigon',
+          cityId: 'city-bagan',
+          mmName: 'ရွှေစည်းခုံ',
+          engName: 'Shwezigon Pagoda',
+          latitude: 21.1951,
+          longitude: 94.8936,
+        ),
+      );
+      expect(
+        recommendedMatchesPagoda(
+          shwezigon,
+          pagoda(
+            engName: 'Shwe Zi Gon Pagoda',
+            latitude: 21.1952,
+            longitude: 94.8936,
+          ),
+        ),
+        isTrue,
       );
       // Name match with no pin on the catalog side still counts.
       expect(

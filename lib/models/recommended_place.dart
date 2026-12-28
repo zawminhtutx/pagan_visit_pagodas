@@ -76,6 +76,7 @@ class RecommendedCity {
     this.placeCount = 0,
     this.recommended = true,
     this.source = '',
+    this.catalogCityId = '',
   });
 
   factory RecommendedCity.fromJson(Map<String, dynamic> json) =>
@@ -90,9 +91,10 @@ class RecommendedCity {
         placeCount: _asInt(json['placeCount']),
         recommended: _asBool(json['recommended'], fallback: true),
         source: _asString(json['source']),
+        catalogCityId: _asString(json['catalogCityId']),
       );
 
-  /// Parse a bare list or a `{cities: [...]}` wrapper, skipping junk rows
+  /// Parse a bare list or a `{source, cities: [...]}` envelope, skipping junk rows
   /// and rows without an id or any name.
   static List<RecommendedCity> listFrom(Object? raw) {
     final rows = raw is Map ? raw['cities'] : raw;
@@ -117,6 +119,10 @@ class RecommendedCity {
   final bool recommended;
   final String source;
 
+  /// Matching catalog city id (e.g. `yangon`) when the backend provides
+  /// one, alongside this dataset's own id (e.g. `city-yangon`).
+  final String catalogCityId;
+
   String displayName({required bool isMy}) => isMy
       ? (mmName.isNotEmpty ? mmName : engName)
       : (engName.isNotEmpty ? engName : mmName);
@@ -136,6 +142,7 @@ class RecommendedCity {
     'placeCount': placeCount,
     'recommended': recommended,
     'source': source,
+    'catalogCityId': catalogCityId,
   };
 }
 
@@ -152,6 +159,7 @@ class RecommendedPlace {
     this.description = '',
     this.recommended = true,
     this.source = '',
+    this.catalogCityId = '',
   });
 
   factory RecommendedPlace.fromJson(Map<String, dynamic> json) =>
@@ -167,9 +175,10 @@ class RecommendedPlace {
         description: _asString(json['description']),
         recommended: _asBool(json['recommended'], fallback: true),
         source: _asString(json['source']),
+        catalogCityId: _asString(json['catalogCityId']),
       );
 
-  /// Parse a bare list or a `{places: [...]}` wrapper, skipping junk rows
+  /// Parse a bare list or a `{source, places: [...]}` envelope, skipping junk rows
   /// and rows without an id or any name.
   static List<RecommendedPlace> listFrom(Object? raw) {
     final rows = raw is Map ? raw['places'] : raw;
@@ -209,6 +218,9 @@ class RecommendedPlace {
   final bool recommended;
   final String source;
 
+  /// Matching catalog city id (e.g. `yangon`), when provided.
+  final String catalogCityId;
+
   String displayName({required bool isMy}) => isMy
       ? (mmName.isNotEmpty ? mmName : engName)
       : (engName.isNotEmpty ? engName : mmName);
@@ -243,6 +255,7 @@ class RecommendedPlace {
     'description': description,
     'recommended': recommended,
     'source': source,
+    'catalogCityId': catalogCityId,
   };
 
   /// Bridge to the existing place UI (navigation destination, location
@@ -259,7 +272,7 @@ class RecommendedPlace {
       if (beautyDescription.isNotEmpty) beautyDescription,
       if (description.isNotEmpty) description,
     ].join('\n\n'),
-    cityId: cityId,
+    cityId: catalogCityId.isNotEmpty ? catalogCityId : cityId,
     clientId: 'recommended-$id',
   );
 }
@@ -365,7 +378,9 @@ List<RecommendedPlace> filterRecommendedPlaces(
   final normalized = query.trim().toLowerCase();
   return [
     for (final place in places)
-      if ((cityId.isEmpty || place.cityId == cityId) &&
+      if ((cityId.isEmpty ||
+              place.cityId == cityId ||
+              place.catalogCityId == cityId) &&
           (normalized.isEmpty ||
               place.mmName.toLowerCase().contains(normalized) ||
               place.engName.toLowerCase().contains(normalized) ||

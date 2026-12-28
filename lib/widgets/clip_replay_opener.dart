@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
@@ -30,12 +28,25 @@ Future<void> openClipReplay(BuildContext context, TravelPost post) async {
   final local = await _localLogFor(post);
   if (!context.mounted) return;
   if (local != null) {
-    // Pull any server moments in the background for next time; the
-    // local timeline replays right away.
-    unawaited(_syncLocalMoments(local));
+    // Merge server moments BEFORE replaying (bounded wait): the
+    // local copy can be stale — moments uploaded from another
+    // device, or a local media list that never got the server
+    // URLs — and replaying it as-is showed the posted trip without
+    // its photos/videos. Offline/slow sync falls back to local.
+    var replayLog = local;
+    if (local.serverTripId.isNotEmpty) {
+      try {
+        replayLog = await _syncLocalMoments(
+          local,
+        ).timeout(const Duration(seconds: 8), onTimeout: () => local);
+      } catch (_) {
+        replayLog = local;
+      }
+      if (!context.mounted) return;
+    }
     await Navigator.of(
       context,
-    ).push(MaterialPageRoute(builder: (_) => TripReplayPage(log: local)));
+    ).push(MaterialPageRoute(builder: (_) => TripReplayPage(log: replayLog)));
     return;
   }
 
@@ -83,13 +94,13 @@ Future<TripLog?> _localLogFor(TravelPost post) async {
   return null;
 }
 
-Future<void> _syncLocalMoments(TripLog log) async {
-  if (log.serverTripId.isEmpty) return;
+Future<TripLog> _syncLocalMoments(TripLog log) async {
+  if (log.serverTripId.isEmpty) return log;
   final app = await JourneyStore.loadApp();
   for (final entry in app.cities.entries) {
     if (entry.value.tripLogs.any((item) => item.id == log.id)) {
-      await TripMomentSync.syncTrip(log, JourneyStore(entry.key));
-      return;
+      return TripMomentSync.syncTrip(log, JourneyStore(entry.key));
     }
   }
+  return log;
 }

@@ -40,6 +40,7 @@ class TripMedia {
     this.syncNextRetryAt,
     this.syncError = '',
     this.sizeBytes,
+    this.sourceAssetId = '',
   });
 
   factory TripMedia.fromJson(Map<String, dynamic> json) => TripMedia(
@@ -64,6 +65,7 @@ class TripMedia {
     )?.toLocal(),
     syncError: json['syncError']?.toString() ?? '',
     sizeBytes: (json['sizeBytes'] as num?)?.toInt(),
+    sourceAssetId: json['sourceAssetId']?.toString() ?? '',
   );
 
   /// Server moment shape: `{id, clientId, type: photo|video, url,
@@ -135,6 +137,11 @@ class TripMedia {
   final String syncError;
   final int? sizeBytes;
 
+  /// Gallery asset id when auto-added from the phone gallery
+  /// (Relive-style); '' for in-app captures. Dedupes re-scans so the
+  /// same gallery photo is never imported twice for one trip.
+  final String sourceAssetId;
+
   /// Queued but will not upload without the user changing something
   /// (file too large for the server, file gone, server rejected it
   /// permanently). Shown in the UI instead of retrying forever.
@@ -164,6 +171,7 @@ class TripMedia {
     bool clearSyncNextRetryAt = false,
     String? syncError,
     int? sizeBytes,
+    String? sourceAssetId,
   }) => TripMedia(
     id: id,
     kind: kind,
@@ -182,6 +190,7 @@ class TripMedia {
         : syncNextRetryAt ?? this.syncNextRetryAt,
     syncError: syncError ?? this.syncError,
     sizeBytes: sizeBytes ?? this.sizeBytes,
+    sourceAssetId: sourceAssetId ?? this.sourceAssetId,
   );
 
   /// Fills server-known fields from [server] without losing the local
@@ -215,6 +224,7 @@ class TripMedia {
     'syncNextRetryAt': syncNextRetryAt?.toUtc().toIso8601String(),
     'syncError': syncError,
     'sizeBytes': sizeBytes,
+    'sourceAssetId': sourceAssetId,
   };
 
   /// Metadata fields for `POST /trips/:id/media` (sent as multipart
@@ -318,6 +328,7 @@ class TripLog {
     this.caption = '',
     this.syncState = TripSyncState.local,
     this.trackSyncPending = false,
+    this.excludedGalleryAssetIds = const [],
   });
 
   factory TripLog.start({
@@ -397,6 +408,10 @@ class TripLog {
     caption: json['caption']?.toString() ?? '',
     syncState: _syncStateFrom(json['syncState']?.toString()),
     trackSyncPending: json['trackSyncPending'] == true,
+    excludedGalleryAssetIds: [
+      for (final item in json['excludedGalleryAssetIds'] as List? ?? const [])
+        if (item.toString().isNotEmpty) item.toString(),
+    ],
   );
 
   final String id;
@@ -444,6 +459,12 @@ class TripLog {
   /// that are not on this device. Set on finish, cleared after a
   /// successful track-points upload; retried by JourneySync.
   final bool trackSyncPending;
+
+  /// Gallery asset ids the user removed with "-" in the auto-add
+  /// preview. Persisted so a later gallery scan (during trip or at
+  /// finish) never re-adds a photo/video the user rejected; removed
+  /// items stay out of replay, post and Clip.
+  final List<String> excludedGalleryAssetIds;
 
   bool get isFromHere => origin == TripOrigin.here;
   bool get isCancelled => status == TripStatus.cancelled;
@@ -543,6 +564,7 @@ class TripLog {
     'caption': caption,
     'syncState': syncState.name,
     'trackSyncPending': trackSyncPending,
+    'excludedGalleryAssetIds': excludedGalleryAssetIds,
   };
 
   /// Keeps server-sync fields from [existing] when this copy does not have
@@ -608,6 +630,12 @@ class TripLog {
       }
       if (changed) next = next.copyWith(media: mergedMedia);
     }
+    // Gallery exclusions only ever grow: a stale copy must not
+    // resurrect a moment the user removed in the preview.
+    final excluded = {...next.excludedGalleryAssetIds, ...existing.excludedGalleryAssetIds};
+    if (excluded.length != next.excludedGalleryAssetIds.length) {
+      next = next.copyWith(excludedGalleryAssetIds: excluded.toList());
+    }
     if (next.caption.isEmpty && existing.caption.isNotEmpty) {
       next = next.copyWith(caption: existing.caption);
     }
@@ -656,6 +684,7 @@ class TripLog {
     String? caption,
     TripSyncState? syncState,
     bool? trackSyncPending,
+    List<String>? excludedGalleryAssetIds,
     bool clearPausedAt = false,
     bool clearRunningSince = false,
     bool clearStillSince = false,
@@ -692,6 +721,8 @@ class TripLog {
     caption: caption ?? this.caption,
     syncState: syncState ?? this.syncState,
     trackSyncPending: trackSyncPending ?? this.trackSyncPending,
+    excludedGalleryAssetIds:
+        excludedGalleryAssetIds ?? this.excludedGalleryAssetIds,
   );
 
   static TripSyncState _syncStateFrom(String? raw) {

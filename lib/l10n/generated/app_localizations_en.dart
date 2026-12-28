@@ -651,6 +651,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get momentAdded => 'Moment added to this trip.';
+
+  @override
+  String get galleryAutoTitle => 'Photos & videos from this trip';
+
+  @override
+  String get galleryAutoHint => 'Found in your gallery from while you were travelling. Tap − to remove any you do not want in the replay or post.';
+
+  @override
+  String get galleryAutoLimitedHint => 'Only selected photos can be checked. You can allow more in Settings, or add the rest manually.';
+
+  @override
+  String get galleryAutoDeniedHint => 'Gallery permission is off, so photos taken during the trip cannot be added automatically. You can still attach them manually.';
+
+  @override
+  String galleryAutoAdded(int count) {
+    return '$count gallery moments added to this trip.';
+  }
+
+  @override
+  String get galleryAutoTruncated => 'Only the first photos/videos are shown; attach any others manually.';
   @override
   String get statsTitle => 'Your travels so far';
 

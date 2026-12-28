@@ -29,6 +29,16 @@ class _PostDetailPageState extends State<PostDetailPage> {
   List<PostPathPoint> _fetchedPath = const [];
   bool _loadingRoute = false;
 
+  /// Trip moments fetched for the gallery. Feed/clip payloads do
+  /// not reliably embed them (they live behind
+  /// GET /trips/:id/media), so rendering only [_post.media] left
+  /// the posted trip's photos/videos invisible here.
+  List<TripMedia> _moments = const [];
+  bool _loadingMedia = false;
+
+  List<PostMedia> get _galleryMedia =>
+      postMediaWithMoments(_post.media, _moments);
+
   String get _tripId => _post.clipTripId.isNotEmpty
       ? _post.clipTripId
       : (_post.serverTripId ?? '');
@@ -42,6 +52,59 @@ class _PostDetailPageState extends State<PostDetailPage> {
   void initState() {
     super.initState();
     _loadRouteIfNeeded();
+    _loadMoments();
+  }
+
+  /// Loads the trip's moments from the server and, for the owner's
+  /// own trip on this device, from the local log (local files show
+  /// even before their upload lands). Either source failing leaves
+  /// the other; the gallery merges and dedupes them.
+  Future<void> _loadMoments() async {
+    if (_tripId.isEmpty && (_post.tripLogId ?? '').isEmpty) return;
+    setState(() => _loadingMedia = true);
+    final moments = <TripMedia>[];
+    // Local first: instant, works offline/private.
+    try {
+      final app = await JourneyStore.loadApp();
+      for (final journey in app.cities.values) {
+        for (final log in journey.tripLogs) {
+          final matches =
+              (_post.tripLogId != null &&
+                  _post.tripLogId!.isNotEmpty &&
+                  log.id == _post.tripLogId) ||
+              (_tripId.isNotEmpty && log.serverTripId == _tripId);
+          if (!matches) continue;
+          for (final moment in log.timeline) {
+            if (moment.remoteUrl.isNotEmpty) {
+              moments.add(moment);
+            } else if (moment.relativePath.isNotEmpty) {
+              final file = await TripMediaStore.resolve(moment.relativePath);
+              if (await file.exists()) {
+                moments.add(moment.copyWith(remoteUrl: 'file:${file.path}'));
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    if (mounted && moments.isNotEmpty) {
+      setState(() => _moments = moments);
+    }
+    // Then the server copy: other devices / reinstall / friends'
+    // public trips, and the authoritative URLs once uploaded.
+    if (_tripId.isNotEmpty) {
+      try {
+        final server = await ApiClient.instance.tripMoments(_tripId);
+        if (mounted && server.isNotEmpty) {
+          setState(
+            () => _moments = TripMomentSync.mergeMoments(_moments, server),
+          );
+        }
+      } catch (_) {
+        // Private/offline: local gallery above still shows.
+      }
+    }
+    if (mounted) setState(() => _loadingMedia = false);
   }
 
   /// Feed payloads sometimes carry no path; fetch the server track
@@ -100,7 +163,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) =>
-            PostMediaGalleryPage(media: _post.media, initialIndex: index),
+            PostMediaGalleryPage(media: _galleryMedia, initialIndex: index),
       ),
     );
   }
@@ -245,7 +308,10 @@ class _PostDetailPageState extends State<PostDetailPage> {
               label: const Text('Replay route'),
             ),
           ],
-          if (_post.media.isNotEmpty) ...[
+          if (_loadingMedia && _galleryMedia.isEmpty) ...[
+            const SizedBox(height: 20),
+            const Center(child: CircularProgressIndicator()),
+          ] else if (_galleryMedia.isNotEmpty) ...[
             const SizedBox(height: 20),
             Text(
               l10n.photosSection,
@@ -263,9 +329,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 crossAxisSpacing: 6,
                 mainAxisSpacing: 6,
               ),
-              itemCount: _post.media.length,
+              itemCount: _galleryMedia.length,
               itemBuilder: (context, index) {
-                final item = _post.media[index];
+                final item = _galleryMedia[index];
                 return InkWell(
                   onTap: () => _openGallery(index),
                   child: ClipRRect(

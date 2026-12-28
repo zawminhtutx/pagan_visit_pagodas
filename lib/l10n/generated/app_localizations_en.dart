@@ -755,6 +755,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get finishSharePrivateHint => 'Only on your own timeline and profile';
 
   @override
+  String get finishShareCaptionLabel => 'Auto-written trip caption';
+
+  @override
+  String get finishShareCaptionHint => 'Edit before sharing';
+
+  @override
   String get friendSearchTitle => 'Find friends';
 
   @override

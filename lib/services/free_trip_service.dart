@@ -155,6 +155,7 @@ class FreeTripService {
     required TripLog log,
     required JourneyStore store,
     String? visibility,
+    String? caption,
   }) async {
     if (!log.isOpen) return log;
     final tracker = LiveTripTracker.instance;
@@ -170,6 +171,7 @@ class FreeTripService {
     final endPlaceName = await placeNameFor(endPoint);
     final next = done.copyWith(
       visibility: visibility ?? done.visibility,
+      caption: caption ?? done.caption,
       endLatitude: endPoint?.latitude,
       endLongitude: endPoint?.longitude,
       endPlaceName: endPlaceName.isEmpty ? done.endPlaceName : endPlaceName,
@@ -272,6 +274,7 @@ class FreeTripService {
         await ApiClient.instance.updatePost(
           tripId: serverId,
           visibility: log.visibility,
+          caption: log.caption.isEmpty ? null : log.caption,
         );
         await ApiClient.instance.finishTripFromHere(
           serverId,

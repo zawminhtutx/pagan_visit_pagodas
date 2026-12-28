@@ -755,6 +755,12 @@ class AppLocalizationsMy extends AppLocalizations {
   String get finishSharePrivateHint => 'ကိုယ့် Timeline နှင့် Profile တွင်သာ ရှိမည်';
 
   @override
+  String get finishShareCaptionLabel => 'ခရီးအကြောင်း အလိုအလျောက် ရေးထားသည်';
+
+  @override
+  String get finishShareCaptionHint => 'ပြင်ဆင်ရေးသားနိုင်သည်';
+
+  @override
   String get friendSearchTitle => 'သူငယ်ချင်း ရှာမည်';
 
   @override

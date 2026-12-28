@@ -658,4 +658,21 @@ class AppLocalizationsMy extends AppLocalizations {
   String deleteTripConfirmMessage(String name) {
     return '$name နှင့် ပုံ/ဗီဒီယိုများကို ဖျက်မည်။';
   }
+
+  @override
+  String get storyTrimTitle => 'ဗီဒီယို ဖြတ်ရန်';
+
+  @override
+  String get storyTrimHint => 'Story က ၁ မိနစ်အထိပဲ ရပါတယ်။ တင်ချင်တဲ့ အပိုင်းကို လက်ကိုင်တွေ ဆွဲပြီး ရွေးပါ။';
+
+  @override
+  String storyTrimSelected(String start, String end, int seconds) {
+    return '$start – $end • $seconds စက္ကန့် ရွေးထားသည်';
+  }
+
+  @override
+  String get storyTrimming => 'Trimming…';
+
+  @override
+  String get storyTrimFailed => 'ဗီဒီယို ဖြတ်မရပါ။ အပိုင်းကို ပြန်ညှိပြီး Share နှိပ်ကာ ထပ်စမ်းပါ။';
 }

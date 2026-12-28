@@ -1,184 +1,211 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:video_player/video_player.dart';
 
-import 'package:bagan_pilgrimage/models/travel_post.dart';
-import 'package:bagan_pilgrimage/services/video_trim.dart';
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
+import 'package:bagan_pilgrimage/theme/brand.dart';
 
-const _maxStory = Duration(seconds: 60);
+/// Longest story video, in seconds.
+const maxStoryVideo = Duration(seconds: 60);
 
-class StoryVideoTrimPage extends StatefulWidget {
-  const StoryVideoTrimPage({super.key, required this.source});
-
-  final PostMedia source;
-
-  @override
-  State<StoryVideoTrimPage> createState() => _StoryVideoTrimPageState();
+/// Clamps a trim [value] (milliseconds) to a valid story range:
+/// at most [maxStoryVideo] long, at least 1 second, inside [duration].
+/// When the range would exceed the cap, the handle that moved wins,
+/// matching how Facebook's trimmer behaves.
+RangeValues clampStoryTrimRange({
+  required RangeValues value,
+  required RangeValues previous,
+  required Duration duration,
+}) {
+  final maxMs = duration.inMilliseconds.toDouble();
+  var start = value.start.clamp(0.0, maxMs);
+  var end = value.end.clamp(0.0, maxMs);
+  final capMs = maxStoryVideo.inMilliseconds.toDouble();
+  if (end - start > capMs) {
+    if (value.start != previous.start) {
+      start = end - capMs;
+    } else {
+      end = start + capMs;
+    }
+  }
+  if (end - start < 1000) {
+    end = (start + 1000).clamp(0.0, maxMs);
+    if (end - start < 1000) start = (end - 1000).clamp(0.0, maxMs);
+  }
+  return RangeValues(start, end);
 }
 
-class _StoryVideoTrimPageState extends State<StoryVideoTrimPage> {
-  VideoPlayerController? _player;
-  Duration _duration = Duration.zero;
-  RangeValues _range = const RangeValues(0, 60);
-  bool _busy = false;
-  String? _error;
+String formatTrimTime(Duration value) {
+  final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+  final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+  return '$minutes:$seconds';
+}
 
-  String get _path {
-    final url = widget.source.url;
-    return url.startsWith('file:') ? url.substring(5) : url;
-  }
+/// Inline trim controls shown on the story compose screen when the
+/// selected video is longer than one minute (Facebook-style): a timeline
+/// with start/end handles over the compose screen itself, instead of a
+/// separate trim page. Trimming itself happens when the user taps Share.
+class StoryTrimPanel extends StatelessWidget {
+  const StoryTrimPanel({
+    super.key,
+    required this.duration,
+    required this.range,
+    required this.onChanged,
+    required this.isPlaying,
+    required this.onTogglePlay,
+    this.enabled = true,
+  });
 
-  @override
-  void initState() {
-    super.initState();
-    _open();
-  }
+  /// Full length of the source video.
+  final Duration duration;
 
-  @override
-  void dispose() {
-    _player?.dispose();
-    super.dispose();
-  }
+  /// Selected range, in milliseconds.
+  final RangeValues range;
+  final ValueChanged<RangeValues> onChanged;
+  final bool isPlaying;
+  final VoidCallback onTogglePlay;
+  final bool enabled;
 
-  Future<void> _open() async {
-    final player = VideoPlayerController.file(File(_path));
-    try {
-      await player.initialize();
-    } catch (_) {
-      if (mounted) setState(() => _error = 'ဗီဒီယို ဖွင့်မရပါ။');
-      await player.dispose();
-      return;
-    }
-    if (!mounted) {
-      await player.dispose();
-      return;
-    }
-    final duration = player.value.duration;
-    final end = duration.inMilliseconds < _maxStory.inMilliseconds
-        ? duration.inMilliseconds.toDouble()
-        : _maxStory.inMilliseconds.toDouble();
-    setState(() {
-      _player = player;
-      _duration = duration;
-      _range = RangeValues(0, end);
-    });
-    await player.play();
-  }
-
-  Duration get _start => Duration(milliseconds: _range.start.round());
-  Duration get _end => Duration(milliseconds: _range.end.round());
-
-  Future<void> _save() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    final trimmed = await VideoTrim.trim(
-      inputPath: _path,
-      start: _start,
-      end: _end,
-    );
-    if (!mounted) return;
-    if (trimmed == null) {
-      setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('ဗီဒီယို ဖြတ်မရပါ။ ၁ မိနစ်အတွင်း ပြန်ရွေးပါ။'),
-        ),
-      );
-      return;
-    }
-    Navigator.of(context).pop(
-      PostMedia(url: 'file:$trimmed', isVideo: true),
-    );
-  }
+  Duration get _start => Duration(milliseconds: range.start.round());
+  Duration get _end => Duration(milliseconds: range.end.round());
 
   @override
   Widget build(BuildContext context) {
-    final player = _player;
-    final maxMs = _duration.inMilliseconds.toDouble().clamp(1000, 1e9).toDouble();
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        appBar: AppBar(
-          backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
-          title: const Text('ဗီဒီယို ဖြတ်မည်'),
-          actions: [
-            TextButton(
-              onPressed: player == null || _busy ? null : _save,
-              child: _busy
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('ပြီးပြီ', style: TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
-        body: _error != null
-            ? Center(
-                child: Text(_error!, style: const TextStyle(color: Colors.white)),
-              )
-            : player == null
-            ? const Center(child: CircularProgressIndicator())
-            : Column(
-                children: [
-                  Expanded(
-                    child: Center(
-                      child: AspectRatio(
-                        aspectRatio: player.value.aspectRatio == 0
-                            ? 9 / 16
-                            : player.value.aspectRatio,
-                        child: VideoPlayer(player),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                    child: Column(
-                      children: [
-                        Text(
-                          '${_format(_start)} – ${_format(_end)}  •  ၁ မိနစ်အတွင်း ရွေးပါ',
-                          style: const TextStyle(color: Colors.white70),
-                        ),
-                        RangeSlider(
-                          min: 0,
-                          max: maxMs,
-                          values: RangeValues(
-                            _range.start.clamp(0, maxMs),
-                            _range.end.clamp(0, maxMs),
-                          ),
-                          onChanged: (value) {
-                            var start = value.start;
-                            var end = value.end;
-                            if (end - start > _maxStory.inMilliseconds) {
-                              if (value.start != _range.start) {
-                                start = end - _maxStory.inMilliseconds;
-                              } else {
-                                end = start + _maxStory.inMilliseconds;
-                              }
-                            }
-                            if (end - start < 1000) {
-                              end = (start + 1000).clamp(0, maxMs);
-                            }
-                            setState(() => _range = RangeValues(start, end));
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+    final l10n = context.l10n;
+    final maxMs = duration.inMilliseconds.toDouble().clamp(1000.0, 1e9);
+    final selectedSeconds = (_end - _start).inSeconds;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      decoration: BoxDecoration(
+        color: const Color(0xCC18191A),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Brand.terracotta,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.content_cut_rounded,
+                  color: Colors.white,
+                  size: 16,
+                ),
               ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  l10n.storyTrimTitle,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Brand.gold.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${selectedSeconds}s / 60s',
+                  style: const TextStyle(
+                    color: Brand.gold,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.storyTrimHint,
+            style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+          ),
+          Row(
+            children: [
+              IconButton(
+                onPressed: enabled ? onTogglePlay : null,
+                tooltip: isPlaying ? 'Pause' : 'Preview',
+                icon: Icon(
+                  isPlaying
+                      ? Icons.pause_circle_filled_rounded
+                      : Icons.play_circle_filled_rounded,
+                  color: Colors.white,
+                  size: 30,
+                ),
+              ),
+              Expanded(
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    activeTrackColor: Brand.gold,
+                    inactiveTrackColor: Colors.white24,
+                    thumbColor: Colors.white,
+                    overlayColor: Brand.gold.withValues(alpha: 0.2),
+                    rangeThumbShape: const RoundRangeSliderThumbShape(
+                      enabledThumbRadius: 10,
+                    ),
+                    trackHeight: 6,
+                  ),
+                  child: RangeSlider(
+                    min: 0,
+                    max: maxMs,
+                    values: RangeValues(
+                      range.start.clamp(0.0, maxMs),
+                      range.end.clamp(0.0, maxMs),
+                    ),
+                    onChanged: enabled
+                        ? (value) => onChanged(
+                            clampStoryTrimRange(
+                              value: value,
+                              previous: range,
+                              duration: duration,
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 48, right: 12, bottom: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  formatTrimTime(_start),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+                Text(
+                  l10n.storyTrimSelected(
+                    formatTrimTime(_start),
+                    formatTrimTime(_end),
+                    selectedSeconds,
+                  ),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  formatTrimTime(_end),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
-  }
-
-  String _format(Duration value) {
-    final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
   }
 }

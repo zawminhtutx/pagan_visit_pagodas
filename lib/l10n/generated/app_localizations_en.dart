@@ -658,4 +658,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String deleteTripConfirmMessage(String name) {
     return '$name and its photos/videos will be deleted.';
   }
+
+  @override
+  String get storyTrimTitle => 'Trim video';
+
+  @override
+  String get storyTrimHint => 'Stories can be up to 1 minute. Drag the handles to choose the part to post.';
+
+  @override
+  String storyTrimSelected(String start, String end, int seconds) {
+    return '$start – $end • ${seconds}s selected';
+  }
+
+  @override
+  String get storyTrimming => 'Trimming…';
+
+  @override
+  String get storyTrimFailed => 'Could not trim this video. Adjust the range and tap Share to try again.';
 }

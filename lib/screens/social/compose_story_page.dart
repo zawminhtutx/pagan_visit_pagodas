@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/screens/social/story_video_trim_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
@@ -23,6 +24,18 @@ class _ComposeStoryPageState extends State<ComposeStoryPage>
   PostMedia? _media;
   PostVisibility _visibility = PostVisibility.friends;
   bool _busy = false;
+  bool _trimming = false;
+
+  // Inline trim state, only for story videos longer than one minute.
+  // The original file stays selected; trimming runs on Share, in one go.
+  VideoPlayerController? _preview;
+  Duration? _videoDuration;
+  RangeValues? _trimRange;
+
+  bool get _needsTrim => _preview != null && _trimRange != null;
+  Duration get _trimStart =>
+      Duration(milliseconds: _trimRange!.start.round());
+  Duration get _trimEnd => Duration(milliseconds: _trimRange!.end.round());
   bool _picking = false;
   bool _denied = false;
   bool _permanentlyDenied = false;
@@ -40,7 +53,56 @@ class _ComposeStoryPageState extends State<ComposeStoryPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _caption.dispose();
+    _preview?.removeListener(_loopPreviewInRange);
+    _preview?.dispose();
     super.dispose();
+  }
+
+  void _clearMedia() {
+    _preview?.removeListener(_loopPreviewInRange);
+    _preview?.dispose();
+    setState(() {
+      _media = null;
+      _preview = null;
+      _videoDuration = null;
+      _trimRange = null;
+    });
+  }
+
+  /// Keeps the inline preview looping inside the selected trim range.
+  void _loopPreviewInRange() {
+    final player = _preview;
+    if (player == null || _trimRange == null || !player.value.isInitialized) {
+      return;
+    }
+    final position = player.value.position;
+    if (position >= _trimEnd ||
+        position < _trimStart - const Duration(milliseconds: 400)) {
+      player.seekTo(_trimStart);
+      if (!player.value.isPlaying) player.play();
+    }
+  }
+
+  void _onTrimChanged(RangeValues range) {
+    setState(() => _trimRange = range);
+    final player = _preview;
+    if (player == null) return;
+    // Jump the preview to the new start so the user sees the cut point.
+    player.seekTo(_trimStart);
+    if (!player.value.isPlaying) player.play();
+  }
+
+  void _togglePreview() {
+    final player = _preview;
+    if (player == null) return;
+    setState(() {
+      if (player.value.isPlaying) {
+        player.pause();
+      } else {
+        if (player.value.position >= _trimEnd) player.seekTo(_trimStart);
+        player.play();
+      }
+    });
   }
 
   @override
@@ -69,18 +131,31 @@ class _ComposeStoryPageState extends State<ComposeStoryPage>
       final item = await PostMediaStore.pickGalleryMedia();
       if (item == null || !mounted) return;
       if (item.isVideo) {
-        final duration = await _videoDuration(item.url);
-        if (!mounted) return;
-        if (duration != null && duration > const Duration(seconds: 60)) {
-          final trimmed = await Navigator.of(context).push<PostMedia>(
-            MaterialPageRoute(
-              builder: (_) => StoryVideoTrimPage(source: item),
-            ),
-          );
-          if (trimmed == null || !mounted) return;
-          setState(() => _media = trimmed);
+        final preview = await _openPreview(item.url);
+        if (!mounted) {
+          await preview?.dispose();
           return;
         }
+        final duration = preview?.value.duration;
+        if (preview != null &&
+            duration != null &&
+            duration > maxStoryVideo) {
+          // Longer than one minute: stay on this compose screen and show
+          // the inline trim controls; Share trims and posts in one go.
+          preview.addListener(_loopPreviewInRange);
+          setState(() {
+            _media = item;
+            _preview = preview;
+            _videoDuration = duration;
+            _trimRange = RangeValues(
+              0,
+              maxStoryVideo.inMilliseconds.toDouble(),
+            );
+          });
+          await preview.play();
+          return;
+        }
+        await preview?.dispose();
       }
       setState(() => _media = item);
     } finally {
@@ -96,16 +171,15 @@ class _ComposeStoryPageState extends State<ComposeStoryPage>
     await _pick();
   }
 
-  Future<Duration?> _videoDuration(String url) async {
+  Future<VideoPlayerController?> _openPreview(String url) async {
     final path = url.startsWith('file:') ? url.substring(5) : url;
     final player = VideoPlayerController.file(File(path));
     try {
       await player.initialize();
-      return player.value.duration;
+      return player;
     } catch (_) {
-      return null;
-    } finally {
       await player.dispose();
+      return null;
     }
   }
 
@@ -125,8 +199,34 @@ class _ComposeStoryPageState extends State<ComposeStoryPage>
     }
     setState(() => _busy = true);
     try {
+      var toPost = media;
+      if (_needsTrim) {
+        // Trim and post in one go, from this same screen.
+        setState(() => _trimming = true);
+        await _preview?.pause();
+        final path = media.url.startsWith('file:')
+            ? media.url.substring(5)
+            : media.url;
+        final trimmed = await VideoTrim.trim(
+          inputPath: path,
+          start: _trimStart,
+          end: _trimEnd,
+        );
+        if (!mounted) return;
+        setState(() => _trimming = false);
+        if (trimmed == null) {
+          // Keep the original selection and range so the user can
+          // adjust and tap Share again to retry.
+          setState(() => _busy = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.l10n.storyTrimFailed)),
+          );
+          return;
+        }
+        toPost = PostMedia(url: 'file:$trimmed', isVideo: true);
+      }
       await StoryPublishQueue.instance.enqueue(
-        media: media,
+        media: toPost,
         caption: _caption.text.trim(),
         visibility: _visibility.apiValue,
       );
@@ -134,7 +234,10 @@ class _ComposeStoryPageState extends State<ComposeStoryPage>
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _busy = false);
+      setState(() {
+        _busy = false;
+        _trimming = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
       );
@@ -214,11 +317,26 @@ class _ComposeStoryPageState extends State<ComposeStoryPage>
         body: Stack(
           fit: StackFit.expand,
           children: [
-            MediaFill(
-              url: media.url,
-              isVideo: media.isVideo,
-              autoplay: true,
-            ),
+            if (_needsTrim)
+              FittedBox(
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox(
+                  width: _preview!.value.size.width == 0
+                      ? 720
+                      : _preview!.value.size.width,
+                  height: _preview!.value.size.height == 0
+                      ? 1280
+                      : _preview!.value.size.height,
+                  child: VideoPlayer(_preview!),
+                ),
+              )
+            else
+              MediaFill(
+                url: media.url,
+                isVideo: media.isVideo,
+                autoplay: true,
+              ),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -243,9 +361,7 @@ class _ComposeStoryPageState extends State<ComposeStoryPage>
                       children: [
                         IconButton(
                           color: Colors.white,
-                          onPressed: _busy
-                              ? null
-                              : () => setState(() => _media = null),
+                          onPressed: _busy ? null : _clearMedia,
                           icon: const Icon(Icons.close),
                         ),
                         const Spacer(),
@@ -282,20 +398,44 @@ class _ComposeStoryPageState extends State<ComposeStoryPage>
                             ),
                           ),
                           child: _busy
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    if (_trimming) ...[
+                                      const SizedBox(width: 8),
+                                      Text(context.l10n.storyTrimming),
+                                    ],
+                                  ],
                                 )
-                              : const Text('မျှဝေမည်'),
+                              : const Text('Share'),
                         ),
                       ],
                     ),
                   ),
                   const Spacer(),
+                  if (_needsTrim)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                      child: ValueListenableBuilder<VideoPlayerValue>(
+                        valueListenable: _preview!,
+                        builder: (context, value, _) => StoryTrimPanel(
+                          duration: _videoDuration!,
+                          range: _trimRange!,
+                          onChanged: _onTrimChanged,
+                          isPlaying: value.isPlaying,
+                          onTogglePlay: _togglePreview,
+                          enabled: !_busy,
+                        ),
+                      ),
+                    ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                     child: TextField(
@@ -384,3 +524,4 @@ class _PickTile extends StatelessWidget {
     );
   }
 }
+

@@ -200,5 +200,10 @@
   "tripAlreadyOngoing": "ခရီးတစ်ခု လုပ်နေဆဲပါ။ အရင် ပြီးဆုံး/ပယ်ဖျက်ပါ။",
   "continueTrip": "ဆက်လုပ်ရန်",
   "deleteTripConfirmTitle": "ဤခရီးမှတ်တမ်း ဖျက်မည်လား",
-  "deleteTripConfirmMessage": "{name} နှင့် ပုံ/ဗီဒီယိုများကို ဖျက်မည်။"
+  "deleteTripConfirmMessage": "{name} နှင့် ပုံ/ဗီဒီယိုများကို ဖျက်မည်။",
+  "storyTrimTitle": "ဗီဒီယို ဖြတ်ရန်",
+  "storyTrimHint": "Story က ၁ မိနစ်အထိပဲ ရပါတယ်။ တင်ချင်တဲ့ အပိုင်းကို လက်ကိုင်တွေ ဆွဲပြီး ရွေးပါ။",
+  "storyTrimSelected": "{start} – {end} • {seconds} စက္ကန့် ရွေးထားသည်",
+  "storyTrimming": "Trimming…",
+  "storyTrimFailed": "ဗီဒီယို ဖြတ်မရပါ။ အပိုင်းကို ပြန်ညှိပြီး Share နှိပ်ကာ ထပ်စမ်းပါ။"
 }

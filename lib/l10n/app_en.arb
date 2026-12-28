@@ -331,5 +331,11 @@
   "continueTrip": "Continue",
   "deleteTripConfirmTitle": "Delete this trip record?",
   "deleteTripConfirmMessage": "{name} and its photos/videos will be deleted.",
-  "@deleteTripConfirmMessage": {"placeholders": {"name": {"type": "String"}}}
+  "@deleteTripConfirmMessage": {"placeholders": {"name": {"type": "String"}}},
+  "storyTrimTitle": "Trim video",
+  "storyTrimHint": "Stories can be up to 1 minute. Drag the handles to choose the part to post.",
+  "storyTrimSelected": "{start} – {end} • {seconds}s selected",
+  "@storyTrimSelected": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}, "seconds": {"type": "int"}}},
+  "storyTrimming": "Trimming…",
+  "storyTrimFailed": "Could not trim this video. Adjust the range and tap Share to try again."
 }

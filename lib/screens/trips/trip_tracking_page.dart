@@ -280,15 +280,32 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     );
     if (!ok || !mounted) return;
     final log = _tracker.log;
+    // Auto blog caption from the local trip data (offline/guest
+    // safe): start/end, distance, duration, transport, places the
+    // track passed and photo/video moments. Shown editable in the
+    // share prompt; dismissal keeps the generated text.
+    final generatedCaption = log == null
+        ? ''
+        : TripBlogCaption.generate(
+            log.copyWith(endedAt: DateTime.now()),
+            visited: TripSummary.visitedPlaces(
+              log,
+              candidates: widget.places,
+            ),
+            languageCode: Localizations.localeOf(context).languageCode,
+          );
     // Share prompt before anything syncs/posts: trip-settings
     // visibility pre-selected, dismissal = Only me (never public
     // by default).
     final share = await showTripSharePrompt(
       context,
       initial: PostVisibilityUi.fromRaw(log?.visibility),
+      initialCaption: generatedCaption,
     );
     if (!mounted) return;
-    final shareVisibility = (share ?? PostVisibility.private).apiValue;
+    final shareVisibility =
+        (share?.visibility ?? PostVisibility.private).apiValue;
+    final shareCaption = share?.caption ?? generatedCaption;
     setState(() => _finishing = true);
     // Free trips finish through FreeTripService so the end place is
     // recorded and the server finish sync is queued; route trips keep
@@ -299,11 +316,30 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
             log: log,
             store: JourneyStore(_tracker.cityId),
             visibility: shareVisibility,
+            caption: shareCaption,
           )
         : await _tracker.complete();
-    if (done != null && !done.isFromHere && done.visibility != shareVisibility) {
-      done = done.copyWith(visibility: shareVisibility);
+    if (done != null &&
+        !done.isFromHere &&
+        (done.visibility != shareVisibility || done.caption != shareCaption)) {
+      done = done.copyWith(
+        visibility: shareVisibility,
+        caption: shareCaption,
+      );
       await JourneyStore(_tracker.cityId).upsertTripLog(done);
+      // Route trips with a server post: sync caption + visibility so
+      // the post / replay Clip carry the confirmed blog text.
+      if (done.serverTripId.isNotEmpty && ApiClient.instance.isLoggedIn) {
+        try {
+          await ApiClient.instance.updatePost(
+            tripId: done.serverTripId,
+            visibility: shareVisibility,
+            caption: shareCaption,
+          );
+        } catch (_) {
+          // Local caption is saved; a later sync can retry.
+        }
+      }
     }
     if (!mounted) return;
     setState(() => _finishing = false);

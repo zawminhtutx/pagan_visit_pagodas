@@ -25,5 +25,6 @@ export 'trip_moment_sync.dart';
 export 'trip_tracking_policy.dart';
 export 'clips_signal.dart';
 export 'trip_summary.dart';
+export 'trip_blog_caption.dart';
 export 'recommended_places.dart';
 export 'contact_suggestions.dart';

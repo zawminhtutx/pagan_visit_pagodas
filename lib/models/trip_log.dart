@@ -315,6 +315,7 @@ class TripLog {
     this.endPlaceName = '',
     this.serverTripId = '',
     this.visibility = 'PRIVATE',
+    this.caption = '',
     this.syncState = TripSyncState.local,
     this.trackSyncPending = false,
   });
@@ -393,6 +394,7 @@ class TripLog {
     visibility: json['visibility']?.toString().isNotEmpty == true
         ? json['visibility'].toString()
         : 'PRIVATE',
+    caption: json['caption']?.toString() ?? '',
     syncState: _syncStateFrom(json['syncState']?.toString()),
     trackSyncPending: json['trackSyncPending'] == true,
   );
@@ -430,6 +432,11 @@ class TripLog {
 
   /// Server visibility value: PRIVATE, FRIENDS or PUBLIC.
   final String visibility;
+
+  /// Auto-generated blog caption confirmed (and possibly edited) in
+  /// the finish share prompt. Saved locally for offline/guest trips
+  /// and synced as the trip post / replay-Clip caption.
+  final String caption;
   final TripSyncState syncState;
 
   /// True while the recorded track (with timestamps) still needs
@@ -533,6 +540,7 @@ class TripLog {
     'endPlaceName': endPlaceName,
     'serverTripId': serverTripId,
     'visibility': visibility,
+    'caption': caption,
     'syncState': syncState.name,
     'trackSyncPending': trackSyncPending,
   };
@@ -600,6 +608,9 @@ class TripLog {
       }
       if (changed) next = next.copyWith(media: mergedMedia);
     }
+    if (next.caption.isEmpty && existing.caption.isNotEmpty) {
+      next = next.copyWith(caption: existing.caption);
+    }
     if (!trackSyncAuthoritative &&
         existing.trackSyncPending &&
         !next.trackSyncPending) {
@@ -642,6 +653,7 @@ class TripLog {
     String? endPlaceName,
     String? serverTripId,
     String? visibility,
+    String? caption,
     TripSyncState? syncState,
     bool? trackSyncPending,
     bool clearPausedAt = false,
@@ -677,6 +689,7 @@ class TripLog {
     endPlaceName: endPlaceName ?? this.endPlaceName,
     serverTripId: serverTripId ?? this.serverTripId,
     visibility: visibility ?? this.visibility,
+    caption: caption ?? this.caption,
     syncState: syncState ?? this.syncState,
     trackSyncPending: trackSyncPending ?? this.trackSyncPending,
   );

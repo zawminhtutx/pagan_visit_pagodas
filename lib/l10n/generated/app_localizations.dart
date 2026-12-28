@@ -1488,6 +1488,18 @@ Use “Add a city” below to add one yourself.'**
   /// **'Only on your own timeline and profile'**
   String get finishSharePrivateHint;
 
+  /// No description provided for @{finishShareCaptionLabel}.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-written trip caption'**
+  String get finishShareCaptionLabel;
+
+  /// No description provided for @{finishShareCaptionHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit before sharing'**
+  String get finishShareCaptionHint;
+
   /// No description provided for @{friendSearchTitle}.
   ///
   /// In en, this message translates to:

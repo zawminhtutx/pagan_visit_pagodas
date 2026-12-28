@@ -233,6 +233,8 @@
   "finishSharePublicHint": "လူတိုင်း Feed နှင့် Clips တွင် မြင်ရမည်",
   "finishShareFriendsHint": "သူငယ်ချင်းများသာ မြင်ရမည်",
   "finishSharePrivateHint": "ကိုယ့် Timeline နှင့် Profile တွင်သာ ရှိမည်",
+  "finishShareCaptionLabel": "ခရီးအကြောင်း အလိုအလျောက် ရေးထားသည်",
+  "finishShareCaptionHint": "ပြင်ဆင်ရေးသားနိုင်သည်",
   "friendSearchTitle": "သူငယ်ချင်း ရှာမည်",
   "liveMapYou": "သင်",
   "tripPickerTitle": "ခရီးစဉ် ရွေးမည်",

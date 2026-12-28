@@ -365,6 +365,8 @@
   "finishSharePublicHint": "Everyone can see it in the feed and Clips",
   "finishShareFriendsHint": "Only your friends can see it",
   "finishSharePrivateHint": "Only on your own timeline and profile",
+  "finishShareCaptionLabel": "Auto-written trip caption",
+  "finishShareCaptionHint": "Edit before sharing",
   "friendSearchTitle": "Find friends",
   "liveMapYou": "You",
   "tripPickerTitle": "Choose a trip",

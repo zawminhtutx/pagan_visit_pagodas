@@ -4,28 +4,42 @@ import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/travel_post.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 
+/// Result of the finish share prompt: chosen visibility plus the
+/// (possibly edited) auto-generated blog caption.
+class TripShareChoice {
+  const TripShareChoice({required this.visibility, required this.caption});
+
+  final PostVisibility visibility;
+  final String caption;
+}
+
 /// Finish-time share prompt: a finished trip is never posted
 /// publicly by default. [initial] is the visibility chosen in the
 /// trip settings (pre-selected), but nothing goes public/friends
-/// until the user confirms here. Returns the chosen visibility, or
-/// null when dismissed — callers must treat dismissal as Only me
-/// (PRIVATE), never as the pre-selected public option.
-Future<PostVisibility?> showTripSharePrompt(
+/// until the user confirms here. [initialCaption] is the
+/// auto-generated blog caption, shown editable. Returns the choice,
+/// or null when dismissed — callers must treat dismissal as Only me
+/// (PRIVATE), never as the pre-selected public option, and keep the
+/// generated caption.
+Future<TripShareChoice?> showTripSharePrompt(
   BuildContext context, {
   required PostVisibility initial,
+  String initialCaption = '',
 }) {
-  return showModalBottomSheet<PostVisibility>(
+  return showModalBottomSheet<TripShareChoice>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (context) => _TripSharePrompt(initial: initial),
+    builder: (context) =>
+        _TripSharePrompt(initial: initial, initialCaption: initialCaption),
   );
 }
 
 class _TripSharePrompt extends StatefulWidget {
-  const _TripSharePrompt({required this.initial});
+  const _TripSharePrompt({required this.initial, required this.initialCaption});
 
   final PostVisibility initial;
+  final String initialCaption;
 
   @override
   State<_TripSharePrompt> createState() => _TripSharePromptState();
@@ -33,6 +47,15 @@ class _TripSharePrompt extends StatefulWidget {
 
 class _TripSharePromptState extends State<_TripSharePrompt> {
   late PostVisibility _selected = widget.initial;
+  late final TextEditingController _captionController = TextEditingController(
+    text: widget.initialCaption,
+  );
+
+  @override
+  void dispose() {
+    _captionController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,8 +68,14 @@ class _TripSharePromptState extends State<_TripSharePrompt> {
     ];
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-        child: Column(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          4,
+          20,
+          20 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -89,6 +118,42 @@ class _TripSharePromptState extends State<_TripSharePrompt> {
               ),
             ),
             const SizedBox(height: 16),
+            Text(
+              l10n.finishShareCaptionLabel,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _captionController,
+              minLines: 2,
+              maxLines: 5,
+              maxLength: 2000,
+              textInputAction: TextInputAction.newline,
+              decoration: InputDecoration(
+                hintText: l10n.finishShareCaptionHint,
+                filled: true,
+                fillColor: Brand.cream,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(
+                    color: Brand.gold.withValues(alpha: 0.55),
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(
+                    color: Brand.gold.withValues(alpha: 0.55),
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(color: Brand.terracotta),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
             for (final (visibility, label, hint) in options) ...[
               _option(visibility, label, hint),
               const SizedBox(height: 10),
@@ -97,7 +162,12 @@ class _TripSharePromptState extends State<_TripSharePrompt> {
             SizedBox(
               height: 52,
               child: FilledButton(
-                onPressed: () => Navigator.of(context).pop(_selected),
+                onPressed: () => Navigator.of(context).pop(
+                  TripShareChoice(
+                    visibility: _selected,
+                    caption: _captionController.text.trim(),
+                  ),
+                ),
                 style: FilledButton.styleFrom(
                   backgroundColor: Brand.terracotta,
                   foregroundColor: Brand.cream,
@@ -115,6 +185,7 @@ class _TripSharePromptState extends State<_TripSharePrompt> {
               ),
             ),
           ],
+          ),
         ),
       ),
     );

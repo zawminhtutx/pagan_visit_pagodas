@@ -1,7 +1,7 @@
 export 'app_notification.dart';
 export 'app_version.dart';
 export 'bagan_data.dart';
-export 'business_page.dart';
+export 'feedback.dart';
 export 'city_catalog.dart';
 export 'country_catalog.dart';
 export 'osrm_route.dart';

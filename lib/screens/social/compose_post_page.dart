@@ -6,6 +6,7 @@ import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/post_media_strip.dart';
+import 'package:bagan_pilgrimage/widgets/trip_route_picker.dart';
 import 'package:bagan_pilgrimage/widgets/post_route_map.dart';
 
 class ComposePostPage extends StatefulWidget {
@@ -454,88 +455,37 @@ class _ComposePostPageState extends State<ComposePostPage> {
     );
   }
 
+  /// Tapping Trip opens the recommended trip/route picker: all
+  /// catalog routes across cities plus the user's finished trips,
+  /// with search by name/city (many routes possible).
   Future<void> _pickTrip() async {
-    final logs = _completedLogs;
-    final routes = _routes;
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.7,
-          child: ListView(
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: Text(
-                  'ခရီးစဉ် ထည့်မည်',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-              ),
-              if (_log != null || _route != null)
-                ListTile(
-                  leading: const Icon(Icons.close),
-                  title: const Text('ခရီးစဉ် ဖြုတ်မည်'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    setState(() {
-                      _log = null;
-                      _place = null;
-                      _route = null;
-                      _path = const [];
-                    });
-                  },
-                ),
-              if (logs.isNotEmpty)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  child: Text(
-                    'သွားခဲ့သော ခရီး',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              for (final log in logs)
-                ListTile(
-                  leading: Icon(log.mode.icon),
-                  title: Text(log.routeName),
-                  subtitle: Text(
-                    '${TripLog.formatKm(log.distanceMeters)}  ·  ${TripLog.formatClock(log.movingDurationAt(log.endedAt ?? DateTime.now()))}',
-                  ),
-                  selected: _log?.id == log.id,
-                  onTap: () {
-                    Navigator.pop(context);
-                    _selectLog(log);
-                  },
-                ),
-              if (routes.isNotEmpty)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: Text(
-                    'ခရီးစဉ်လမ်းကြောင်း',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              for (final route in routes)
-                ListTile(
-                  leading: const Icon(Icons.route_outlined),
-                  title: Text(route.name),
-                  selected: _route?.id == route.id && _log == null,
-                  onTap: () {
-                    Navigator.pop(context);
-                    setState(() {
-                      _log = null;
-                      _place = null;
-                      _route = route;
-                      _path = const [];
-                    });
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
+    final pick = await showTripRoutePicker(
+      context,
+      seedRoutes: _routes,
+      logs: _completedLogs,
+      app: _app,
+      selectedLogId: _log?.id,
+      selectedRouteId: _route?.id,
+      hasSelection: _log != null || _route != null,
     );
+    if (pick == null || !mounted) return;
+    if (pick.remove) {
+      setState(() {
+        _log = null;
+        _place = null;
+        _route = null;
+        _path = const [];
+      });
+    } else if (pick.log != null) {
+      await _selectLog(pick.log);
+    } else if (pick.route != null) {
+      setState(() {
+        _log = null;
+        _place = null;
+        _route = pick.route;
+        _path = const [];
+      });
+    }
   }
 
   @override

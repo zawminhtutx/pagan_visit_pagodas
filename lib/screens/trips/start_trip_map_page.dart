@@ -13,10 +13,14 @@ import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 
 /// "Ready" state before a free trip starts: the live map centred on the
-/// user's current location, with a Start button. Nothing is recorded and
-/// no trip exists until Start is tapped; leaving this screen creates
-/// nothing. Tapping Start begins the trip from here (GPS track, ongoing
-/// card, manual finish) and replaces this screen with the tracking map.
+/// user's current location, trip settings (title, visibility, transport
+/// type, live share) and a Start button. Nothing is recorded and no
+/// trip exists until Start is tapped; leaving this screen creates
+/// nothing. The chosen settings are applied when Start is tapped,
+/// which begins the trip from here (GPS track, ongoing card, manual
+/// finish) and replaces this screen with the tracking map. Defaults
+/// preserve the old behaviour: private, default title, last-used
+/// transport type, live share off.
 class StartTripMapPage extends StatefulWidget {
   const StartTripMapPage({super.key, required this.data});
 
@@ -29,6 +33,10 @@ class StartTripMapPage extends StatefulWidget {
 class _StartTripMapPageState extends State<StartTripMapPage> {
   final _mapController = MapController();
   final _store = JourneyStore();
+  final _titleController = TextEditingController();
+  PostVisibility _visibility = PostVisibility.private;
+  TransportMode _mode = AppSettings.instance.lastMode;
+  bool _liveShare = false;
   LatLng? _current;
   String _placeName = '';
   bool _locating = true;
@@ -45,8 +53,35 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
 
   @override
   void dispose() {
+    _titleController.dispose();
     _mapController.dispose();
     super.dispose();
+  }
+
+  void _setVisibility(PostVisibility visibility) {
+    setState(() {
+      _visibility = visibility;
+      // A private trip cannot be live-shared; choosing Private
+      // turns live share back off instead of silently broadcasting.
+      if (visibility == PostVisibility.private) _liveShare = false;
+    });
+  }
+
+  void _setLiveShare(bool value) {
+    if (value && !AppSettings.instance.isLoggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.liveShareSignIn)),
+      );
+      return;
+    }
+    setState(() {
+      _liveShare = value;
+      // Live share needs an audience: turning it on from Private
+      // moves visibility to Friends (never straight to Public).
+      if (value && _visibility == PostVisibility.private) {
+        _visibility = PostVisibility.friends;
+      }
+    });
   }
 
   /// Best-effort fix: permission denied / GPS off still opens the map
@@ -104,7 +139,7 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
   }
 
   /// The trip begins here, and only here: create it from the current
-  /// location with a default title (private), then hand over to the
+  /// location with the chosen settings, then hand over to the
   /// tracking map with its pause/finish controls.
   Future<void> _start() async {
     if (_starting) return;
@@ -122,7 +157,10 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
           : city.mmName;
     }
     final date = FreeTripService.dateLabel(DateTime.now());
-    final title = placeName.isEmpty
+    final customTitle = _titleController.text.trim();
+    final title = customTitle.isNotEmpty
+        ? customTitle
+        : placeName.isEmpty
         ? l10n.defaultFreeTripTitleNoPlace(date)
         : l10n.defaultFreeTripTitle(placeName, date);
     try {
@@ -131,7 +169,8 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
         title: title,
         startPoint: point,
         startPlaceName: placeName,
-        visibility: PostVisibility.private.apiValue,
+        visibility: _visibility.apiValue,
+        mode: _mode,
       );
       final app = await JourneyStore.loadApp();
       if (!mounted) return;
@@ -139,6 +178,25 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
       final route = _routeOf(log, journey);
       await LiveTripTracker.instance.attach(log, cityId: _store.cityId);
       if (!mounted) return;
+      if (_liveShare) {
+        // Same live broadcast the tracking screen's settings toggle
+        // starts. A failure here never blocks the trip itself.
+        try {
+          await LiveShare.instance.start(
+            title: log.routeName,
+            mode: log.mode.apiValue,
+            visibility: _visibility,
+            here: point ?? log.lastPoint,
+          );
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(l10n.liveShareFailed)),
+            );
+          }
+        }
+        if (!mounted) return;
+      }
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (_) => TripTrackingPage(
@@ -189,7 +247,12 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
         ],
       ),
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-      child: Column(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.74,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -270,7 +333,9 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
+          _tripSettings(),
+          const SizedBox(height: 18),
           SizedBox(
             height: 56,
             child: FilledButton.icon(
@@ -308,7 +373,245 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
               ),
             ),
           ),
-        ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionLabel(String text) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text,
+        style: theme.textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w700,
+          color: Brand.terracotta,
+          letterSpacing: 0.2,
+        ),
+      ),
+    );
+  }
+
+  /// Title / visibility / transport type / live share, chosen before
+  /// Start and applied by [_start]. Descriptive labels are localized;
+  /// the visibility choices are English command labels.
+  Widget _tripSettings() {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    const modeOrder = [
+      TransportMode.walk,
+      TransportMode.bicycle,
+      TransportMode.motorcycle,
+      TransportMode.eBike,
+      TransportMode.car,
+      TransportMode.bus,
+      TransportMode.train,
+      TransportMode.boat,
+      TransportMode.plane,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.tune_rounded, color: Brand.terracotta, size: 20),
+            const SizedBox(width: 8),
+            Text(
+              l10n.tripSettingsTitle,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _titleController,
+          enabled: !_starting,
+          maxLength: 80,
+          textInputAction: TextInputAction.done,
+          decoration: InputDecoration(
+            labelText: l10n.tripTitleLabel,
+            hintText: l10n.tripTitleHint,
+            counterText: '',
+            prefixIcon: const Icon(
+              Icons.edit_rounded,
+              color: Brand.terracotta,
+              size: 20,
+            ),
+            filled: true,
+            fillColor: Brand.cream,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: Brand.terracotta, width: 1.5),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        _sectionLabel(l10n.visibilityLabel),
+        Row(
+          children: [
+            for (final visibility in const [
+              PostVisibility.public,
+              PostVisibility.friends,
+              PostVisibility.private,
+            ]) ...[
+              if (visibility != PostVisibility.public)
+                const SizedBox(width: 8),
+              Expanded(child: _visibilityChoice(visibility)),
+            ],
+          ],
+        ),
+        const SizedBox(height: 14),
+        _sectionLabel(l10n.tripActivityLabel),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final mode in modeOrder)
+              ChoiceChip(
+                avatar: Icon(
+                  mode.icon,
+                  size: 18,
+                  color: _mode == mode ? Brand.cream : Brand.terracotta,
+                ),
+                label: Text(mode.label),
+                selected: _mode == mode,
+                onSelected: _starting
+                    ? null
+                    : (_) => setState(() => _mode = mode),
+                backgroundColor: Brand.cream,
+                selectedColor: Brand.terracotta,
+                checkmarkColor: Brand.cream,
+                side: BorderSide(
+                  color: _mode == mode
+                      ? Brand.terracotta
+                      : Brand.gold.withValues(alpha: 0.55),
+                ),
+                labelStyle: TextStyle(
+                  color: _mode == mode
+                      ? Brand.cream
+                      : const Color(0xFF3E2A20),
+                  fontWeight: FontWeight.w600,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: Brand.cream,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.sensors_rounded,
+                color: Brand.terracotta,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.liveShareLabel,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: const Color(0xFF3E2A20),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      l10n.liveShareHint,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: const Color(0xFF6B4A3A),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: _liveShare,
+                onChanged: _starting ? null : _setLiveShare,
+                thumbColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? Brand.cream
+                      : null,
+                ),
+                trackColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? Brand.terracotta
+                      : null,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _visibilityChoice(PostVisibility visibility) {
+    final selected = _visibility == visibility;
+    final label = switch (visibility) {
+      PostVisibility.public => 'Public',
+      PostVisibility.friends => 'Friends',
+      PostVisibility.private => 'Private',
+    };
+    return Material(
+      color: selected ? Brand.terracotta : Brand.cream,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: _starting ? null : () => _setVisibility(visibility),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected
+                  ? Brand.terracotta
+                  : Brand.gold.withValues(alpha: 0.55),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                visibility.icon,
+                size: 17,
+                color: selected ? Brand.cream : Brand.terracotta,
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected
+                        ? Brand.cream
+                        : const Color(0xFF3E2A20),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

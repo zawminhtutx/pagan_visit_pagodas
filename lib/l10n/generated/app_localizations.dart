@@ -635,24 +635,6 @@ Share places around the city — pagodas, restaurants, viewpoints, playgrounds a
   /// **'Email is not shown in the profile menu.'**
   String get hideEmailSubtitle;
 
-  /// No description provided for @{businessPage}.
-  ///
-  /// In en, this message translates to:
-  /// **'Business Page'**
-  String get businessPage;
-
-  /// No description provided for @{businessPageLoggedIn}.
-  ///
-  /// In en, this message translates to:
-  /// **'Open the Pages app directly with your user account'**
-  String get businessPageLoggedIn;
-
-  /// No description provided for @{businessPageLoggedOut}.
-  ///
-  /// In en, this message translates to:
-  /// **'You need a user account to open a Page'**
-  String get businessPageLoggedOut;
-
   /// No description provided for @{logOut}.
   ///
   /// In en, this message translates to:
@@ -1416,6 +1398,144 @@ Use “Add a city” below to add one yourself.'**
   /// **'Showing totals from this device. Connect to sync with the server.'**
   String get statsOfflineNote;
 
+  /// No description provided for @{tripSettingsTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip settings'**
+  String get tripSettingsTitle;
+
+  /// No description provided for @{tripTitleHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to use the default title'**
+  String get tripTitleHint;
+
+  /// No description provided for @{tripActivityLabel}.
+  ///
+  /// In en, this message translates to:
+  /// **'Transport type'**
+  String get tripActivityLabel;
+
+  /// No description provided for @{liveShareLabel}.
+  ///
+  /// In en, this message translates to:
+  /// **'Live share'**
+  String get liveShareLabel;
+
+  /// No description provided for @{liveShareHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your live location during this trip'**
+  String get liveShareHint;
+
+  /// No description provided for @{liveShareSignIn}.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to use live share.'**
+  String get liveShareSignIn;
+
+  /// No description provided for @{liveShareFailed}.
+  ///
+  /// In en, this message translates to:
+  /// **'Live share could not start. Your trip has started.'**
+  String get liveShareFailed;
+
+  /// No description provided for @{statsByTransportTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'By transport type'**
+  String get statsByTransportTitle;
+
+  /// No description provided for @{statsPlacesCount}.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} places'**
+  String statsPlacesCount(int count);
+
+  /// No description provided for @{statsTripsCount}.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} trips'**
+  String statsTripsCount(int count);
+
+  /// No description provided for @{finishShareTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this trip?'**
+  String get finishShareTitle;
+
+  /// No description provided for @{finishShareHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose who can see this trip as a post. Nothing is shared publicly unless you choose Public here.'**
+  String get finishShareHint;
+
+  /// No description provided for @{finishSharePublicHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone can see it in the feed and Clips'**
+  String get finishSharePublicHint;
+
+  /// No description provided for @{finishShareFriendsHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Only your friends can see it'**
+  String get finishShareFriendsHint;
+
+  /// No description provided for @{finishSharePrivateHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Only on your own timeline and profile'**
+  String get finishSharePrivateHint;
+
+  /// No description provided for @{friendSearchTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Find friends'**
+  String get friendSearchTitle;
+
+  /// No description provided for @{liveMapYou}.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get liveMapYou;
+
+  /// No description provided for @{tripPickerTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a trip'**
+  String get tripPickerTitle;
+
+  /// No description provided for @{tripPickerSearchHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by trip, route or city'**
+  String get tripPickerSearchHint;
+
+  /// No description provided for @{tripPickerYourTrips}.
+  ///
+  /// In en, this message translates to:
+  /// **'Your trips'**
+  String get tripPickerYourTrips;
+
+  /// No description provided for @{tripPickerRecommended}.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended routes'**
+  String get tripPickerRecommended;
+
+  /// No description provided for @{tripPickerEmpty}.
+  ///
+  /// In en, this message translates to:
+  /// **'No trips or routes match. Try another name or city.'**
+  String get tripPickerEmpty;
+
+  /// No description provided for @{tripPickerPlaces}.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} places'**
+  String tripPickerPlaces(int count);
+
   /// No description provided for @{clipPostedNotice}.
   ///
   /// In en, this message translates to:
@@ -2004,6 +2124,150 @@ Use “Add a city” below to add one yourself.'**
   /// In en, this message translates to:
   /// **'Delete this comment?'**
   String get communityDeleteCommentTitle;
+
+  /// No description provided for @{feedbackTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Send feedback to the developer team'**
+  String get feedbackTitle;
+
+  /// No description provided for @{feedbackSubtitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Report a problem or suggest an improvement'**
+  String get feedbackSubtitle;
+
+  /// No description provided for @{feedbackIntro}.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell the developer team what went wrong or what would make the app better. Your app version and device info are attached automatically.'**
+  String get feedbackIntro;
+
+  /// No description provided for @{feedbackCategory}.
+  ///
+  /// In en, this message translates to:
+  /// **'What is this about?'**
+  String get feedbackCategory;
+
+  /// No description provided for @{feedbackCategoryError}.
+  ///
+  /// In en, this message translates to:
+  /// **'Error — something is broken'**
+  String get feedbackCategoryError;
+
+  /// No description provided for @{feedbackCategoryUi}.
+  ///
+  /// In en, this message translates to:
+  /// **'UI — design and usability'**
+  String get feedbackCategoryUi;
+
+  /// No description provided for @{feedbackCategoryData}.
+  ///
+  /// In en, this message translates to:
+  /// **'Data — wrong or missing information'**
+  String get feedbackCategoryData;
+
+  /// No description provided for @{feedbackCategoryOther}.
+  ///
+  /// In en, this message translates to:
+  /// **'Other — ideas and suggestions'**
+  String get feedbackCategoryOther;
+
+  /// No description provided for @{feedbackMessageLabel}.
+  ///
+  /// In en, this message translates to:
+  /// **'Your message'**
+  String get feedbackMessageLabel;
+
+  /// No description provided for @{feedbackMessageHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe what happened, and what you expected instead…'**
+  String get feedbackMessageHint;
+
+  /// No description provided for @{feedbackAttachHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'A screenshot helps the team see the problem. It is optional.'**
+  String get feedbackAttachHint;
+
+  /// No description provided for @{feedbackScreenshotAttached}.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot attached'**
+  String get feedbackScreenshotAttached;
+
+  /// No description provided for @{feedbackScreenshotTooLarge}.
+  ///
+  /// In en, this message translates to:
+  /// **'That screenshot is too large. Please choose a smaller image.'**
+  String get feedbackScreenshotTooLarge;
+
+  /// No description provided for @{feedbackMessageRequired}.
+  ///
+  /// In en, this message translates to:
+  /// **'Please write a message first.'**
+  String get feedbackMessageRequired;
+
+  /// No description provided for @{feedbackLoginRequired}.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in first so the developer team can follow up on your feedback.'**
+  String get feedbackLoginRequired;
+
+  /// No description provided for @{feedbackSuccessTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Feedback sent'**
+  String get feedbackSuccessTitle;
+
+  /// No description provided for @{feedbackSuccessBody}.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you — the developer team will review it. You can check its status below.'**
+  String get feedbackSuccessBody;
+
+  /// No description provided for @{feedbackErrorOffline}.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send. Check your connection and tap Send feedback again — your message is kept here.'**
+  String get feedbackErrorOffline;
+
+  /// No description provided for @{feedbackMyTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'My feedback'**
+  String get feedbackMyTitle;
+
+  /// No description provided for @{feedbackMyEmpty}.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not sent any feedback yet.'**
+  String get feedbackMyEmpty;
+
+  /// No description provided for @{feedbackStatusNew}.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get feedbackStatusNew;
+
+  /// No description provided for @{feedbackStatusInProgress}.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get feedbackStatusInProgress;
+
+  /// No description provided for @{feedbackStatusDone}.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get feedbackStatusDone;
+
+  /// No description provided for @{feedbackStatusRejected}.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get feedbackStatusRejected;
 }
 
 

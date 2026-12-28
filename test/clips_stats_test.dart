@@ -26,11 +26,14 @@ TripLog log({
   String id = 'l1',
   TripStatus status = TripStatus.completed,
   double meters = 5000,
+  TransportMode mode = TransportMode.walk,
+  String endPlaceName = '',
 }) => TripLog(
   id: id,
   routeId: '',
   routeName: 'Trip $id',
-  mode: TransportMode.walk,
+  mode: mode,
+  endPlaceName: endPlaceName,
   startedAt: DateTime(2026, 12, 1, 8),
   endedAt: DateTime(2026, 12, 1, 9),
   status: status,
@@ -256,6 +259,39 @@ void main() {
       expect(stats.totalKm, 17);
       expect(stats.citiesVisited, 3);
       expect(stats.countriesVisited, 2);
+    });
+
+    test('breakdown groups km and places by transport type', () {
+      final stats = TravelStats.fromLocal(
+        logsByCity: {
+          'yangon': [
+            log(id: 'a', meters: 10000, mode: TransportMode.bus, endPlaceName: 'Bago'),
+            log(id: 'b', meters: 5000, mode: TransportMode.bus, endPlaceName: 'bago'),
+            log(id: 'c', meters: 3000, mode: TransportMode.train, endPlaceName: 'Mandalay'),
+            log(id: 'd', meters: 99999, mode: TransportMode.plane, status: TripStatus.cancelled),
+          ],
+        },
+        countryOf: (_) => 'myanmar',
+      );
+      expect(stats.byTransport.length, 2);
+      expect(stats.byTransport.first.mode, TransportMode.bus);
+      expect(stats.byTransport.first.totalKm, 15);
+      expect(stats.byTransport.first.tripCount, 2);
+      expect(stats.byTransport.first.placesReached, 1);
+      expect(stats.byTransport.last.mode, TransportMode.train);
+      expect(stats.byTransport.last.placesReached, 1);
+
+      final server = TravelStats.fromServerJson({
+        'totalKm': 18,
+        'byMode': [
+          {'mode': 'BUS', 'totalKm': 15, 'tripCount': 2, 'placesReached': 1},
+          {'mode': 'TRAIN', 'distanceM': 3000, 'tripCount': 1, 'placesReached': 1},
+          {'mode': 'SPACESHIP', 'totalKm': 1, 'tripCount': 1},
+        ],
+      })!;
+      expect(server.byTransport.length, 2);
+      expect(server.byTransport.last.mode, TransportMode.train);
+      expect(server.byTransport.last.totalKm, 3);
     });
 
     test('partial server stats are filled from local', () {

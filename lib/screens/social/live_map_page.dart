@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
@@ -100,6 +101,94 @@ class _LiveMapPageState extends State<LiveMapPage> {
     }
   }
 
+  bool _isSelf(LiveSharePoint item) =>
+      item.user.id.isNotEmpty &&
+      item.user.id == AppSettings.instance.authUserId;
+
+  /// Named live marker: avatar (photo or initial) with a name label
+  /// chip under it, so everyone on the same trip/route is
+  /// identifiable at a glance. Self is gold-ringed and labelled
+  /// "You"; friends are terracotta, other public sharers gold.
+  Widget _namedMarker({
+    required String name,
+    required String initial,
+    String avatarUrl = '',
+    required bool isSelf,
+    required bool publicShare,
+  }) {
+    final ring = isSelf
+        ? Brand.gold
+        : publicShare
+        ? const Color(0xFFB8542F)
+        : Brand.terracotta;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: ring, width: isSelf ? 3.5 : 2.5),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.30),
+                blurRadius: 7,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: CircleAvatar(
+            radius: 19,
+            backgroundColor: Brand.cream,
+            backgroundImage: avatarUrl.isEmpty
+                ? null
+                : NetworkImage(avatarUrl),
+            child: avatarUrl.isEmpty
+                ? Text(
+                    initial,
+                    style: const TextStyle(
+                      color: Brand.terracotta,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Container(
+          constraints: const BoxConstraints(maxWidth: 118),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: isSelf ? Brand.terracotta : Brand.cream,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: isSelf ? Brand.gold : Brand.gold.withValues(alpha: 0.7),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.22),
+                blurRadius: 5,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: isSelf ? Brand.cream : const Color(0xFF3E2A20),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              height: 1.15,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final visible = [
@@ -152,33 +241,47 @@ class _LiveMapPageState extends State<LiveMapPage> {
                     MapBasemap.layer(satellite: false),
                     MarkerLayer(
                       markers: [
-                        if (_current != null)
+                        // Own position, named — skipped when own live
+                        // session is already shown as a named marker.
+                        if (_current != null &&
+                            !visible.any(_isSelf))
                           Marker(
                             point: _current!,
-                            width: 44,
-                            height: 44,
-                            child: const Icon(
-                              Icons.my_location,
-                              color: Brand.terracotta,
-                              size: 28,
+                            width: 124,
+                            height: 76,
+                            alignment: Alignment.topCenter,
+                            child: _namedMarker(
+                              name: AppSettings.instance.authName.isEmpty
+                                  ? context.l10n.liveMapYou
+                                  : '${context.l10n.liveMapYou} · ${AppSettings.instance.authName}',
+                              initial: AppSettings.instance.authName.isEmpty
+                                  ? '•'
+                                  : AppSettings
+                                        .instance
+                                        .authName
+                                        .characters
+                                        .first,
+                              isSelf: true,
+                              publicShare: false,
                             ),
                           ),
                         for (final item in visible)
                           Marker(
                             point: item.point!,
-                            width: 48,
-                            height: 48,
+                            width: 124,
+                            height: 76,
+                            alignment: Alignment.topCenter,
                             child: Tooltip(
                               message:
                                   '${item.user.displayName}  ·  ${item.title}',
-                              child: CircleAvatar(
-                                backgroundColor: item.publicShare
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context).colorScheme.tertiary,
-                                child: const Icon(
-                                  Icons.near_me,
-                                  color: Colors.white,
-                                ),
+                              child: _namedMarker(
+                                name: _isSelf(item)
+                                    ? '${context.l10n.liveMapYou} · ${item.user.displayName}'
+                                    : item.user.displayName,
+                                initial: item.user.initial,
+                                avatarUrl: item.user.avatarUrl,
+                                isSelf: _isSelf(item),
+                                publicShare: item.publicShare,
                               ),
                             ),
                           ),
@@ -226,12 +329,37 @@ class _LiveMapPageState extends State<LiveMapPage> {
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: FilterChip(
-                            avatar: Icon(
-                              item.publicShare ? Icons.public : Icons.lock,
-                              size: 16,
+                            avatar: CircleAvatar(
+                              backgroundColor: _isSelf(item)
+                                  ? Brand.gold
+                                  : Brand.terracotta,
+                              backgroundImage: item.user.avatarUrl.isEmpty
+                                  ? null
+                                  : NetworkImage(item.user.avatarUrl),
+                              child: item.user.avatarUrl.isEmpty
+                                  ? Text(
+                                      item.user.initial,
+                                      style: const TextStyle(
+                                        color: Brand.cream,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    )
+                                  : null,
                             ),
-                            label: Text(item.user.displayName),
-                            onSelected: (_) {},
+                            label: Text(
+                              _isSelf(item)
+                                  ? '${context.l10n.liveMapYou} · ${item.user.displayName}'
+                                  : item.user.displayName,
+                            ),
+                            selected: _isSelf(item),
+                            selectedColor: Brand.gold.withValues(alpha: 0.35),
+                            onSelected: (_) {
+                              final point = item.point;
+                              if (point != null && _mapReady) {
+                                _mapController.move(point, 15);
+                              }
+                            },
                           ),
                         ),
                     ],

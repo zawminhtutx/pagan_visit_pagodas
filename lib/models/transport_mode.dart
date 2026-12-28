@@ -48,6 +48,30 @@ enum TransportMode {
     pauseSpeedMps: 0.8,
     pauseAfter: Duration(seconds: 12),
     resumeSpeedMps: 1.2,
+  ),
+  train(
+    'train',
+    'ရထား',
+    Icons.train,
+    pauseSpeedMps: 1.2,
+    pauseAfter: Duration(seconds: 20),
+    resumeSpeedMps: 2.0,
+  ),
+  boat(
+    'boat',
+    'လှေ',
+    Icons.directions_boat,
+    pauseSpeedMps: 0.8,
+    pauseAfter: Duration(seconds: 20),
+    resumeSpeedMps: 1.4,
+  ),
+  plane(
+    'plane',
+    'လေယာဉ်',
+    Icons.flight,
+    pauseSpeedMps: 3.0,
+    pauseAfter: Duration(seconds: 30),
+    resumeSpeedMps: 5.0,
   );
 
   const TransportMode(
@@ -72,4 +96,28 @@ enum TransportMode {
     }
     return TransportMode.car;
   }
+
+  /// Backend `TravelMode` value. The server has no e-bike mode, so an
+  /// e-bike trip syncs as MOTORCYCLE (it stays distinct on-device).
+  String get apiValue => switch (this) {
+    TransportMode.walk => 'WALK',
+    TransportMode.bicycle => 'BIKE',
+    TransportMode.motorcycle || TransportMode.eBike => 'MOTORCYCLE',
+    TransportMode.car => 'CAR',
+    TransportMode.bus => 'BUS',
+    TransportMode.train => 'TRAIN',
+    TransportMode.boat => 'BOAT',
+    TransportMode.plane => 'PLANE',
+  };
+
+  static TransportMode fromApiValue(String? raw) => switch (raw?.toUpperCase()) {
+    'WALK' || 'HIKE' || 'RUN' => TransportMode.walk,
+    'BIKE' => TransportMode.bicycle,
+    'MOTORCYCLE' => TransportMode.motorcycle,
+    'BUS' => TransportMode.bus,
+    'TRAIN' => TransportMode.train,
+    'BOAT' => TransportMode.boat,
+    'PLANE' => TransportMode.plane,
+    _ => TransportMode.car,
+  };
 }

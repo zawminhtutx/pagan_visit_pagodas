@@ -120,64 +120,71 @@ class _MyJourneyPageState extends State<MyJourneyPage> {
             ],
           ),
           const SizedBox(height: 16),
-          JourneyCount(
-            icon: Icons.place_outlined,
-            label: 'မှတ်ထားသော နေရာများ',
-            count: {
-              ...visited.map((place) => place.id),
-              ...customPlaces.map((place) => place.id),
-              ...favorites.map((place) => place.id),
-            }.length,
-            onTap: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => SavedPlacesPage(data: widget.data),
-                ),
-              );
-              _refresh();
-            },
-          ),
-          const SizedBox(height: 12),
-          JourneyCount(
-            icon: Icons.route,
-            label: 'ရွေးထားသော ခရီးစဉ်များ',
-            count: savedRoutes.length,
-            onTap: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => SavedRoutesPage(data: widget.data),
-                ),
-              );
-              _refresh();
-            },
-          ),
-          const SizedBox(height: 12),
-          JourneyCount(
-            icon: Icons.public,
-            label: 'ခရီးပို့စ် / Timeline',
-            count: _postCount,
-            onTap: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => SocialHubPage(data: widget.data),
-                ),
-              );
-              _refresh();
-            },
-          ),
-          const SizedBox(height: 12),
-          JourneyCount(
-            icon: Icons.directions_walk,
-            label: 'ခရီးထွက်မှတ်တမ်း',
-            count: journey.tripLogs.length,
-            onTap: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => TripLogsPage(data: widget.data),
-                ),
-              );
-              _refresh();
-            },
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 186,
+            children: [
+              JourneyCount(
+                icon: Icons.place_outlined,
+                label: 'မှတ်ထားသော နေရာများ',
+                count: {
+                  ...visited.map((place) => place.id),
+                  ...customPlaces.map((place) => place.id),
+                  ...favorites.map((place) => place.id),
+                }.length,
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SavedPlacesPage(data: widget.data),
+                    ),
+                  );
+                  _refresh();
+                },
+              ),
+              JourneyCount(
+                icon: Icons.route,
+                label: 'ရွေးထားသော ခရီးစဉ်များ',
+                count: savedRoutes.length,
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SavedRoutesPage(data: widget.data),
+                    ),
+                  );
+                  _refresh();
+                },
+              ),
+              JourneyCount(
+                icon: Icons.public,
+                label: 'ခရီးပို့စ် / Timeline',
+                count: _postCount,
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SocialHubPage(data: widget.data),
+                    ),
+                  );
+                  _refresh();
+                },
+              ),
+              JourneyCount(
+                icon: Icons.directions_walk,
+                label: 'ခရီးထွက်မှတ်တမ်း',
+                count: journey.tripLogs.length,
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => TripLogsPage(data: widget.data),
+                    ),
+                  );
+                  _refresh();
+                },
+              ),
+            ],
           ),
         ],
       );

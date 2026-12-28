@@ -300,15 +300,6 @@ class AppLocalizationsMy extends AppLocalizations {
   String get hideEmailSubtitle => 'Profile menu တွင် အီးမေးလ် မပြပါ။';
 
   @override
-  String get businessPage => 'လုပ်ငန်း Page';
-
-  @override
-  String get businessPageLoggedIn => 'Pages app ကို user account နဲ့ တန်းဖွင့်မည်';
-
-  @override
-  String get businessPageLoggedOut => 'User account ရှိမှ Page ဖွင့်နိုင်သည်';
-
-  @override
   String get logOut => 'ထွက်မည်';
 
   @override
@@ -715,6 +706,81 @@ class AppLocalizationsMy extends AppLocalizations {
   String get statsOfflineNote => 'ဒီဖုန်းထဲက စုစုပေါင်းကို ပြထားသည်။ Server နှင့် ချိတ်ဆက်ရန် အင်တာနက် ဖွင့်ပါ။';
 
   @override
+  String get tripSettingsTitle => 'ခရီး ဆက်တင်';
+
+  @override
+  String get tripTitleHint => 'မဖြည့်လျှင် ပုံမှန်အမည် သုံးမည်';
+
+  @override
+  String get tripActivityLabel => 'သွားလာမည့် ယာဉ်';
+
+  @override
+  String get liveShareLabel => 'Live မျှဝေမည်';
+
+  @override
+  String get liveShareHint => 'ခရီးအတွင်း လက်ရှိနေရာကို တိုက်ရိုက် မျှဝေမည်';
+
+  @override
+  String get liveShareSignIn => 'Live မျှဝေရန် အကောင့်ဝင်ပါ။';
+
+  @override
+  String get liveShareFailed => 'Live မျှဝေမှု မစတင်နိုင်ပါ။ ခရီးတော့ စတင်ပြီးပါပြီ။';
+
+  @override
+  String get statsByTransportTitle => 'ယာဉ်အမျိုးအစားအလိုက်';
+
+  @override
+  String statsPlacesCount(int count) {
+    return 'နေရာ $count ခု';
+  }
+
+  @override
+  String statsTripsCount(int count) {
+    return 'ခရီး $count ကြိမ်';
+  }
+
+  @override
+  String get finishShareTitle => 'ဒီခရီးကို မျှဝေမလား';
+
+  @override
+  String get finishShareHint => 'ဒီခရီးကို ပို့စ်အဖြစ် ဘယ်သူတွေ မြင်ရမလဲ ရွေးပါ။ ဒီမှာ Public မရွေးလျှင် လူထုသို့ မမျှဝေပါ။';
+
+  @override
+  String get finishSharePublicHint => 'လူတိုင်း Feed နှင့် Clips တွင် မြင်ရမည်';
+
+  @override
+  String get finishShareFriendsHint => 'သူငယ်ချင်းများသာ မြင်ရမည်';
+
+  @override
+  String get finishSharePrivateHint => 'ကိုယ့် Timeline နှင့် Profile တွင်သာ ရှိမည်';
+
+  @override
+  String get friendSearchTitle => 'သူငယ်ချင်း ရှာမည်';
+
+  @override
+  String get liveMapYou => 'သင်';
+
+  @override
+  String get tripPickerTitle => 'ခရီးစဉ် ရွေးမည်';
+
+  @override
+  String get tripPickerSearchHint => 'ခရီး၊ လမ်းကြောင်း သို့မဟုတ် မြို့ဖြင့် ရှာမည်';
+
+  @override
+  String get tripPickerYourTrips => 'သွားခဲ့သော ခရီးများ';
+
+  @override
+  String get tripPickerRecommended => 'အကြံပြုထားသော လမ်းကြောင်းများ';
+
+  @override
+  String get tripPickerEmpty => 'ကိုက်ညီသော ခရီး/လမ်းကြောင်း မရှိပါ။ အမည် သို့မဟုတ် မြို့ ပြောင်းရှာကြည့်ပါ။';
+
+  @override
+  String tripPickerPlaces(int count) {
+    return 'နေရာ $count ခု';
+  }
+
+  @override
   String get clipPostedNotice => 'Clips မှာ တင်ထားပြီ';
 
   @override
@@ -1017,4 +1083,76 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get communityDeleteCommentTitle => 'ဤမှတ်ချက်ကို ဖျက်မလား?';
+
+  @override
+  String get feedbackTitle => 'Developer team သို့ အကြံပေးမည်';
+
+  @override
+  String get feedbackSubtitle => 'ပြဿနာ တိုင်ကြားရန် သို့မဟုတ် တိုးတက်အောင် အကြံပေးရန်';
+
+  @override
+  String get feedbackIntro => 'ဘာပြဿနာ ဖြစ်ခဲ့သည်၊ သို့မဟုတ် app ပိုကောင်းအောင် ဘာလုပ်သင့်သည်ကို developer team သို့ ပြောပြပါ။ App version နှင့် device အချက်အလက်ကို အလိုအလျောက် တွဲပို့ပေးပါမည်။';
+
+  @override
+  String get feedbackCategory => 'ဤအကြံပြုချက်သည် ဘာနှင့်ပတ်သက်သနည်း?';
+
+  @override
+  String get feedbackCategoryError => 'Error — တစ်ခုခု ပျက်နေသည်';
+
+  @override
+  String get feedbackCategoryUi => 'UI — ဒီဇိုင်းနှင့် သုံးရလွယ်ကူမှု';
+
+  @override
+  String get feedbackCategoryData => 'Data — အချက်အလက် မှားနေသည်/လိုနေသည်';
+
+  @override
+  String get feedbackCategoryOther => 'Other — အကြံဉာဏ်နှင့် အကြံပြုချက်များ';
+
+  @override
+  String get feedbackMessageLabel => 'သင်၏ စာသား';
+
+  @override
+  String get feedbackMessageHint => 'ဘာဖြစ်ခဲ့သည်နှင့် ဘာဖြစ်သင့်သည်ကို ရေးပြပါ…';
+
+  @override
+  String get feedbackAttachHint => 'Screenshot တွဲပေးလျှင် team က ပြဿနာကို မြင်ရလွယ်ပါသည်။ မတွဲဘဲလည်း ရပါသည်။';
+
+  @override
+  String get feedbackScreenshotAttached => 'Screenshot တွဲထားပြီး';
+
+  @override
+  String get feedbackScreenshotTooLarge => 'Screenshot ဖိုင် ကြီးလွန်းပါသည်။ ပိုသေးသော ပုံကို ရွေးပါ။';
+
+  @override
+  String get feedbackMessageRequired => 'စာသား အရင် ရေးပေးပါ။';
+
+  @override
+  String get feedbackLoginRequired => 'Developer team က ပြန်လည်ဆက်သွယ်နိုင်ရန် အကောင့် အရင် ဝင်ပေးပါ။';
+
+  @override
+  String get feedbackSuccessTitle => 'အကြံပြုချက် ပို့ပြီးပါပြီ';
+
+  @override
+  String get feedbackSuccessBody => 'ကျေးဇူးတင်ပါသည် — developer team က စစ်ဆေးပါမည်။ အခြေအနေကို အောက်တွင် ကြည့်နိုင်ပါသည်။';
+
+  @override
+  String get feedbackErrorOffline => 'ပို့၍ မရပါ။ ကွန်ရက်ကို စစ်ပြီး Send feedback ကို ထပ်နှိပ်ပါ — ရေးထားသော စာသား ပျောက်မသွားပါ။';
+
+  @override
+  String get feedbackMyTitle => 'ကျွန်ုပ် ပို့ထားသော အကြံပြုချက်များ';
+
+  @override
+  String get feedbackMyEmpty => 'အကြံပြုချက် မပို့ရသေးပါ။';
+
+  @override
+  String get feedbackStatusNew => 'လက်ခံရရှိပြီး';
+
+  @override
+  String get feedbackStatusInProgress => 'လုပ်ဆောင်နေဆဲ';
+
+  @override
+  String get feedbackStatusDone => 'ပြီးစီးပြီး';
+
+  @override
+  String get feedbackStatusRejected => 'ပိတ်သိမ်းပြီး';
 }

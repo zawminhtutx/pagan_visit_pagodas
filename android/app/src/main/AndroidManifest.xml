@@ -5,6 +5,16 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Background trip recording: lets an ongoing trip keep
+         recording after the app is closed/killed, not only while
+         backgrounded with the foreground service running. Requested
+         at runtime as an upgrade from while-in-use; tracking works
+         degraded without it. NOTE: publishing on Google Play with
+         this permission requires the background-location declaration
+         + a demo video in Play Console. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- Resume an ongoing trip's foreground service after reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"

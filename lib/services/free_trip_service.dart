@@ -184,8 +184,13 @@ class FreeTripService {
     if (!log.isOpen) return log;
     final tracker = LiveTripTracker.instance;
     final latest = tracker.log?.id == log.id ? tracker.log! : log;
-    await tracker.discard();
-    final cancelled = TripEngine.cancel(latest, DateTime.now());
+    // Cancel through the tracker so the keep-alive isolate stops
+    // GPS and persists the cancelled state itself; discard() alone
+    // could let its onDestroy write resurrect a tracking log.
+    final cancelled = tracker.log?.id == log.id
+        ? await tracker.cancel() ?? TripEngine.cancel(latest, DateTime.now())
+        : TripEngine.cancel(latest, DateTime.now());
+    if (tracker.log?.id != log.id) await tracker.discard();
     final next = cancelled.copyWith(
       endLatitude: latest.lastLatitude,
       endLongitude: latest.lastLongitude,

@@ -15,6 +15,7 @@ import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/location_service.dart';
 import 'package:bagan_pilgrimage/services/trip_engine.dart';
+import 'package:bagan_pilgrimage/services/trip_tracking_policy.dart';
 
 @pragma('vm:entry-point')
 void tripKeepAliveCallback() {
@@ -42,11 +43,20 @@ class TripKeepAlive {
         playSound: false,
       ),
       foregroundTaskOptions: ForegroundTaskOptions(
-        eventAction: ForegroundTaskEventAction.repeat(5000),
-        autoRunOnBoot: false,
+        // 15 s is plenty for the notification clock; the GPS stream
+        // drives recording, not this tick. Publishing the whole log
+        // every 5 s was pure battery/CPU cost in the background.
+        eventAction: ForegroundTaskEventAction.repeat(15000),
+        // Resume recording after a reboot mid-trip (needs
+        // RECEIVE_BOOT_COMPLETED; the handler re-checks that a trip
+        // is actually ongoing before listening, and stop() on
+        // finish/cancel prevents resurrection).
+        autoRunOnBoot: true,
         autoRunOnMyPackageReplaced: true,
         allowWakeLock: true,
-        allowWifiLock: true,
+        // Recording needs GPS, not Wi-Fi; holding a wifi lock for a
+        // whole trip only drains battery.
+        allowWifiLock: false,
         allowAutoRestart: true,
         stopWithTask: false,
       ),
@@ -129,6 +139,9 @@ class _TripKeepAliveHandler extends TaskHandler {
   TripLog? _log;
   String _cityId = '';
   double _speedMps = 0;
+  GpsProfile _profile = GpsProfile.slow;
+  DateTime _profileSince = DateTime.now();
+  bool _switchingProfile = false;
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
@@ -146,6 +159,9 @@ class _TripKeepAliveHandler extends TaskHandler {
   void onRepeatEvent(DateTime timestamp) {
     _updateNotification();
     _publish();
+    // A stationary user may emit no fixes at all, so the switch to
+    // the cheap stationary profile cannot rely on _onPosition.
+    _maybeSwitchProfile();
   }
 
   @override
@@ -197,7 +213,15 @@ class _TripKeepAliveHandler extends TaskHandler {
     await _sub?.cancel();
     try {
       await _location.ensurePermission();
-      _sub = _location.watchTrip(ownNotification: false).listen(
+      _profile = _desiredProfile();
+      _profileSince = DateTime.now();
+      _sub = _location
+          .watchTrip(
+            ownNotification: false,
+            profile: _profile,
+            mode: _log?.mode ?? TransportMode.car,
+          )
+          .listen(
         _onPosition,
         onError: (Object err) {
           _send({
@@ -212,6 +236,42 @@ class _TripKeepAliveHandler extends TaskHandler {
         'message': err.toString().replaceFirst('Exception: ', ''),
       });
     }
+  }
+
+  GpsProfile _desiredProfile() {
+    final current = _log;
+    if (current == null) return GpsProfile.slow;
+    final stillSince = current.stillSince;
+    return TripTrackingPolicy.profileFor(
+      status: current.status,
+      mode: current.mode,
+      speedMps: _speedMps,
+      stillFor: stillSince == null
+          ? null
+          : DateTime.now().difference(stillSince),
+    );
+  }
+
+  /// Re-subscribes the GPS stream when the adaptive profile changes
+  /// (moving / slow / stationary / paused), with hysteresis so speed
+  /// jitter does not thrash it. This is what makes a long stop cheap:
+  /// 50 m / 30 s medium-accuracy fixes instead of 5 m / 2 s
+  /// best-for-navigation.
+  void _maybeSwitchProfile() {
+    if (_switchingProfile || _log == null || !_log!.hasStarted) return;
+    final next = _desiredProfile();
+    if (!TripTrackingPolicy.shouldSwitch(
+      current: _profile,
+      next: next,
+      lastSwitchAt: _profileSince,
+      now: DateTime.now(),
+    )) {
+      return;
+    }
+    _switchingProfile = true;
+    unawaited(
+      _listen().whenComplete(() => _switchingProfile = false),
+    );
   }
 
   void _onPosition(Position position) {
@@ -247,6 +307,7 @@ class _TripKeepAliveHandler extends TaskHandler {
     } else {
       _schedulePersist();
     }
+    _maybeSwitchProfile();
   }
 
   Future<void> _handleCommand(Map<String, dynamic>? command) async {
@@ -269,6 +330,17 @@ class _TripKeepAliveHandler extends TaskHandler {
           'cityId': _cityId,
           'speedMps': 0,
           'log': done.toJson(),
+        });
+      case 'cancel':
+        final cancelled = TripEngine.cancel(current, DateTime.now());
+        await _apply(cancelled);
+        await _sub?.cancel();
+        _sub = null;
+        _send({
+          'type': 'completed',
+          'cityId': _cityId,
+          'speedMps': 0,
+          'log': cancelled.toJson(),
         });
       case 'setMode':
         await _apply(
@@ -314,6 +386,9 @@ class _TripKeepAliveHandler extends TaskHandler {
     await _store.upsertTripLog(next);
     _publish();
     _updateNotification();
+    // Pause/resume/mode changes take effect on GPS sampling now,
+    // not at the next fix (which, paused, may be 30 s away).
+    if (next.hasStarted) _maybeSwitchProfile();
   }
 
   void _schedulePersist() {

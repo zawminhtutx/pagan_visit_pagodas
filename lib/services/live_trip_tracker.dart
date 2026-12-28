@@ -15,6 +15,8 @@ import 'package:bagan_pilgrimage/services/location_service.dart';
 import 'package:bagan_pilgrimage/services/trip_engine.dart';
 import 'package:bagan_pilgrimage/services/live_share.dart';
 import 'package:bagan_pilgrimage/services/trip_keep_alive.dart';
+import 'package:bagan_pilgrimage/services/trip_tracking_policy.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LiveTripTracker extends ChangeNotifier {
   LiveTripTracker._() {
@@ -32,6 +34,19 @@ class LiveTripTracker extends ChangeNotifier {
   double currentSpeedMps = 0;
   String? error;
   bool _keepAlive = false;
+  GpsProfile _profile = GpsProfile.slow;
+  DateTime _profileSince = DateTime.now();
+  bool _switchingProfile = false;
+
+  /// Background-location access for the ongoing trip. While-in-use
+  /// still records backgrounded (foreground service / iOS background
+  /// mode) but may not survive an app kill; the tracking screen
+  /// shows a note with an Allow button in that state instead of
+  /// blocking the trip.
+  BackgroundLocationAccess backgroundAccess =
+      BackgroundLocationAccess.whileInUse;
+
+  static const _bgAskedKey = 'background_location_asked_v1';
 
   bool get isActive => log?.isOpen == true;
   AppSettings get _settings => AppSettings.instance;
@@ -48,6 +63,31 @@ class LiveTripTracker extends ChangeNotifier {
     await attach(live.log, cityId: live.cityId);
   }
 
+  /// Refreshes [backgroundAccess] without prompting, and — once
+  /// ever, on the first trip start — asks for the Always upgrade.
+  /// After that one ask, upgrading is the user's choice via the
+  /// tracking-screen note; we never nag on every trip.
+  Future<void> _refreshBackgroundAccess({bool askOnce = false}) async {
+    backgroundAccess = await _location.backgroundAccess();
+    if (askOnce &&
+        backgroundAccess == BackgroundLocationAccess.whileInUse) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (!(prefs.getBool(_bgAskedKey) ?? false)) {
+          await prefs.setBool(_bgAskedKey, true);
+          backgroundAccess = await _location.requestBackgroundAccess();
+        }
+      } catch (_) {}
+    }
+    notifyListeners();
+  }
+
+  /// Explicit upgrade from the tracking-screen note.
+  Future<void> requestBackgroundAccess() async {
+    backgroundAccess = await _location.requestBackgroundAccess();
+    notifyListeners();
+  }
+
   Future<void> prepare(TripLog next, {String? cityId}) async {
     await stopStream();
     _bindCity(cityId);
@@ -61,6 +101,12 @@ class LiveTripTracker extends ChangeNotifier {
 
   Future<void> attach(TripLog existing, {String? cityId}) async {
     _bindCity(cityId);
+    if (existing.hasStarted) {
+      // Resuming after an app kill/reboot lands here: re-check
+      // access (it may have been revoked while we were gone) and
+      // restart recording below if the service is not running.
+      unawaited(_refreshBackgroundAccess());
+    }
     if (log?.id == existing.id && (_keepAlive || _sub != null)) {
       notifyListeners();
       return;
@@ -91,6 +137,7 @@ class LiveTripTracker extends ChangeNotifier {
   Future<void> begin() async {
     final current = log;
     if (current == null) return;
+    await _refreshBackgroundAccess(askOnce: true);
     await _set(TripEngine.begin(current, DateTime.now()));
     final started = log;
     if (started == null || !started.hasStarted) return;
@@ -118,6 +165,7 @@ class LiveTripTracker extends ChangeNotifier {
       await _set(next);
     }
     await _applyWakelock();
+    _maybeSwitchProfile();
   }
 
   Future<void> resumeManual() async {
@@ -131,6 +179,7 @@ class LiveTripTracker extends ChangeNotifier {
       await _set(next);
     }
     await _applyWakelock();
+    _maybeSwitchProfile();
   }
 
   Future<TripLog?> complete() async {
@@ -156,6 +205,34 @@ class LiveTripTracker extends ChangeNotifier {
     notifyListeners();
     await WakelockPlus.disable();
     return done;
+  }
+
+  /// Cancels the ongoing trip: the keep-alive isolate applies the
+  /// cancel to its copy first (so its onDestroy persist cannot
+  /// resurrect a tracking log), then the foreground service stops.
+  Future<TripLog?> cancel() async {
+    final current = log;
+    if (current == null) return null;
+    TripLog? cancelled;
+    if (_keepAlive) {
+      _completeWait = Completer<TripLog?>();
+      TripKeepAlive.send({'cmd': 'cancel'});
+      cancelled = await _completeWait!.future.timeout(
+        const Duration(seconds: 4),
+        onTimeout: () => null,
+      );
+      _completeWait = null;
+      await TripKeepAlive.stop();
+      _keepAlive = false;
+    }
+    cancelled ??= TripEngine.cancel(log ?? current, DateTime.now());
+    await _set(cancelled);
+    await stopStream();
+    await LiveShare.instance.stop();
+    log = cancelled;
+    notifyListeners();
+    await WakelockPlus.disable();
+    return cancelled;
   }
 
   /// Applies server-sync fields (server id, sync state, end place) that
@@ -254,10 +331,48 @@ class LiveTripTracker extends ChangeNotifier {
     await _applyWakelock();
   }
 
+  GpsProfile _desiredProfile() {
+    final current = log;
+    if (current == null) return GpsProfile.slow;
+    final stillSince = current.stillSince;
+    return TripTrackingPolicy.profileFor(
+      status: current.status,
+      mode: current.mode,
+      speedMps: currentSpeedMps,
+      stillFor: stillSince == null
+          ? null
+          : DateTime.now().difference(stillSince),
+    );
+  }
+
+  void _maybeSwitchProfile() {
+    if (_keepAlive || _switchingProfile || _sub == null) return;
+    if (log == null || !log!.hasStarted) return;
+    final next = _desiredProfile();
+    if (!TripTrackingPolicy.shouldSwitch(
+      current: _profile,
+      next: next,
+      lastSwitchAt: _profileSince,
+      now: DateTime.now(),
+    )) {
+      return;
+    }
+    _switchingProfile = true;
+    unawaited(_listen().whenComplete(() => _switchingProfile = false));
+  }
+
   Future<void> _listen() async {
+    // Profile re-subscription must not leak the previous GPS stream
+    // (Codex P2 on #23): cancel it before overwriting _sub.
+    await _sub?.cancel();
+    _sub = null;
     try {
       await _location.ensurePermission();
-      _sub = _location.watchTrip().listen(
+      _profile = _desiredProfile();
+      _profileSince = DateTime.now();
+      _sub = _location
+          .watchTrip(profile: _profile, mode: log?.mode ?? TransportMode.car)
+          .listen(
         _onPosition,
         onError: (Object err) {
           error = err.toString().replaceFirst('Exception: ', '');
@@ -303,6 +418,7 @@ class LiveTripTracker extends ChangeNotifier {
     } else {
       _schedulePersist();
     }
+    _maybeSwitchProfile();
   }
 
   void _onKeepAlive(Object data) {

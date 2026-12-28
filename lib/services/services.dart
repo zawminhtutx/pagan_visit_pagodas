@@ -23,6 +23,7 @@ export 'trip_media_store.dart';
 export 'video_trim.dart';
 export 'trip_replay.dart';
 export 'trip_moment_sync.dart';
+export 'trip_tracking_policy.dart';
 export 'clips_signal.dart';
 export 'trip_summary.dart';
 export 'recommended_places.dart';

@@ -863,7 +863,11 @@ class _TimelineTile extends StatelessWidget {
     final subtitle = [
       if (coord != null) coord,
       if (showSyncPending && item.syncPending && item.relativePath.isNotEmpty)
-        context.l10n.tripSyncPending,
+        item.syncError == 'tooLarge'
+            ? context.l10n.mediaTooLarge
+            : item.isSyncBlocked
+            ? context.l10n.mediaSyncBlocked
+            : context.l10n.tripSyncPending,
     ].join('  •  ');
     return ListTile(
       leading: ClipRRect(

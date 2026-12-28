@@ -669,21 +669,37 @@ class ApiClient {
     final request = http.MultipartRequest('POST', uri);
     request.headers.addAll(_headers());
     request.fields.addAll(moment.toServerFields());
+    // Keep the real extension: a gallery .mov sent as moment.mp4 can
+    // be rejected/misread by the server's type detection.
+    final dot = filePath.lastIndexOf('.');
+    final ext = dot >= 0 ? filePath.substring(dot + 1).toLowerCase() : '';
+    final safeExt = RegExp(r'^[a-z0-9]{2,5}$').hasMatch(ext)
+        ? ext
+        : (moment.isVideo ? 'mp4' : 'jpg');
     request.files.add(
       await http.MultipartFile.fromPath(
         'file',
         filePath,
-        filename: moment.isVideo ? 'moment.mp4' : 'moment.jpg',
+        filename: 'moment.$safeExt',
         contentType: MediaType(
           moment.isVideo ? 'video' : 'image',
-          moment.isVideo ? 'mp4' : 'jpeg',
+          switch (safeExt) {
+            'jpg' || 'jpeg' => 'jpeg',
+            'mov' => 'quicktime',
+            _ => safeExt,
+          },
         ),
       ),
     );
     late http.Response response;
     try {
+      // Timeout scales with file size (~100 KB/s floor, so a 40 MiB
+      // video on a slow link gets ~7 min instead of dying at 3 min
+      // and restarting from zero on every retry).
+      final sizeMb = (moment.sizeBytes ?? 0) / (1024 * 1024);
+      final timeoutSec = (60 + sizeMb * 10).clamp(180, 600).round();
       final streamed = await request.send().timeout(
-        const Duration(seconds: 180),
+        Duration(seconds: timeoutSec),
       );
       response = await http.Response.fromStream(streamed);
     } catch (_) {

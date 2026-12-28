@@ -1161,4 +1161,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedbackStatusRejected => 'Closed';
+
+  @override
+  String get notificationsSectionTitle => 'Notifications';
+
+  @override
+  String get pushNotificationsTitle => 'Push notifications';
+
+  @override
+  String get pushNotificationsSubtitle => 'Get notified about friend requests, shared places and trip activity.';
+
+  @override
+  String get pushPermissionDenied => 'Notifications are turned off for this app. Allow them in your phone Settings, then try again.';
+
+  @override
+  String get pushUnavailable => 'Push notifications are not set up in this build yet.';
+
+  @override
+  String get pushNotificationTitle => 'New notification';
+
+  @override
+  String friendsAccepted(String name) => '$name is now your friend.';
 }

@@ -378,5 +378,12 @@
   "recommendedLoadError": "Could not load recommended places. Check your connection and try again.",
   "whyVisit": "Why visit",
   "beautyDescription": "Beauty",
-  "aboutThisPlace": "About this place"
+  "aboutThisPlace": "About this place",
+  "backgroundTrackingNote": "Recording continues in the background. Allow location \"Always\" so it also survives closing the app.",
+  "mediaPendingCount": "{count} photos/videos waiting to upload",
+  "@mediaPendingCount": {"placeholders": {"count": {"type": "int"}}},
+  "mediaUploading": "Uploading…",
+  "mediaSyncBlocked": "Could not upload. It stays on this phone.",
+  "mediaTooLarge": "Too large to upload (over 40 MB). It stays on this phone.",
+  "mediaQueuedNote": "Saved on this phone. It will upload when you are back online."
 }

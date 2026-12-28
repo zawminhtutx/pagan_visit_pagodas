@@ -1582,6 +1582,41 @@ Use “Add a city” below to add one yourself.'**
   /// In en, this message translates to:
   /// **'About this place'**
   String get aboutThisPlace;
+  /// No description provided for @{backgroundTrackingNote}.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording continues in the background. Allow location "Always" so it also survives closing the app.'**
+  String get backgroundTrackingNote;
+
+  /// No description provided for @{mediaPendingCount}.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} photos/videos waiting to upload'**
+  String mediaPendingCount(int count);
+
+  /// No description provided for @{mediaUploading}.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading…'**
+  String get mediaUploading;
+
+  /// No description provided for @{mediaSyncBlocked}.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not upload. It stays on this phone.'**
+  String get mediaSyncBlocked;
+
+  /// No description provided for @{mediaTooLarge}.
+  ///
+  /// In en, this message translates to:
+  /// **'Too large to upload (over 40 MB). It stays on this phone.'**
+  String get mediaTooLarge;
+
+  /// No description provided for @{mediaQueuedNote}.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this phone. It will upload when you are back online.'**
+  String get mediaQueuedNote;
 }
 
 

@@ -246,5 +246,12 @@
   "recommendedLoadError": "အကြံပြုနေရာများ မရသေးပါ။ အင်တာနက်ကို စစ်ပြီး ထပ်စမ်းကြည့်ပါ။",
   "whyVisit": "ဘာကြောင့် သွားသင့်သလဲ",
   "beautyDescription": "အလှအပ",
-  "aboutThisPlace": "ဤနေရာအကြောင်း"
+  "aboutThisPlace": "ဤနေရာအကြောင်း",
+  "backgroundTrackingNote": "နောက်ခံတွင်လည်း မှတ်တမ်းတင်နေပါသည်။ App ပိတ်လိုက်လျှင်လည်း ဆက်မှတ်နိုင်ရန် Location ကို Always ခွင့်ပြုပါ။",
+  "mediaPendingCount": "ဓာတ်ပုံ/ဗီဒီယို {count} ခု တင်ရန် စောင့်နေသည်",
+  "@mediaPendingCount": {"placeholders": {"count": {"type": "int"}}},
+  "mediaUploading": "တင်နေသည်…",
+  "mediaSyncBlocked": "တင်မရပါ။ ဒီဖုန်းထဲမှာပဲ ရှိနေမည်။",
+  "mediaTooLarge": "ဖိုင်ကြီးလွန်း၍ တင်မရပါ (40 MB ကျော်)။ ဒီဖုန်းထဲမှာပဲ ရှိနေမည်။",
+  "mediaQueuedNote": "ဒီဖုန်းထဲ သိမ်းထားပြီ။ အင်တာနက် ရသောအခါ အလိုအလျောက် တင်မည်။"
 }

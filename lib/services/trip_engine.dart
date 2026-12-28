@@ -59,7 +59,13 @@ class TripEngine {
     if (log.status == TripStatus.tracking) {
       if (stationary) {
         if (!autoPause) {
-          return log.copyWith(lastAt: sample.at, clearStillSince: true);
+          // Keep stillSince so the stationary GPS profile (60 s) is
+          // reachable with auto-pause off (Codex P2 on #23); the trip
+          // itself stays tracking.
+          return log.copyWith(
+            lastAt: sample.at,
+            stillSince: log.stillSince ?? sample.at,
+          );
         }
         final stillSince = log.stillSince ?? sample.at;
         var next = log.copyWith(stillSince: stillSince, lastAt: sample.at);

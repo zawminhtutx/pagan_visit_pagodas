@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bagan_pilgrimage/models/trip_log.dart';
@@ -8,13 +11,37 @@ import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/live_trip_tracker.dart';
 import 'package:bagan_pilgrimage/services/trip_media_store.dart';
 
-/// Local-first sync for trip photo/video moments, following the same
-/// pattern as FreeTripService: capturing/attaching/deleting always
-/// succeeds locally first; when the user is logged in and the trip has
-/// a server id, moments upload to `POST /trips/:id/media` and server
-/// moments merge back via GET. Anything that fails stays queued
-/// ([TripMedia.syncPending], or a delete tombstone below) and retries
-/// from JourneySync, trip detail open, and after each capture.
+/// Local-first offline queue for trip photo/video moments.
+///
+/// Capturing/attaching/deleting always succeeds locally first. When
+/// the user is logged in and the trip has a server id, queued
+/// moments ([TripMedia.syncPending]) upload to
+/// `POST /trips/:id/media` with the local id as `clientId`, so a
+/// retry after a lost response is idempotent on the server (unique
+/// `(tripId, clientId)`, backend PR #11) and never duplicates.
+///
+/// Queue behaviour:
+/// - The queue is the persisted trip log itself (syncPending +
+///   attempts + next-retry time + last error per moment), so it
+///   survives app restart / phone reboot with no extra store.
+/// - Transient failures (offline, timeout, 401/408/429, 5xx) retry
+///   with exponential backoff: 30 s, 1 m, 2 m, 4 m ... capped at
+///   30 m, plus jitter. A timer wakes the queue when the next retry
+///   is due; connectivity returning, app resume, capture and trip
+///   detail opening also kick it (via JourneySync / call sites).
+/// - Permanent failures stop auto-retrying instead of looping
+///   forever: file over the server's 40 MiB cap, local file missing,
+///   or a 4xx rejection (400/403/404/413/422...). The moment stays
+///   on-device for replay, is flagged [TripMedia.isSyncBlocked],
+///   and the UI shows it; a manual Retry clears the block and tries
+///   once more (e.g. after a plan upgrade lifts a 403 limit).
+/// - Uploads run one at a time, oldest first, so a big video does
+///   not starve photos behind parallel uploads on a slow link.
+///   There is no client-side video compression (no transcoder
+///   package in the app): capture is capped at 60 s and photos are
+///   picked at 1920 px / quality 85, and anything still over the
+///   server cap is kept local-only with a visible note rather than
+///   failing silently. See docs/background-tracking-offline-queue.md.
 ///
 /// Route trips have no server trip id (they publish through the post
 /// flow instead), so their moments stay on-device and replay locally.
@@ -22,7 +49,59 @@ class TripMomentSync {
   TripMomentSync._();
 
   static const _pendingDeletesKey = 'trip_moment_pending_deletes';
+
+  /// Server multipart cap for trip media (backend PR #11). Checked
+  /// locally so an oversized video is flagged immediately instead of
+  /// uploading for minutes and then getting a 413.
+  static const maxUploadBytes = 40 * 1024 * 1024;
+
   static bool _syncing = false;
+  static Timer? _retryTimer;
+  static final _random = math.Random();
+
+  /// Total queued moments across all trips, for pending badges.
+  /// Refreshed after every queue change; UI listens to this.
+  static final ValueNotifier<int> pendingCount = ValueNotifier<int>(0);
+
+  /// Moment ids uploading right now (at most one in practice).
+  static final ValueNotifier<Set<String>> uploadingIds =
+      ValueNotifier<Set<String>>(const {});
+
+  /// Exponential backoff for the [attempt]-th failure (1-based):
+  /// 30 s doubling to a 30 min cap. Pure, for tests; jitter is
+  /// added by the caller so devices do not retry in lockstep.
+  static Duration backoffForAttempt(int attempt) {
+    final exponent = (attempt - 1).clamp(0, 6);
+    final seconds = math.min(30 * (1 << exponent), 30 * 60);
+    return Duration(seconds: seconds);
+  }
+
+  /// Whether an HTTP status is worth retrying automatically.
+  /// 401 (token may refresh on next login), 408 and 429 are
+  /// transient; other 4xx mean the server will keep saying no.
+  static bool isTransientStatus(int? statusCode) {
+    if (statusCode == null) return true; // network / timeout
+    if (statusCode == 401 || statusCode == 408 || statusCode == 429) {
+      return true;
+    }
+    return statusCode >= 500;
+  }
+
+  /// Short persisted error code for a failed upload. Permanent 4xx
+  /// keep their status (`http413`) so [TripMedia.isSyncBlocked]
+  /// recognises them; transient failures use words so they never
+  /// look blocked.
+  static String errorCodeFor(Object error) {
+    if (error is ApiException) {
+      final status = error.statusCode;
+      if (status == null) return 'network';
+      if (status == 401) return 'auth';
+      if (status == 429) return 'rateLimited';
+      if (status >= 500) return 'server';
+      return 'http$status';
+    }
+    return 'network';
+  }
 
   /// Merges server moments into the local list. Matching is by
   /// clientId (local id) first, then server id. Local files are never
@@ -78,31 +157,30 @@ class TripMomentSync {
       ApiClient.instance.isLoggedIn && log.serverTripId.isNotEmpty;
 
   /// Uploads queued moments for one trip, then pulls the server list
-  /// and merges it in. Returns the latest stored log (updated when
-  /// anything changed). Never throws: offline / backend-not-ready just
-  /// leaves the queue for next time.
-  static Future<TripLog> syncTrip(TripLog log, JourneyStore store) async {
+  /// and merges it in. Returns the latest stored log. Never throws:
+  /// offline / backend-not-ready just leaves the queue for next time.
+  ///
+  /// Unless [force] (manual Retry), moments still inside their
+  /// backoff window or blocked are skipped. [force] also clears a
+  /// blocked flag for one more attempt.
+  static Future<TripLog> syncTrip(
+    TripLog log,
+    JourneyStore store, {
+    bool force = false,
+  }) async {
     if (!_canSync(log)) return log;
     var current = await _latest(store, log);
+    final now = DateTime.now();
     // Upload first so the GET below already includes our moments.
+    // Timeline order = oldest first.
     for (final moment in current.timeline) {
       if (!moment.syncPending || moment.relativePath.isEmpty) continue;
-      try {
-        final file = await TripMediaStore.resolve(moment.relativePath);
-        if (!await file.exists()) continue;
-        final uploaded = await ApiClient.instance.uploadTripMoment(
-          serverTripId: current.serverTripId,
-          moment: moment,
-          filePath: file.path,
-        );
-        current = await _storeMedia(
-          store,
-          current.id,
-          mergeMoments(current.media, [uploaded]),
-        );
-      } catch (_) {
-        // Stay queued; try the next moment / next sync round.
+      if (!force) {
+        if (moment.isSyncBlocked) continue;
+        final due = moment.syncNextRetryAt;
+        if (due != null && due.isAfter(now)) continue;
       }
+      current = await _uploadOne(store, current, moment, force: force);
     }
     try {
       // Flush queued deletes first, then keep any still-pending
@@ -131,7 +209,75 @@ class TripMomentSync {
     } catch (_) {
       // Backend may not have the endpoint yet; local replay is fine.
     }
+    await refreshPendingCount();
+    _scheduleNextRetry();
     return current;
+  }
+
+  /// One upload attempt with queue bookkeeping persisted either way.
+  static Future<TripLog> _uploadOne(
+    JourneyStore store,
+    TripLog current,
+    TripMedia moment, {
+    required bool force,
+  }) async {
+    Future<TripLog> record(TripMedia updated) => _storeMedia(store, current.id, [
+      for (final item in current.media)
+        if (item.id == updated.id) updated else item,
+    ]);
+
+    final file = await TripMediaStore.resolve(moment.relativePath);
+    if (!await file.exists()) {
+      return record(
+        moment.copyWith(syncError: 'missingFile', clearSyncNextRetryAt: true),
+      );
+    }
+    final size = await file.length();
+    if (size > maxUploadBytes) {
+      // Kept local-only: replay still works on this phone, the UI
+      // flags it, and no bandwidth is wasted on a certain 413.
+      return record(
+        moment.copyWith(
+          sizeBytes: size,
+          syncError: 'tooLarge',
+          clearSyncNextRetryAt: true,
+        ),
+      );
+    }
+    uploadingIds.value = {...uploadingIds.value, moment.id};
+    try {
+      final uploaded = await ApiClient.instance.uploadTripMoment(
+        serverTripId: current.serverTripId,
+        moment: moment.copyWith(sizeBytes: size),
+        filePath: file.path,
+      );
+      return await _storeMedia(
+        store,
+        current.id,
+        mergeMoments(current.media, [uploaded]),
+      );
+    } catch (error) {
+      final attempts = (force ? 0 : moment.syncAttempts) + 1;
+      final code = errorCodeFor(error);
+      final transient =
+          error is! ApiException || isTransientStatus(error.statusCode);
+      return record(
+        moment.copyWith(
+          sizeBytes: size,
+          syncAttempts: attempts,
+          syncError: code,
+          syncNextRetryAt: transient
+              ? DateTime.now().add(
+                  backoffForAttempt(attempts) +
+                      Duration(seconds: _random.nextInt(10)),
+                )
+              : null,
+          clearSyncNextRetryAt: !transient,
+        ),
+      );
+    } finally {
+      uploadingIds.value = {...uploadingIds.value}..remove(moment.id);
+    }
   }
 
   /// Fire-and-forget [syncTrip] for capture/detail call sites.
@@ -140,12 +286,32 @@ class TripMomentSync {
     unawaited(syncTrip(log, store).catchError((_) => log));
   }
 
+  /// Manual retry from the pending badge: ignores backoff and
+  /// blocked flags once, across every trip.
+  static Future<void> retryNow() => retryPending(force: true);
+
   /// Retries queued uploads across all cities plus queued deletes.
   /// Called from JourneySync after FreeTripService.retryPending, so a
   /// trip whose start just synced gets its moments uploaded in the
-  /// same round.
-  static Future<void> retryPending() async {
+  /// same round; also from the backoff timer when a retry comes due.
+  static Future<void> retryPending({bool force = false}) async {
     if (_syncing || !ApiClient.instance.isLoggedIn) return;
+    if (!force) {
+      // Known-offline attempts only burn backoff steps; wait for
+      // connectivity (JourneySync also kicks the queue when it
+      // returns) and re-check in a minute.
+      try {
+        final results = await Connectivity().checkConnectivity();
+        if (results.every((item) => item == ConnectivityResult.none)) {
+          _retryTimer?.cancel();
+          _retryTimer = Timer(
+            const Duration(minutes: 1),
+            () => unawaited(retryPending()),
+          );
+          return;
+        }
+      } catch (_) {}
+    }
     _syncing = true;
     try {
       await _retryDeletes();
@@ -155,14 +321,75 @@ class TripMomentSync {
         for (final log in entry.value.tripLogs) {
           if (log.serverTripId.isEmpty) continue;
           if (!log.media.any((item) => item.syncPending)) continue;
-          await syncTrip(log, store);
+          await syncTrip(log, store, force: force);
         }
       }
     } catch (_) {
       // Local-first: a failed retry just leaves the queue.
     } finally {
       _syncing = false;
+      await refreshPendingCount();
+      _scheduleNextRetry();
     }
+  }
+
+  /// Arms the backoff timer and refreshes the pending badge.
+  /// Called on app start so a queue left by a previous session
+  /// resumes on its own.
+  static void armRetryTimer() {
+    unawaited(refreshPendingCount());
+    _scheduleNextRetry();
+  }
+
+  /// Recounts queued moments for the pending badges. Cheap enough
+  /// (reads the persisted journey) to run after queue changes and
+  /// on app start, so a queue left by a previous session shows up
+  /// immediately.
+  static Future<void> refreshPendingCount() async {
+    try {
+      final app = await JourneyStore.loadApp();
+      var count = 0;
+      for (final journey in app.cities.values) {
+        for (final log in journey.tripLogs) {
+          if (log.serverTripId.isEmpty) continue;
+          count += log.pendingMediaCount;
+        }
+      }
+      if (pendingCount.value != count) pendingCount.value = count;
+    } catch (_) {}
+  }
+
+  /// Arms a one-shot timer for the earliest due retry, so the queue
+  /// drains on its own while the app stays open even if connectivity
+  /// never flaps. Rescheduled after every sync round.
+  static void _scheduleNextRetry() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    unawaited(() async {
+      try {
+        final app = await JourneyStore.loadApp();
+        DateTime? earliest;
+        for (final journey in app.cities.values) {
+          for (final log in journey.tripLogs) {
+            if (log.serverTripId.isEmpty) continue;
+            for (final item in log.media) {
+              if (!item.syncPending || item.isSyncBlocked) continue;
+              final due = item.syncNextRetryAt;
+              if (due == null) continue;
+              if (earliest == null || due.isBefore(earliest)) {
+                earliest = due;
+              }
+            }
+          }
+        }
+        if (earliest == null) return;
+        final wait = earliest.difference(DateTime.now());
+        _retryTimer = Timer(
+          wait.isNegative ? const Duration(seconds: 1) : wait,
+          () => unawaited(retryPending()),
+        );
+      } catch (_) {}
+    }());
   }
 
   /// Removes a moment locally (file + log entry) and queues the server
@@ -193,6 +420,7 @@ class TripMomentSync {
         // server copy behind, it must not fail the user's delete.
       }
     }
+    await refreshPendingCount();
     return next;
   }
 

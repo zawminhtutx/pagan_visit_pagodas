@@ -28,6 +28,19 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>လက်ရှိနေရာမှ ဘုရားသို့ လမ်းညွှန်ရန် တည်နေရာခွင့်ပြုချက် လိုအပ်ပါသည်။</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>ခရီးစဉ် မှတ်တမ်းတင်နေစဉ် app ကို ပိတ်ထားလျှင်လည်း လမ်းကြောင်း ဆက်လက် မှတ်တမ်းတင်နိုင်ရန် Always ခွင့်ပြုချက် လိုအပ်ပါသည်။ ခရီးစဉ် ပြီးဆုံးသည်နှင့် မှတ်တမ်းတင်ခြင်း ရပ်တန့်ပါသည်။</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<!-- Ongoing-trip GPS recording while backgrounded. -->
+		<string>location</string>
+		<!-- flutter_foreground_task background refresh. -->
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.pravera.flutter_foreground_task.refresh</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>ခရီးစဉ်တွင် ဓာတ်ပုံနှင့် ဗီဒီယို ရိုက်ရန် ကင်မရာ လိုအပ်ပါသည်။</string>
 	<key>NSMicrophoneUsageDescription</key>

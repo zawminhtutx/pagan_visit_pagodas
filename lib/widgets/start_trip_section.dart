@@ -251,6 +251,32 @@ class _StartTripSectionState extends State<StartTripSection> {
                 if (log.needsSync) l10n.tripSyncPending,
               ].join('  •  '),
             ),
+            if (log.pendingMediaCount > 0) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Icon(
+                    log.blockedMediaCount > 0
+                        ? Icons.cloud_off_outlined
+                        : Icons.cloud_upload_outlined,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      log.blockedMediaCount > 0
+                          ? l10n.mediaSyncBlocked
+                          : l10n.mediaPendingCount(log.pendingMediaCount),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => TripMomentSync.retryNow(),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ],
             if (LiveTripTracker.instance.error != null &&
                 trackerLog?.id == log.id) ...[
               const SizedBox(height: 8),

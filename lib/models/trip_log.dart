@@ -36,6 +36,10 @@ class TripMedia {
     this.remoteUrl = '',
     this.serverId = '',
     this.syncPending = true,
+    this.syncAttempts = 0,
+    this.syncNextRetryAt,
+    this.syncError = '',
+    this.sizeBytes,
   });
 
   factory TripMedia.fromJson(Map<String, dynamic> json) => TripMedia(
@@ -54,6 +58,12 @@ class TripMedia {
     // Media saved before moment sync existed has no flag; treat it as
     // queued so it uploads once its trip has a server id.
     syncPending: json['syncPending'] != false,
+    syncAttempts: (json['syncAttempts'] as num?)?.toInt() ?? 0,
+    syncNextRetryAt: DateTime.tryParse(
+      json['syncNextRetryAt']?.toString() ?? '',
+    )?.toLocal(),
+    syncError: json['syncError']?.toString() ?? '',
+    sizeBytes: (json['sizeBytes'] as num?)?.toInt(),
   );
 
   /// Server moment shape: `{id, clientId, type: photo|video, url,
@@ -112,6 +122,28 @@ class TripMedia {
   /// the trip has a server id; route trips stay local-only.
   final bool syncPending;
 
+  /// Offline-queue bookkeeping, persisted with the trip so the queue
+  /// survives an app restart exactly where it left off:
+  /// [syncAttempts] failed uploads so far, [syncNextRetryAt] the
+  /// earliest automatic retry (exponential backoff, see
+  /// TripMomentSync), [syncError] the last failure as a short code
+  /// ('tooLarge', 'missingFile', 'http413', 'network', ...), and
+  /// [sizeBytes] the local file size when known (checked against the
+  /// server's upload cap before trying).
+  final int syncAttempts;
+  final DateTime? syncNextRetryAt;
+  final String syncError;
+  final int? sizeBytes;
+
+  /// Queued but will not upload without the user changing something
+  /// (file too large for the server, file gone, server rejected it
+  /// permanently). Shown in the UI instead of retrying forever.
+  bool get isSyncBlocked =>
+      syncPending &&
+      (syncError == 'tooLarge' ||
+          syncError == 'missingFile' ||
+          syncError.startsWith('http4'));
+
   bool get hasLocation =>
       latitude != null && longitude != null && latitude != 0 && longitude != 0;
   LatLng? get point => hasLocation ? LatLng(latitude!, longitude!) : null;
@@ -127,6 +159,11 @@ class TripMedia {
     String? remoteUrl,
     String? serverId,
     bool? syncPending,
+    int? syncAttempts,
+    DateTime? syncNextRetryAt,
+    bool clearSyncNextRetryAt = false,
+    String? syncError,
+    int? sizeBytes,
   }) => TripMedia(
     id: id,
     kind: kind,
@@ -139,6 +176,12 @@ class TripMedia {
     remoteUrl: remoteUrl ?? this.remoteUrl,
     serverId: serverId ?? this.serverId,
     syncPending: syncPending ?? this.syncPending,
+    syncAttempts: syncAttempts ?? this.syncAttempts,
+    syncNextRetryAt: clearSyncNextRetryAt
+        ? null
+        : syncNextRetryAt ?? this.syncNextRetryAt,
+    syncError: syncError ?? this.syncError,
+    sizeBytes: sizeBytes ?? this.sizeBytes,
   );
 
   /// Fills server-known fields from [server] without losing the local
@@ -151,6 +194,9 @@ class TripMedia {
     remoteUrl: server.remoteUrl.isNotEmpty ? server.remoteUrl : remoteUrl,
     serverId: server.serverId.isNotEmpty ? server.serverId : serverId,
     syncPending: false,
+    syncAttempts: 0,
+    clearSyncNextRetryAt: true,
+    syncError: '',
   );
 
   Map<String, dynamic> toJson() => {
@@ -165,6 +211,10 @@ class TripMedia {
     'remoteUrl': remoteUrl,
     'serverId': serverId,
     'syncPending': syncPending,
+    'syncAttempts': syncAttempts,
+    'syncNextRetryAt': syncNextRetryAt?.toUtc().toIso8601String(),
+    'syncError': syncError,
+    'sizeBytes': sizeBytes,
   };
 
   /// Metadata fields for `POST /trips/:id/media` (sent as multipart
@@ -413,6 +463,14 @@ class TripLog {
       ? LatLng(lastLatitude!, lastLongitude!)
       : null;
 
+  /// Moments still waiting to upload (offline queue), and how many
+  /// of those are blocked until the user acts. Drives the pending
+  /// badges in tracking / ongoing-trip / detail UI.
+  int get pendingMediaCount =>
+      media.where((item) => item.syncPending && item.relativePath.isNotEmpty).length;
+  int get blockedMediaCount =>
+      media.where((item) => item.isSyncBlocked).length;
+
   List<TripMedia> get timeline {
     final items = [...media]
       ..sort((a, b) => a.capturedAt.compareTo(b.capturedAt));
@@ -523,6 +581,19 @@ class TripLog {
         if (stored != null && stored.isSynced && !item.isSynced) {
           changed = true;
           mergedMedia.add(item.mergedWithServer(stored));
+        } else if (stored != null &&
+            stored.syncAttempts > item.syncAttempts) {
+          // Keep the queue's backoff state: a stale copy persisting
+          // must not reset the retry clock and hammer the server.
+          changed = true;
+          mergedMedia.add(
+            item.copyWith(
+              syncAttempts: stored.syncAttempts,
+              syncNextRetryAt: stored.syncNextRetryAt,
+              syncError: stored.syncError,
+              sizeBytes: stored.sizeBytes,
+            ),
+          );
         } else {
           mergedMedia.add(item);
         }

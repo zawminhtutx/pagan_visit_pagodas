@@ -117,7 +117,10 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
       final picked = video
           ? await _picker.pickVideo(
               source: ImageSource.camera,
-              maxDuration: const Duration(minutes: 5),
+              // Moments replay capped at ~20 s and upload over
+              // mobile data; 60 s keeps files well under the
+              // server's 40 MiB cap on most phones.
+              maxDuration: const Duration(seconds: 60),
             )
           : await _picker.pickImage(
               source: ImageSource.camera,
@@ -194,6 +197,11 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
       extension: _extensionFor(picked, video: video),
     );
     final here = log.lastPoint;
+    var sizeBytes = 0;
+    try {
+      sizeBytes = await File(picked.path).length();
+    } catch (_) {}
+    final tooLarge = sizeBytes > TripMomentSync.maxUploadBytes;
     await _tracker.addMedia(
       TripMedia(
         id: 'media-${DateTime.now().microsecondsSinceEpoch}',
@@ -203,6 +211,10 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
         latitude: here?.latitude,
         longitude: here?.longitude,
         durationSec: video ? await _probeDurationSec(picked.path) : null,
+        sizeBytes: sizeBytes > 0 ? sizeBytes : null,
+        // Over the server cap: kept for local replay, flagged now
+        // instead of failing after a long upload attempt.
+        syncError: tooLarge ? 'tooLarge' : '',
       ),
     );
     final updated = _tracker.log;
@@ -213,9 +225,21 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
       );
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(context.l10n.momentAdded)));
+    final queued =
+        updated != null &&
+        updated.serverTripId.isNotEmpty &&
+        ApiClient.instance.isLoggedIn;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          tooLarge
+              ? context.l10n.mediaTooLarge
+              : queued
+              ? '${context.l10n.momentAdded} ${context.l10n.mediaQueuedNote}'
+              : context.l10n.momentAdded,
+        ),
+      ),
+    );
   }
 
   /// Video length for the replay cap / server field; null when the
@@ -528,6 +552,53 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(_tracker.error!),
+              ),
+            ),
+          // Degraded background tracking: recording continues, but
+          // without Always it may not survive closing the app.
+          if (log.hasStarted &&
+              _tracker.backgroundAccess ==
+                  BackgroundLocationAccess.whileInUse)
+            MaterialBanner(
+              content: Text(context.l10n.backgroundTrackingNote),
+              leading: const Icon(Icons.location_on_outlined),
+              actions: [
+                TextButton(
+                  onPressed: () => _tracker.requestBackgroundAccess(),
+                  child: const Text('Allow'),
+                ),
+              ],
+            ),
+          // Offline media queue state for this trip.
+          if (log.pendingMediaCount > 0)
+            Material(
+              color: theme.colorScheme.surfaceContainerHighest,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+                child: Row(
+                  children: [
+                    Icon(
+                      log.blockedMediaCount > 0
+                          ? Icons.cloud_off_outlined
+                          : Icons.cloud_upload_outlined,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        log.blockedMediaCount > 0
+                            ? context.l10n.mediaSyncBlocked
+                            : context.l10n.mediaPendingCount(
+                                log.pendingMediaCount,
+                              ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => TripMomentSync.retryNow(),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
               ),
             ),
           Padding(
@@ -920,6 +991,19 @@ class _MediaChip extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (item.syncPending && item.relativePath.isNotEmpty)
+                    Positioned(
+                      right: 4,
+                      top: 4,
+                      child: Icon(
+                        item.isSyncBlocked
+                            ? Icons.cloud_off
+                            : Icons.cloud_upload_outlined,
+                        color: Colors.white,
+                        size: 16,
+                        shadows: const [Shadow(blurRadius: 4)],
+                      ),
+                    ),
                 ],
               ),
             ),

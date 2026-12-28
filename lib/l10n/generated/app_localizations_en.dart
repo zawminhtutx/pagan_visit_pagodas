@@ -735,4 +735,30 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get clipPrivateNote => 'Only you can see this clip.';
 
+  @override
+
+  String get backgroundTrackingNote => 'Recording continues in the background. Allow location "Always" so it also survives closing the app.';
+
+  @override
+
+  String mediaPendingCount(int count) {
+    return '$count photos/videos waiting to upload';
+  }
+
+  @override
+
+  String get mediaUploading => 'Uploading…';
+
+  @override
+
+  String get mediaSyncBlocked => 'Could not upload. It stays on this phone.';
+
+  @override
+
+  String get mediaTooLarge => 'Too large to upload (over 40 MB). It stays on this phone.';
+
+  @override
+
+  String get mediaQueuedNote => 'Saved on this phone. It will upload when you are back online.';
+
 }

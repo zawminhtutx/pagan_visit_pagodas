@@ -735,4 +735,30 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get clipPrivateNote => 'သင်တစ်ယောက်သာ မြင်ရသည်။';
 
+  @override
+
+  String get backgroundTrackingNote => 'နောက်ခံတွင်လည်း မှတ်တမ်းတင်နေပါသည်။ App ပိတ်လိုက်လျှင်လည်း ဆက်မှတ်နိုင်ရန် Location ကို Always ခွင့်ပြုပါ။';
+
+  @override
+
+  String mediaPendingCount(int count) {
+    return 'ဓာတ်ပုံ/ဗီဒီယို $count ခု တင်ရန် စောင့်နေသည်';
+  }
+
+  @override
+
+  String get mediaUploading => 'တင်နေသည်…';
+
+  @override
+
+  String get mediaSyncBlocked => 'တင်မရပါ။ ဒီဖုန်းထဲမှာပဲ ရှိနေမည်။';
+
+  @override
+
+  String get mediaTooLarge => 'ဖိုင်ကြီးလွန်း၍ တင်မရပါ (40 MB ကျော်)။ ဒီဖုန်းထဲမှာပဲ ရှိနေမည်။';
+
+  @override
+
+  String get mediaQueuedNote => 'ဒီဖုန်းထဲ သိမ်းထားပြီ။ အင်တာနက် ရသောအခါ အလိုအလျောက် တင်မည်။';
+
 }

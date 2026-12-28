@@ -225,5 +225,12 @@
   "clipDeleteConfirmMessage": "Clip သည် Clips မှ ပျောက်သွားမည်။ သင့်ခရီးနှင့် ပြန်ကြည့်မှုက ခရီးမှတ်တမ်းမှာ ကျန်နေမည်။",
   "clipDeleted": "Clip ဖျက်ပြီးပါပြီ။",
   "clipDeleteFailed": "Clip ကို ဖျက်မရပါ။ အင်တာနက် ရသောအခါ ထပ်ကြိုးစားပါ။",
-  "clipPrivateNote": "သင်တစ်ယောက်သာ မြင်ရသည်။"
+  "clipPrivateNote": "သင်တစ်ယောက်သာ မြင်ရသည်။",
+  "backgroundTrackingNote": "နောက်ခံတွင်လည်း မှတ်တမ်းတင်နေပါသည်။ App ပိတ်လိုက်လျှင်လည်း ဆက်မှတ်နိုင်ရန် Location ကို Always ခွင့်ပြုပါ။",
+  "mediaPendingCount": "ဓာတ်ပုံ/ဗီဒီယို {count} ခု တင်ရန် စောင့်နေသည်",
+  "@mediaPendingCount": {"placeholders": {"count": {"type": "int"}}},
+  "mediaUploading": "တင်နေသည်…",
+  "mediaSyncBlocked": "တင်မရပါ။ ဒီဖုန်းထဲမှာပဲ ရှိနေမည်။",
+  "mediaTooLarge": "ဖိုင်ကြီးလွန်း၍ တင်မရပါ (40 MB ကျော်)။ ဒီဖုန်းထဲမှာပဲ ရှိနေမည်။",
+  "mediaQueuedNote": "ဒီဖုန်းထဲ သိမ်းထားပြီ။ အင်တာနက် ရသောအခါ အလိုအလျောက် တင်မည်။"
 }

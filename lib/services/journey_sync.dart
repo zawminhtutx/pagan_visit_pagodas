@@ -31,6 +31,9 @@ class JourneySync extends ChangeNotifier with WidgetsBindingObserver {
 
   static Future<void> start() async {
     WidgetsBinding.instance.addObserver(instance);
+    // Offline media queue left by a previous session: show the
+    // pending badge and resume its backoff timer immediately.
+    TripMomentSync.armRetryTimer();
     await _refreshConnectivity();
     _connectivity?.cancel();
     _connectivity = Connectivity().onConnectivityChanged.listen((results) {

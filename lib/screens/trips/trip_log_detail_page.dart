@@ -472,7 +472,7 @@ class _TimelineTile extends StatelessWidget {
       ),
       subtitle: Text(
         showSyncPending && item.syncPending && item.relativePath.isNotEmpty
-            ? '$coord  •  ${context.l10n.tripSyncPending}'
+            ? '$coord  •  ${item.syncError == 'tooLarge' ? context.l10n.mediaTooLarge : item.isSyncBlocked ? context.l10n.mediaSyncBlocked : context.l10n.tripSyncPending}'
             : coord,
       ),
       trailing: IconButton(

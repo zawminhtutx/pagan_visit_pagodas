@@ -362,7 +362,12 @@ class RecommendedPlace {
         descriptionText(isMy: isMy),
     ].join('\n\n'),
     kind: PlaceKind.fromId(kind),
-    cityId: catalogCityId.isNotEmpty ? catalogCityId : cityId,
+    // Journey marks are keyed by catalog city id (`yangon`), while this
+    // dataset may only carry `city-yangon`; normalize so want-to-go /
+    // visited marks land in the same journey the Explore tabs read.
+    cityId: catalogCityId.isNotEmpty
+        ? catalogCityId
+        : (cityId.startsWith('city-') ? cityId.substring(5) : cityId),
     clientId: 'recommended-$id',
   );
 }

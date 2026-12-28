@@ -8,6 +8,7 @@ import 'package:bagan_pilgrimage/screens/explore/place_filter.dart';
 import 'package:bagan_pilgrimage/screens/explore/recommended_place_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/location_service.dart';
 import 'package:bagan_pilgrimage/services/recommended_places.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
@@ -99,10 +100,19 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
   bool _needsLogin = false;
   Object? _error;
 
+  /// Want-to-go / visited marks per city. Explore only hands us the
+  /// selected city's journey, but recommended cards can belong to any
+  /// city (All cities, another country), so marks are read for every
+  /// city here — otherwise a mark made on a card would never show in
+  /// the သွားချင်သည် / ရောက်ပြီး tabs.
+  Map<String, UserJourney> _journeys = const {};
+  final Set<String> _toggling = {};
+
   @override
   void initState() {
     super.initState();
     _cityId = widget.selectedCityId;
+    _loadJourneys();
     if (ApiClient.instance.isLoggedIn) {
       _load();
     } else {
@@ -129,7 +139,74 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
       // the new country.
       if (!_cityInSelectedCountry(_cityId)) _cityId = '';
     }
+    if (oldWidget.journey != widget.journey) _loadJourneys();
     _reconcileAuth();
+  }
+
+  Future<void> _loadJourneys() async {
+    try {
+      final app = await JourneyStore.loadApp();
+      if (mounted) setState(() => _journeys = app.cities);
+    } catch (_) {
+      // Marks just stay as the parent journey shows them.
+    }
+  }
+
+  /// Journey holding [place]'s marks: its own city's, falling back to
+  /// the parent (selected-city) journey and to a legacy `city-…` key.
+  UserJourney? _journeyFor(Pagoda place) {
+    final own =
+        _journeys[place.cityId] ?? _journeys['city-${place.cityId}'];
+    if (own != null) return own;
+    // Parent journey is the selected city's only; never let its marks
+    // leak onto another city's card with a colliding id.
+    final selected = widget.selectedCityId.startsWith('city-')
+        ? widget.selectedCityId.substring(5)
+        : widget.selectedCityId;
+    return place.cityId == selected ? widget.journey : null;
+  }
+
+  bool _wantToGo(Pagoda place) =>
+      placeMatchesState(place, _journeyFor(place), PlaceStateFilter.wantToGo);
+
+  bool _visited(Pagoda place) =>
+      placeMatchesState(place, _journeyFor(place), PlaceStateFilter.visited);
+
+  /// Toggle သွားချင်သည် / ရောက်ပြီး on a card. Local-first through
+  /// [JourneyStore], which pushes the place state to the server (and
+  /// bulk sync reconciles offline), exactly like place detail.
+  Future<void> _toggleMark(Pagoda place, {required bool visited}) async {
+    final key = '${place.id}|${visited ? 'visited' : 'want'}';
+    if (_toggling.contains(key)) return;
+    _toggling.add(key);
+    try {
+      final store = JourneyStore(
+        place.cityId.isEmpty ? null : place.cityId,
+      );
+      final current = await store.load();
+      final sharedPlaceId = place.isShared ? place.id : '';
+      final updated = visited
+          ? await store.toggleVisited(
+              current,
+              place.id,
+              sharedPlaceId: sharedPlaceId,
+            )
+          : await store.toggleFavorite(
+              current,
+              place.id,
+              sharedPlaceId: sharedPlaceId,
+            );
+      if (!mounted) return;
+      setState(() {
+        _journeys = {..._journeys, store.cityId: updated};
+      });
+      // Keep Explore's selected-city journey in step too.
+      widget.onPlaceReturned?.call();
+    } catch (_) {
+      // Local store failure: leave the card as it was.
+    } finally {
+      _toggling.remove(key);
+    }
   }
 
   String get _countryId => widget.selectedCountryId.trim().toLowerCase();
@@ -299,7 +376,7 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
       for (final item in items)
         if (placeMatchesFilters(
           item.place,
-          journey: widget.journey,
+          journey: _journeyFor(item.place),
           state: widget.stateFilter,
           kind: widget.kindFilter,
         ))
@@ -525,16 +602,11 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
               ? null
               : _data?.citiesById[item.recommended!.cityId],
           isMy: _isMy,
-          wantToGo: placeMatchesState(
-            item.place,
-            widget.journey,
-            PlaceStateFilter.wantToGo,
-          ),
-          visited: placeMatchesState(
-            item.place,
-            widget.journey,
-            PlaceStateFilter.visited,
-          ),
+          wantToGo: _wantToGo(item.place),
+          visited: _visited(item.place),
+          onToggleWantToGo: () =>
+              _toggleMark(item.place, visited: false),
+          onToggleVisited: () => _toggleMark(item.place, visited: true),
           distance: distance,
           onTap: () async {
             final recommended = item.recommended;
@@ -554,6 +626,7 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
                 ),
               );
             }
+            await _loadJourneys();
             widget.onPlaceReturned?.call();
           },
         );
@@ -646,6 +719,8 @@ class _PlaceCard extends StatelessWidget {
     required this.visited,
     required this.distance,
     required this.onTap,
+    required this.onToggleWantToGo,
+    required this.onToggleVisited,
   });
 
   final _CardItem item;
@@ -655,6 +730,8 @@ class _PlaceCard extends StatelessWidget {
   final bool visited;
   final String? distance;
   final VoidCallback onTap;
+  final VoidCallback onToggleWantToGo;
+  final VoidCallback onToggleVisited;
 
   @override
   Widget build(BuildContext context) {
@@ -768,31 +845,94 @@ class _PlaceCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Column(
-                    children: [
-                      if (wantToGo)
-                        const Icon(
-                          Icons.bookmark,
-                          size: 19,
-                          color: Color(0xFFD9A441),
-                        ),
-                      if (visited)
-                        const Icon(
-                          Icons.check_circle,
-                          size: 19,
-                          color: Color(0xFF4C7A45),
-                        ),
-                      const Icon(
-                        Icons.chevron_right,
-                        color: Brand.terracotta,
-                      ),
-                    ],
+                  const Icon(
+                    Icons.chevron_right,
+                    color: Brand.terracotta,
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _MarkButton(
+                      selected: wantToGo,
+                      icon: wantToGo
+                          ? Icons.bookmark
+                          : Icons.bookmark_border,
+                      label: isMy ? 'သွားချင်သည်' : 'Want to go',
+                      selectedColor: const Color(0xFFD9A441),
+                      onPressed: onToggleWantToGo,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _MarkButton(
+                      selected: visited,
+                      icon: visited
+                          ? Icons.check_circle
+                          : Icons.check_circle_outline,
+                      label: isMy ? 'ရောက်ပြီး' : 'Visited',
+                      selectedColor: const Color(0xFF4C7A45),
+                      onPressed: onToggleVisited,
+                    ),
                   ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Want-to-go / visited toggle on a recommended card: filled in its
+/// colour when marked, cream outline when not — same gold/green as
+/// the tab icons, so card state and tab state read the same.
+class _MarkButton extends StatelessWidget {
+  const _MarkButton({
+    required this.selected,
+    required this.icon,
+    required this.label,
+    required this.selectedColor,
+    required this.onPressed,
+  });
+
+  final bool selected;
+  final IconData icon;
+  final String label;
+  final Color selectedColor;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 17),
+      label: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+      ),
+      style: FilledButton.styleFrom(
+        backgroundColor: selected
+            ? selectedColor
+            : Brand.cream,
+        foregroundColor: selected ? Colors.white : Brand.terracotta,
+        side: BorderSide(
+          color: selected
+              ? selectedColor
+              : Brand.terracotta.withValues(alpha: 0.45),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        visualDensity: VisualDensity.compact,
       ),
     );
   }

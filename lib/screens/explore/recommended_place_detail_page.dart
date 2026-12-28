@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/recommended_place.dart';
+import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/navigation_route_page.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
@@ -155,6 +156,10 @@ class _RecommendedPlaceDetailPageState
               ],
             ),
           ),
+          const SizedBox(height: 16),
+          // သွားချင်သည် / ရောက်ပြီး — same toggles (and server
+          // place-state sync) as catalog place detail.
+          PlaceActions(place: place.toPagoda(isMy: _isMy)),
           const SizedBox(height: 16),
           if (place.hasLocation) ...[
             ClipRRect(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
+import 'package:bagan_pilgrimage/screens/social/post_detail_page.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/profile_photo.dart';
@@ -69,7 +70,14 @@ class TravelPostCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 0.4,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-      child: Column(
+      // Tapping a posted post reopens its trip route record
+      // (route map, replay, photos) on the post detail screen.
+      // Inner buttons/media gestures still win over this tap.
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => PostDetailPage(post: post)),
+        ),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
@@ -284,10 +292,10 @@ class TravelPostCard extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }
-
 
   Pagoda? get _place =>
       post.place ??

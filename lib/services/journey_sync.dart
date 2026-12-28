@@ -23,8 +23,14 @@ class JourneySync extends ChangeNotifier with WidgetsBindingObserver {
 
   static void schedule(AppUserData data) {
     if (!AppSettings.instance.isLoggedIn) return;
+    // The snapshot belongs to the account that wrote it. If the user
+    // signs up / switches account within the debounce window, pushing
+    // the old account's snapshot would write its profile and trips into
+    // the new account, so drop it instead.
+    final ownerId = AppSettings.instance.authUserId;
     _timer?.cancel();
     _timer = Timer(const Duration(seconds: 6), () {
+      if (AppSettings.instance.authUserId != ownerId) return;
       unawaited(syncNow(snapshot: data));
     });
   }

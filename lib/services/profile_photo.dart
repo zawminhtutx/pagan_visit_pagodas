@@ -6,9 +6,32 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:bagan_pilgrimage/services/app_settings.dart';
+
 class ProfilePhoto {
+  /// Legacy shared filenames. Every account pointed at the same file, so
+  /// a new account inherited the previous account's photo and picking a
+  /// photo overwrote it for everyone. New picks are stored per account;
+  /// profiles saved before this keep pointing at the legacy file until
+  /// that account picks a new photo.
   static const relativeName = 'profile_avatar.jpg';
   static const coverName = 'profile_cover.jpg';
+
+  static String _ownerSuffix(String userId) {
+    final safe = userId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    return safe.isEmpty ? 'guest' : safe;
+  }
+
+  static String avatarFileNameFor(String userId) =>
+      'profile_avatar_${_ownerSuffix(userId)}.jpg';
+
+  static String coverFileNameFor(String userId) =>
+      'profile_cover_${_ownerSuffix(userId)}.jpg';
+
+  static String get _currentUserId {
+    final settings = AppSettings.instance;
+    return settings.isLoggedIn ? settings.authUserId : '';
+  }
 
   static Future<String> pickCompressedDataUrl() async {
     final picked = await ImagePicker().pickImage(
@@ -36,7 +59,9 @@ class ProfilePhoto {
     );
     if (picked == null) throw Exception('ပုံ မရွေးပါ။');
     final directory = await getApplicationDocumentsDirectory();
-    final dest = File('${directory.path}${Platform.pathSeparator}$relativeName');
+    final dest = File(
+      '${directory.path}${Platform.pathSeparator}${avatarFileNameFor(_currentUserId)}',
+    );
     await File(picked.path).copy(dest.path);
     return 'file:${dest.path}';
   }
@@ -52,7 +77,9 @@ class ProfilePhoto {
     );
     if (picked == null) throw Exception('ပုံ မရွေးပါ။');
     final directory = await getApplicationDocumentsDirectory();
-    final dest = File('${directory.path}${Platform.pathSeparator}$coverName');
+    final dest = File(
+      '${directory.path}${Platform.pathSeparator}${coverFileNameFor(_currentUserId)}',
+    );
     await File(picked.path).copy(dest.path);
     return 'file:${dest.path}';
   }

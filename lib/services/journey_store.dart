@@ -32,7 +32,31 @@ class SavedPostRoute {
 class JourneyStore {
   JourneyStore([String? cityId]) : cityId = cityId ?? TripSession.city.id;
 
-  static const _fileName = 'bagan_user_data.json';
+  /// Pre-per-account installs kept every account's profile, posts and
+  /// trips in this one file, so signing up with a different email showed
+  /// the previous account's profile (and sync pushed it to the new
+  /// account). Local data is now one file per account; this legacy file
+  /// is migrated once, to the account signed in at upgrade time (or to
+  /// guest when nobody has ever signed in on the device).
+  static const _legacyFileName = 'bagan_user_data.json';
+
+  static String dataFileNameFor(String userId) {
+    final safe = userId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    return safe.isEmpty
+        ? 'bagan_user_data_guest.json'
+        : 'bagan_user_data_$safe.json';
+  }
+
+  /// Guest data may be claimed by a signing-in account only when guest
+  /// use was the last thing that wrote it. If another account wrote the
+  /// local data last, claiming it would hand that account's profile and
+  /// trips to the new account.
+  static bool shouldClaimGuestData({
+    required String? lastWriterOwnerId,
+    required bool guestFileExists,
+    required bool userFileExists,
+  }) => !userFileExists && guestFileExists && lastWriterOwnerId == '';
+
   static void Function(AppUserData data)? afterWrite;
   static bool _suppressSync = false;
 
@@ -839,7 +863,36 @@ class JourneyStore {
 
   static Future<File> _dataFile() async {
     final directory = await getApplicationDocumentsDirectory();
-    return File('${directory.path}${Platform.pathSeparator}$_fileName');
+    final settings = AppSettings.instance;
+    final userId = settings.isLoggedIn ? settings.authUserId : '';
+    File named(String name) =>
+        File('${directory.path}${Platform.pathSeparator}$name');
+    final target = named(dataFileNameFor(userId));
+    if (await target.exists()) return target;
+
+    final legacy = named(_legacyFileName);
+    if (await legacy.exists()) {
+      // One-time migration. When signed out but saved accounts exist the
+      // legacy data belongs to one of them, so leave it for that account
+      // to claim on sign-in instead of showing it to a guest/new account.
+      if (userId.isNotEmpty || settings.savedAccounts.isEmpty) {
+        await legacy.rename(target.path);
+        return target;
+      }
+      return target;
+    }
+
+    if (userId.isNotEmpty) {
+      final guest = named(dataFileNameFor(''));
+      if (shouldClaimGuestData(
+        lastWriterOwnerId: settings.localDataOwnerId,
+        guestFileExists: await guest.exists(),
+        userFileExists: false,
+      )) {
+        await guest.rename(target.path);
+      }
+    }
+    return target;
   }
 
   static Future<UserProfileData> saveProfile(UserProfileData profile) async {
@@ -1109,6 +1162,10 @@ class JourneyStore {
   static Future<void> _writeApp(File file, AppUserData data) async {
     await file.writeAsString(
       const JsonEncoder.withIndent('  ').convert(data.toJson()),
+    );
+    final settings = AppSettings.instance;
+    await settings.setLocalDataOwnerId(
+      settings.isLoggedIn ? settings.authUserId : '',
     );
     if (!_suppressSync) afterWrite?.call(data);
   }

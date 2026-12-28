@@ -14,21 +14,32 @@ class SocialService {
   final _api = ApiClient.instance;
   final _settings = AppSettings.instance;
 
+  /// Merge the server profile with this account's cached one. The server
+  /// wins for every field; a locally picked photo file is only preferred
+  /// when the server profile actually belongs to an established account.
+  /// A brand-new account has an empty server profile, and carrying the
+  /// cached photo over then is exactly how a different email's sign-up
+  /// ended up showing the previous account's profile picture.
+  static UserProfileData mergeRemoteProfile({
+    required UserProfileData local,
+    required UserProfileData remote,
+  }) {
+    if (remote.isEmpty) return remote;
+    return remote.copyWith(
+      avatarUrl: ProfilePhoto.preferLocalFile(
+        local.avatarUrl,
+        remote.avatarUrl,
+      ),
+      coverUrl: ProfilePhoto.preferLocalFile(local.coverUrl, remote.coverUrl),
+    );
+  }
+
   Future<UserProfileData> loadProfile() async {
     final local = (await JourneyStore.loadApp()).profile;
     if (!_settings.isLoggedIn) return local;
     try {
       final remote = await _api.getProfile();
-      final merged = remote.copyWith(
-        avatarUrl: ProfilePhoto.preferLocalFile(
-          local.avatarUrl,
-          remote.avatarUrl,
-        ),
-        coverUrl: ProfilePhoto.preferLocalFile(
-          local.coverUrl,
-          remote.coverUrl,
-        ),
-      );
+      final merged = mergeRemoteProfile(local: local, remote: remote);
       await JourneyStore.saveProfile(merged);
       if (merged.displayName.trim().isNotEmpty) {
         await _settings.setSession(

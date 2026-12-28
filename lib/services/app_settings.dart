@@ -29,6 +29,7 @@ class AppSettings extends ChangeNotifier {
   static const _autoDetectLocationKey = 'auto_detect_location';
   static const _manualCountryCityKey = 'manual_country_city_selection';
   static const _localeKey = 'locale_code';
+  static const _localDataOwnerKey = 'local_data_owner_id';
   static const defaultApiBaseUrl =
       'https://travel-note-4cr8.onrender.com/api/v1';
 
@@ -158,6 +159,17 @@ class AppSettings extends ChangeNotifier {
 
   String get authProvider => _prefs?.getString(_providerKey) ?? '';
 
+  /// Who last wrote the on-device journey/profile data: a user id, '' for
+  /// guest use, or null when it was never recorded (install from before
+  /// per-account local data). JourneyStore uses this to decide whether
+  /// guest data may be claimed by a newly signed-in account; data last
+  /// written by a different account must never be claimed.
+  String? get localDataOwnerId => _prefs?.getString(_localDataOwnerKey);
+
+  Future<void> setLocalDataOwnerId(String userId) async {
+    await _prefs?.setString(_localDataOwnerKey, userId);
+  }
+
   bool get isGoogleAccount => authProvider == 'google';
 
   DateTime? get lastSyncAt {
@@ -236,14 +248,30 @@ class AppSettings extends ChangeNotifier {
   }
 
   List<SavedAccount> get otherAccounts {
-    final currentId = authUserId;
-    final currentEmail = authEmail.toLowerCase();
     return [
       for (final account in savedAccounts)
-        if (account.userId != currentId &&
-            account.email.toLowerCase() != currentEmail)
-          account,
+        if (!_isCurrentAccount(account)) account,
     ];
+  }
+
+  /// True when [account] is the signed-in account. Empty ids/emails never
+  /// match: two accounts that both lack an id are not the same account,
+  /// and matching on '' used to leak one account's saved avatar/name into
+  /// another.
+  bool _isCurrentAccount(SavedAccount account) =>
+      _sameAccount(account, userId: authUserId, email: authEmail);
+
+  static bool _sameAccount(
+    SavedAccount account, {
+    required String userId,
+    required String email,
+  }) {
+    if (userId.isNotEmpty && account.userId == userId) return true;
+    if (email.isNotEmpty &&
+        account.email.toLowerCase() == email.toLowerCase()) {
+      return true;
+    }
+    return false;
   }
 
   Future<void> setSession({
@@ -254,12 +282,32 @@ class AppSettings extends ChangeNotifier {
     String? userId,
     String avatarUrl = '',
   }) async {
+    // A different token/email means a different account is signing in
+    // (sign-up, sign-in or account switch). The previous account's user
+    // id/provider must not survive into the new session: callers that
+    // only refresh the display name pass the same token/email and keep
+    // them, but a new identity without an explicit userId derives it
+    // from the new token instead of inheriting the old account's id.
+    final identityChanged =
+        token != authToken ||
+        email.toLowerCase() != authEmail.toLowerCase();
     await _prefs?.setString(_tokenKey, token);
     await _prefs?.setString(_emailKey, email);
     await _prefs?.setString(_nameKey, name);
-    if (provider != null) await _prefs?.setString(_providerKey, provider);
+    if (provider != null) {
+      await _prefs?.setString(_providerKey, provider);
+    } else if (identityChanged) {
+      await _prefs?.remove(_providerKey);
+    }
     if (userId != null && userId.isNotEmpty) {
       await _prefs?.setString(_userIdKey, userId);
+    } else if (identityChanged) {
+      final derived = userIdFromToken(token);
+      if (derived.isNotEmpty) {
+        await _prefs?.setString(_userIdKey, derived);
+      } else {
+        await _prefs?.remove(_userIdKey);
+      }
     }
     await _rememberCurrent(avatarUrl: avatarUrl);
     notifyListeners();
@@ -290,8 +338,7 @@ class AppSettings extends ChangeNotifier {
       final email = authEmail.toLowerCase();
       await _writeAccounts([
         for (final account in savedAccounts)
-          if (account.userId != id && account.email.toLowerCase() != email)
-            account,
+          if (!_sameAccount(account, userId: id, email: email)) account,
       ]);
     }
     await _prefs?.remove(_tokenKey);
@@ -315,8 +362,7 @@ class AppSettings extends ChangeNotifier {
     var photo = avatarUrl;
     if (photo.isEmpty) {
       for (final account in savedAccounts) {
-        if (account.userId == id ||
-            account.email.toLowerCase() == email.toLowerCase()) {
+        if (_sameAccount(account, userId: id, email: email)) {
           photo = account.avatarUrl;
           break;
         }
@@ -333,8 +379,11 @@ class AppSettings extends ChangeNotifier {
     await _writeAccounts([
       current,
       for (final account in savedAccounts)
-        if (account.userId != current.userId &&
-            account.email.toLowerCase() != current.email.toLowerCase())
+        if (!_sameAccount(
+          account,
+          userId: current.userId,
+          email: current.email,
+        ))
           account,
     ]);
   }

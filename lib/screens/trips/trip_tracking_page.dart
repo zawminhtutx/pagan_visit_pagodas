@@ -17,6 +17,7 @@ import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/map/pagoda_map_pin.dart';
+import 'package:bagan_pilgrimage/widgets/trip_share_card.dart';
 
 class TripTrackingPage extends StatefulWidget {
   const TripTrackingPage({
@@ -284,6 +285,10 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
         ),
       ),
     );
+    // Preview the shareable summary card before leaving; sharing is
+    // optional and nothing leaves the device until Share is tapped.
+    await previewTripShareCard(context, log: done, candidates: widget.places);
+    if (!mounted) return;
     Navigator.of(context).pop(done);
   }
 

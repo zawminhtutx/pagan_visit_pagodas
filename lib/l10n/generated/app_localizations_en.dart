@@ -735,4 +735,39 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get clipPrivateNote => 'Only you can see this clip.';
 
+  @override
+  String get tripDetailDistance => 'Distance';
+
+  @override
+  String get tripDetailDuration => 'Duration';
+
+  @override
+  String get tripDetailPaused => 'Paused';
+
+  @override
+  String get tripDetailPlacesVisited => 'Places visited';
+
+  @override
+  String get tripDetailNoPlaces => 'No places recorded on this trip yet.';
+
+  @override
+  String get tripDetailMoments => 'Moments';
+
+  @override
+  String get tripDetailTimeline => 'Trip timeline';
+
+  @override
+  String get tripDetailNoMoments => 'No photos or videos on this trip yet.';
+
+  @override
+  String get tripDetailRouteTrim => 'Route trim';
+
+  @override
+  String get shareCardTitle => 'Share this trip';
+
+  @override
+  String get shareCardHint => 'Preview your trip summary card before sharing it.';
+
+  @override
+  String get shareCardFailed => 'Could not create the share card. Try again.';
 }

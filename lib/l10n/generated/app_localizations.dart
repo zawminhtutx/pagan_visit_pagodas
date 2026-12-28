@@ -1457,6 +1457,78 @@ Use “Add a city” below to add one yourself.'**
   /// In en, this message translates to:
   /// **'Only you can see this clip.'**
   String get clipPrivateNote;
+
+  /// No description provided for @{tripDetailDistance}.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get tripDetailDistance;
+
+  /// No description provided for @{tripDetailDuration}.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get tripDetailDuration;
+
+  /// No description provided for @{tripDetailPaused}.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get tripDetailPaused;
+
+  /// No description provided for @{tripDetailPlacesVisited}.
+  ///
+  /// In en, this message translates to:
+  /// **'Places visited'**
+  String get tripDetailPlacesVisited;
+
+  /// No description provided for @{tripDetailNoPlaces}.
+  ///
+  /// In en, this message translates to:
+  /// **'No places recorded on this trip yet.'**
+  String get tripDetailNoPlaces;
+
+  /// No description provided for @{tripDetailMoments}.
+  ///
+  /// In en, this message translates to:
+  /// **'Moments'**
+  String get tripDetailMoments;
+
+  /// No description provided for @{tripDetailTimeline}.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip timeline'**
+  String get tripDetailTimeline;
+
+  /// No description provided for @{tripDetailNoMoments}.
+  ///
+  /// In en, this message translates to:
+  /// **'No photos or videos on this trip yet.'**
+  String get tripDetailNoMoments;
+
+  /// No description provided for @{tripDetailRouteTrim}.
+  ///
+  /// In en, this message translates to:
+  /// **'Route trim'**
+  String get tripDetailRouteTrim;
+
+  /// No description provided for @{shareCardTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this trip'**
+  String get shareCardTitle;
+
+  /// No description provided for @{shareCardHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview your trip summary card before sharing it.'**
+  String get shareCardHint;
+
+  /// No description provided for @{shareCardFailed}.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not create the share card. Try again.'**
+  String get shareCardFailed;
 }
 
 

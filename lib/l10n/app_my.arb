@@ -225,5 +225,17 @@
   "clipDeleteConfirmMessage": "Clip သည် Clips မှ ပျောက်သွားမည်။ သင့်ခရီးနှင့် ပြန်ကြည့်မှုက ခရီးမှတ်တမ်းမှာ ကျန်နေမည်။",
   "clipDeleted": "Clip ဖျက်ပြီးပါပြီ။",
   "clipDeleteFailed": "Clip ကို ဖျက်မရပါ။ အင်တာနက် ရသောအခါ ထပ်ကြိုးစားပါ။",
-  "clipPrivateNote": "သင်တစ်ယောက်သာ မြင်ရသည်။"
+  "clipPrivateNote": "သင်တစ်ယောက်သာ မြင်ရသည်။",
+  "tripDetailDistance": "အကွာအဝေး",
+  "tripDetailDuration": "ကြာချိန်",
+  "tripDetailPaused": "ရပ်နားချိန်",
+  "tripDetailPlacesVisited": "ရောက်ခဲ့သော နေရာများ",
+  "tripDetailNoPlaces": "ဤခရီးတွင် နေရာများ မမှတ်တမ်းတင်ရသေးပါ။",
+  "tripDetailMoments": "အမှတ်တရများ",
+  "tripDetailTimeline": "ခရီးလမ်းမှတ်တမ်း",
+  "tripDetailNoMoments": "ဤခရီးတွင် ဓာတ်ပုံ သို့မဟုတ် ဗီဒီယို မရှိသေးပါ။",
+  "tripDetailRouteTrim": "လမ်းကြောင်း trim",
+  "shareCardTitle": "ဤခရီးကို မျှဝေရန်",
+  "shareCardHint": "မမျှဝေမီ ခရီးအကျဉ်းချုပ် card ကို ကြိုကြည့်ပါ။",
+  "shareCardFailed": "Share card ဖန်တီး၍ မရပါ။ ထပ်ကြိုးစားပါ။"
 }

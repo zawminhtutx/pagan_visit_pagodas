@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/trip_media_store.dart';
 
@@ -61,14 +62,22 @@ class _TripMediaViewerPageState extends State<TripMediaViewerPage> {
                     if (file == null) {
                       return const Center(child: CircularProgressIndicator());
                     }
-                    if (!file.existsSync()) {
+                    final hasLocal = file.existsSync();
+                    // Server-only moments (another phone / reinstall)
+                    // stream from their URL.
+                    if (!hasLocal && !item.remoteUrl.startsWith('http')) {
                       return const Center(child: Text('ဖိုင် မတွေ့ပါ'));
                     }
                     if (item.isVideo) {
-                      return _VideoView(file: file);
+                      return _VideoView(
+                        file: hasLocal ? file : null,
+                        remoteUrl: item.remoteUrl,
+                      );
                     }
                     return InteractiveViewer(
-                      child: Image.file(file, fit: BoxFit.contain),
+                      child: hasLocal
+                          ? Image.file(file, fit: BoxFit.contain)
+                          : Image.network(item.remoteUrl, fit: BoxFit.contain),
                     );
                   },
                 );
@@ -82,7 +91,11 @@ class _TripMediaViewerPageState extends State<TripMediaViewerPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _current.isVideo ? 'ဗီဒီယို' : 'ဓာတ်ပုံ',
+                    _current.caption.trim().isNotEmpty
+                        ? _current.caption.trim()
+                        : _current.isVideo
+                        ? context.l10n.replayVideo
+                        : context.l10n.replayPhoto,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 4),
@@ -100,17 +113,18 @@ class _TripMediaViewerPageState extends State<TripMediaViewerPage> {
 }
 
 class _VideoView extends StatefulWidget {
-  const _VideoView({required this.file});
-  final File file;
+  const _VideoView({required this.file, this.remoteUrl = ''});
+  final File? file;
+  final String remoteUrl;
 
   @override
   State<_VideoView> createState() => _VideoViewState();
 }
 
 class _VideoViewState extends State<_VideoView> {
-  late final VideoPlayerController _controller = VideoPlayerController.file(
-    widget.file,
-  );
+  late final VideoPlayerController _controller = widget.file != null
+      ? VideoPlayerController.file(widget.file!)
+      : VideoPlayerController.networkUrl(Uri.parse(widget.remoteUrl));
   bool _ready = false;
 
   @override

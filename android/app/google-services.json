@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "578657350885",
+    "project_id": "notetravel-a4d85",
+    "storage_bucket": "notetravel-a4d85.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:578657350885:android:9318618f5e4f4ae8ab100c",
+        "android_client_info": {
+          "package_name": "com.baganpilgrimage.bagan_pilgrimage"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBfe8Fdjf9APBwg6UBX1iShSGKJb0Q94OM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

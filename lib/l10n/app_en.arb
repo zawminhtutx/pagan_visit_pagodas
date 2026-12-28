@@ -357,5 +357,17 @@
   "clipDeleteConfirmMessage": "The clip leaves Clips. Your trip and its replay stay in trip history.",
   "clipDeleted": "Clip deleted.",
   "clipDeleteFailed": "Could not delete the clip. Try again when you are online.",
-  "clipPrivateNote": "Only you can see this clip."
+  "clipPrivateNote": "Only you can see this clip.",
+  "tripDetailDistance": "Distance",
+  "tripDetailDuration": "Duration",
+  "tripDetailPaused": "Paused",
+  "tripDetailPlacesVisited": "Places visited",
+  "tripDetailNoPlaces": "No places recorded on this trip yet.",
+  "tripDetailMoments": "Moments",
+  "tripDetailTimeline": "Trip timeline",
+  "tripDetailNoMoments": "No photos or videos on this trip yet.",
+  "tripDetailRouteTrim": "Route trim",
+  "shareCardTitle": "Share this trip",
+  "shareCardHint": "Preview your trip summary card before sharing it.",
+  "shareCardFailed": "Could not create the share card. Try again."
 }

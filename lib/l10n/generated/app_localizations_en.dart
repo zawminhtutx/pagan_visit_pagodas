@@ -658,4 +658,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String deleteTripConfirmMessage(String name) {
     return '$name and its photos/videos will be deleted.';
   }
+
+  @override
+  String get recommendedPlacesTitle => 'Recommended places';
+
+  @override
+  String get recommendedPlacesSubtitle => 'Hand-picked places across Myanmar';
+
+  @override
+  String get recommendedLoginPrompt => 'Log in to see recommended places across Myanmar.';
+
+  @override
+  String get recommendedEmpty => 'No recommended places match. Try another city or search.';
+
+  @override
+  String get recommendedOffline => 'Offline';
+
+  @override
+  String get recommendedLoadError => 'Could not load recommended places. Check your connection and try again.';
+
+  @override
+  String get whyVisit => 'Why visit';
+
+  @override
+  String get beautyDescription => 'Beauty';
+
+  @override
+  String get aboutThisPlace => 'About this place';
 }

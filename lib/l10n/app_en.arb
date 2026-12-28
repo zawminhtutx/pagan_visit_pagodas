@@ -331,5 +331,14 @@
   "continueTrip": "Continue",
   "deleteTripConfirmTitle": "Delete this trip record?",
   "deleteTripConfirmMessage": "{name} and its photos/videos will be deleted.",
-  "@deleteTripConfirmMessage": {"placeholders": {"name": {"type": "String"}}}
+  "@deleteTripConfirmMessage": {"placeholders": {"name": {"type": "String"}}},
+  "recommendedPlacesTitle": "Recommended places",
+  "recommendedPlacesSubtitle": "Hand-picked places across Myanmar",
+  "recommendedLoginPrompt": "Log in to see recommended places across Myanmar.",
+  "recommendedEmpty": "No recommended places match. Try another city or search.",
+  "recommendedOffline": "Offline",
+  "recommendedLoadError": "Could not load recommended places. Check your connection and try again.",
+  "whyVisit": "Why visit",
+  "beautyDescription": "Beauty",
+  "aboutThisPlace": "About this place"
 }

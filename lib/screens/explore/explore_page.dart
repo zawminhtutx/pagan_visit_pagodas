@@ -6,6 +6,7 @@ import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/city/city_select_page.dart';
 import 'package:bagan_pilgrimage/screens/explore/place_filter.dart';
+import 'package:bagan_pilgrimage/screens/explore/recommended_places_section.dart';
 import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 
@@ -84,6 +85,11 @@ class _ExplorePageState extends State<ExplorePage> {
   PlaceStateFilter _stateFilter = PlaceStateFilter.all;
   List<Pagoda> _community = const [];
   int _refreshSeq = 0;
+
+  /// Recommended cards currently visible in the section above; plain
+  /// catalog/community rows for the same places are hidden below so a
+  /// place is shown once, as its recommended card.
+  List<RecommendedPlace> _visibleRecommended = const [];
 
   @override
   void initState() {
@@ -306,7 +312,15 @@ class _ExplorePageState extends State<ExplorePage> {
     final catalog = widget.data.search(widget.query);
     final custom = extras.where(_matchesQuery);
     final community = _community.where(_matchesQuery);
-    final merged = Pagoda.mergeUnique([...catalog, ...custom, ...community]);
+    final merged = Pagoda.mergeUnique([
+      ...catalog,
+      ...custom,
+      ...community,
+    ]).where(
+      (place) => !_visibleRecommended.any(
+        (recommended) => recommendedMatchesPagoda(recommended, place),
+      ),
+    );
     final filtered = [
       for (final place in merged)
         if (placeMatchesFilters(
@@ -484,7 +498,14 @@ class _ExplorePageState extends State<ExplorePage> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
-        const SizedBox(height: 6),
+        RecommendedPlacesSection(
+          query: widget.query,
+          onVisiblePlacesChanged: (visible) {
+            if (mounted) {
+              setState(() => _visibleRecommended = visible);
+            }
+          },
+        ),
         Expanded(
           child: places.isEmpty
               ? Center(

@@ -200,5 +200,14 @@
   "tripAlreadyOngoing": "ခရီးတစ်ခု လုပ်နေဆဲပါ။ အရင် ပြီးဆုံး/ပယ်ဖျက်ပါ။",
   "continueTrip": "ဆက်လုပ်ရန်",
   "deleteTripConfirmTitle": "ဤခရီးမှတ်တမ်း ဖျက်မည်လား",
-  "deleteTripConfirmMessage": "{name} နှင့် ပုံ/ဗီဒီယိုများကို ဖျက်မည်။"
+  "deleteTripConfirmMessage": "{name} နှင့် ပုံ/ဗီဒီယိုများကို ဖျက်မည်။",
+  "recommendedPlacesTitle": "အကြံပြုထားသော နေရာများ",
+  "recommendedPlacesSubtitle": "မြန်မာနိုင်ငံတစ်ဝန်း ရွေးချယ်ထားသော နေရာများ",
+  "recommendedLoginPrompt": "မြန်မာနိုင်ငံတစ်ဝန်း အကြံပြုနေရာများ ကြည့်ရန် Login ဝင်ပါ။",
+  "recommendedEmpty": "ကိုက်ညီသော အကြံပြုနေရာ မရှိပါ။ အခြားမြို့ သို့မဟုတ် ရှာဖွေမှုကို စမ်းကြည့်ပါ။",
+  "recommendedOffline": "Offline",
+  "recommendedLoadError": "အကြံပြုနေရာများ မရသေးပါ။ အင်တာနက်ကို စစ်ပြီး ထပ်စမ်းကြည့်ပါ။",
+  "whyVisit": "ဘာကြောင့် သွားသင့်သလဲ",
+  "beautyDescription": "အလှအပ",
+  "aboutThisPlace": "ဤနေရာအကြောင်း"
 }

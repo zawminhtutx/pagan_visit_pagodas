@@ -1347,4 +1347,16 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get accountSignInPrompt => 'အကောင့် ဆက်တင် စီမံရန် အကောင့်ဝင်ပါ။';
+
+  @override
+  String get postDetailTitle => 'ပို့စ်';
+
+  @override
+  String get routeSection => 'ခရီးစဉ် လမ်းကြောင်း';
+
+  @override
+  String get photosSection => 'ဓာတ်ပုံနှင့် ဗီဒီယိုများ';
+
+  @override
+  String get noRouteRecord => 'ဤပို့စ်တွင် လမ်းကြောင်း မှတ်တမ်း မပါပါ။';
 }

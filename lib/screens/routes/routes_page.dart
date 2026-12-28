@@ -5,6 +5,7 @@ import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/routes/create_custom_route_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/route_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/ybs_routes_page.dart';
+import 'package:bagan_pilgrimage/widgets/start_trip_section.dart';
 
 class RoutesPage extends StatefulWidget {
   const RoutesPage({super.key, required this.data});
@@ -75,6 +76,12 @@ class _RoutesPageState extends State<RoutesPage> {
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Start Trip: begins at the user's current location with no
+          // fixed destination; the finish point is wherever the user
+          // finishes (ready-map flow in StartTripSection). This is the
+          // single Start Trip entry on the Trips screen.
+          StartTripSection(data: widget.data, onChanged: _refresh),
+          const SizedBox(height: 24),
           if (TripSession.city.id == 'yangon') ...[
             Card(
               child: ListTile(

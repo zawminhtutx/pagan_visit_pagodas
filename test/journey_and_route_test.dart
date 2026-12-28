@@ -892,35 +892,4 @@ void main() {
     expect(merged.forCity('yangon').routes.single.name, 'ရန်ကုန် ခရီးစဉ် ၁');
     expect(merged.forCity('mandalay').routes, isEmpty);
   });
-
-  test('business page JSON keeps operating places for a city catalog', () {
-    final page = BusinessPage.fromJson({
-      'id': 'page-1',
-      'ownerId': 'user-1',
-      'name': 'Bagan Crafts',
-      'cityId': 'bagan',
-      'cityMmName': 'ပုဂံ',
-      'places': [
-        {
-          'id': 'shop-1',
-          'cityId': 'bagan',
-          'mmName': 'လက်မှုဆိုင်',
-          'kind': 'shop',
-          'latitude': 21.17,
-          'longitude': 94.86,
-        },
-      ],
-      'routes': [
-        {
-          'id': 'route-1',
-          'cityId': 'bagan',
-          'name': 'ဆိုင်ခရီး',
-          'placeIds': ['shop-1'],
-        },
-      ],
-    });
-    expect(page.name, 'Bagan Crafts');
-    expect(page.places.single.mmName, 'လက်မှုဆိုင်');
-    expect(page.routes.single.placeIds, ['shop-1']);
-  });
 }

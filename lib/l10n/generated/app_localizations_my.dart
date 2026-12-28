@@ -735,4 +735,39 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get clipPrivateNote => 'သင်တစ်ယောက်သာ မြင်ရသည်။';
 
+  @override
+  String get tripDetailDistance => 'အကွာအဝေး';
+
+  @override
+  String get tripDetailDuration => 'ကြာချိန်';
+
+  @override
+  String get tripDetailPaused => 'ရပ်နားချိန်';
+
+  @override
+  String get tripDetailPlacesVisited => 'ရောက်ခဲ့သော နေရာများ';
+
+  @override
+  String get tripDetailNoPlaces => 'ဤခရီးတွင် နေရာများ မမှတ်တမ်းတင်ရသေးပါ။';
+
+  @override
+  String get tripDetailMoments => 'အမှတ်တရများ';
+
+  @override
+  String get tripDetailTimeline => 'ခရီးလမ်းမှတ်တမ်း';
+
+  @override
+  String get tripDetailNoMoments => 'ဤခရီးတွင် ဓာတ်ပုံ သို့မဟုတ် ဗီဒီယို မရှိသေးပါ။';
+
+  @override
+  String get tripDetailRouteTrim => 'လမ်းကြောင်း trim';
+
+  @override
+  String get shareCardTitle => 'ဤခရီးကို မျှဝေရန်';
+
+  @override
+  String get shareCardHint => 'မမျှဝေမီ ခရီးအကျဉ်းချုပ် card ကို ကြိုကြည့်ပါ။';
+
+  @override
+  String get shareCardFailed => 'Share card ဖန်တီး၍ မရပါ။ ထပ်ကြိုးစားပါ။';
 }

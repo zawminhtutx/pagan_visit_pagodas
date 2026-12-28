@@ -7,6 +7,7 @@ import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/auth/account_change_page.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
 import 'package:bagan_pilgrimage/screens/community/community_section.dart';
+import 'package:bagan_pilgrimage/screens/settings/account_settings_page.dart';
 import 'package:bagan_pilgrimage/screens/settings/feedback_page.dart';
 import 'package:bagan_pilgrimage/screens/settings/profile_page.dart';
 import 'package:bagan_pilgrimage/widgets/account_switcher.dart';
@@ -159,6 +160,18 @@ class _SettingsPageState extends State<SettingsPage> {
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => ProfilePage(data: widget.data),
+              ),
+            ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.manage_accounts_outlined),
+            title: Text(context.l10n.accountSettingsTitle),
+            subtitle: Text(context.l10n.accountSettingsSubtitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const AccountSettingsPage(),
               ),
             ),
           ),

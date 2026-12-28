@@ -500,6 +500,9 @@ class _ExplorePageState extends State<ExplorePage> {
           ),
         RecommendedPlacesSection(
           query: widget.query,
+          // Default the recommended filter to the selected city; no
+          // city selected means all recommended places show.
+          selectedCityId: TripSession.hasCity ? TripSession.city.id : '',
           onVisiblePlacesChanged: (visible) {
             if (mounted) {
               setState(() => _visibleRecommended = visible);

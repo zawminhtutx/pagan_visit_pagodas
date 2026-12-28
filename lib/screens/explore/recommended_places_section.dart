@@ -13,6 +13,11 @@ import 'package:bagan_pilgrimage/theme/brand.dart';
 /// Recommended badge. The Explore search text ([query]) filters the
 /// cards too, so there is one search box for the whole screen.
 ///
+/// The filter defaults to the app's selected city ([selectedCityId]):
+/// when a city is selected only that city's recommended places show,
+/// and only with no city selected (or after tapping the All chip to
+/// clear the filter) are all recommended places shown.
+///
 /// Login required: guests (and an expired session answering 401) see a
 /// login prompt card and no request is made for them. After login the
 /// last successful dataset is cached locally, so the section keeps
@@ -25,10 +30,16 @@ class RecommendedPlacesSection extends StatefulWidget {
   const RecommendedPlacesSection({
     super.key,
     required this.query,
+    this.selectedCityId = '',
     this.onVisiblePlacesChanged,
   });
 
   final String query;
+
+  /// The app's currently selected catalog city id ('' = no city
+  /// selected, show all). The city filter follows this until the user
+  /// picks another chip or clears it with the All chip.
+  final String selectedCityId;
   final ValueChanged<List<RecommendedPlace>>? onVisiblePlacesChanged;
 
   @override
@@ -48,6 +59,7 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
   @override
   void initState() {
     super.initState();
+    _cityId = widget.selectedCityId;
     if (ApiClient.instance.isLoggedIn) {
       _load();
     } else {
@@ -61,6 +73,15 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
     // Search text changed: the visible set may have changed even though
     // no reload happens, so re-report it for the dedupe below.
     if (oldWidget.query != widget.query) _reportVisible();
+    // Selected city changed: the recommended filter follows it, so a
+    // selected city shows only its places and clearing the selection
+    // shows all again.
+    if (oldWidget.selectedCityId != widget.selectedCityId) {
+      _cityId = _data == null
+          ? widget.selectedCityId
+          : resolveRecommendedCityId(_data!.cities, widget.selectedCityId);
+      _reportVisible();
+    }
     _reconcileAuth();
   }
 
@@ -96,11 +117,12 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
         _data = data;
         _needsLogin = false;
         _loading = false;
-        // Keep the chip selection only if that city still exists.
-        if (_cityId.isNotEmpty &&
-            !data.cities.any((city) => city.id == _cityId)) {
-          _cityId = '';
-        }
+        // Resolve the selected catalog city id (e.g. `yangon`) to this
+        // dataset's city id (e.g. `city-yangon`) so its chip lights up.
+        // A selected city with no recommended places keeps filtering
+        // (empty state + All chip to clear) instead of silently
+        // showing every city.
+        _cityId = resolveRecommendedCityId(data.cities, _cityId);
       });
       _reportVisible();
     } on ApiException catch (error) {

@@ -31,7 +31,6 @@ class StartTripSection extends StatefulWidget {
 }
 
 class _StartTripSectionState extends State<StartTripSection> {
-  final _store = JourneyStore();
   late Future<AppUserData> _app = JourneyStore.loadApp();
   Timer? _clock;
   DateTime _now = DateTime.now();

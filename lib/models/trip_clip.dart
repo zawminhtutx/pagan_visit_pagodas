@@ -56,10 +56,15 @@ TripLog replayLogFromClip(
   List<TripTrackPoint> track = const [],
   List<TripMedia> moments = const [],
 }) {
+  final timedTrack = [
+    for (final point in track)
+      if (point.at.year >= 2000) point,
+  ];
   final started =
       post.tripStartedAt ??
-      (track.isNotEmpty ? track.first.at : post.createdAt);
-  var ended = post.tripEndedAt ?? (track.isNotEmpty ? track.last.at : null);
+      (timedTrack.isNotEmpty ? timedTrack.first.at : post.createdAt);
+  var ended =
+      post.tripEndedAt ?? (timedTrack.isNotEmpty ? timedTrack.last.at : null);
   if (ended == null || !ended.isAfter(started)) {
     final seconds = post.durationSec > 0 ? post.durationSec : 60;
     ended = started.add(Duration(seconds: seconds));
@@ -68,7 +73,21 @@ TripLog replayLogFromClip(
   DateTime atFraction(double fraction) =>
       started.add(Duration(milliseconds: (spanMs * fraction).round()));
 
-  var points = [...track]..sort((a, b) => a.at.compareTo(b.at));
+  // Server points without timestamps parse as the Unix epoch;
+  // spread those across the trip span (keeping server order)
+  // instead of collapsing the route onto one instant.
+  final untimestamped =
+      track.isNotEmpty && track.any((point) => point.at.year < 2000);
+  var points = untimestamped
+      ? [
+          for (var i = 0; i < track.length; i++)
+            TripTrackPoint(
+              latitude: track[i].latitude,
+              longitude: track[i].longitude,
+              at: atFraction(track.length == 1 ? 0 : i / (track.length - 1)),
+            ),
+        ]
+      : ([...track]..sort((a, b) => a.at.compareTo(b.at)));
   if (points.isEmpty && post.path.isNotEmpty) {
     final path = post.displayPath;
     points = [

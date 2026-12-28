@@ -502,7 +502,10 @@ class FreeTripService {
         next.trackSyncPending == latest.trackSyncPending) {
       return latest;
     }
-    await store.upsertTripLog(next);
+    await store.upsertTripLog(
+      next,
+      trackSyncAuthoritative: trackSyncPending != null,
+    );
     await LiveTripTracker.instance.applySyncedLog(next);
     return next;
   }

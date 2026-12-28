@@ -184,6 +184,39 @@ void main() {
     });
   });
 
+    test('untimestamped server track spreads across the trip', () {
+      final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+      final built = replayLogFromClip(
+        clip(),
+        track: [
+          TripTrackPoint(latitude: 21.17, longitude: 94.86, at: epoch),
+          TripTrackPoint(latitude: 21.18, longitude: 94.87, at: epoch),
+          TripTrackPoint(latitude: 21.19, longitude: 94.88, at: epoch),
+        ],
+      );
+      expect(built.track.first.latitude, 21.17);
+      expect(built.track.last.at.isAfter(built.track.first.at), isTrue);
+      expect(built.track.first.at.year, greaterThan(2000));
+    });
+  });
+
+  group('track sync flag', () {
+    test('authoritative clear wins, stale copy keeps the queue', () {
+      final queued = log().copyWith(trackSyncPending: true);
+      final cleared = log().copyWith(trackSyncPending: false);
+      expect(
+        cleared.preserveSyncFieldsFrom(queued).trackSyncPending,
+        isTrue,
+      );
+      expect(
+        cleared
+            .preserveSyncFieldsFrom(queued, trackSyncAuthoritative: true)
+            .trackSyncPending,
+        isFalse,
+      );
+    });
+  });
+
   group('travel stats', () {
     test('parses the documented shape and aliases', () {
       final stats = TravelStats.fromServerJson({

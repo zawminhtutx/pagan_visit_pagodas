@@ -483,7 +483,13 @@ class TripLog {
   /// them yet. The background keep-alive isolate persists its own copy of
   /// the log; without this it could wipe a server id that the main isolate
   /// had just stored, or a pending finish/cancel queued for retry.
-  TripLog preserveSyncFieldsFrom(TripLog existing) {
+  /// [trackSyncAuthoritative] is set only by the sync path that just
+  /// uploaded the track: its cleared flag must win, or the retry
+  /// would re-upload forever. Stale copies keep the queued flag.
+  TripLog preserveSyncFieldsFrom(
+    TripLog existing, {
+    bool trackSyncAuthoritative = false,
+  }) {
     if (existing.id != id) return this;
     var next = this;
     if (next.serverTripId.isEmpty && existing.serverTripId.isNotEmpty) {
@@ -523,7 +529,9 @@ class TripLog {
       }
       if (changed) next = next.copyWith(media: mergedMedia);
     }
-    if (existing.trackSyncPending && !next.trackSyncPending) {
+    if (!trackSyncAuthoritative &&
+        existing.trackSyncPending &&
+        !next.trackSyncPending) {
       next = next.copyWith(trackSyncPending: true);
     }
     final existingPendingTerminal =

@@ -3,14 +3,20 @@ import 'dart:math' as math;
 import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/models/pagoda.dart';
+import 'package:bagan_pilgrimage/models/place_kind.dart';
 
-/// Recommended Myanmar places served by the backend
-/// (`/recommended-places/*`, login required for every endpoint).
+/// Recommended places served by the backend
+/// (`/recommended-places/*`, login required for every endpoint): Myanmar
+/// plus Thailand and Czechia merged into one dataset.
 ///
-/// Source data is MyanmarTravelMap-v3.json (32 cities, 53 places); the
-/// descriptive fields ([RecommendedPlace.whyVisit],
+/// Myanmar source data is MyanmarTravelMap-v3.json; its descriptive
+/// fields ([RecommendedPlace.whyVisit],
 /// [RecommendedPlace.beautyDescription], [RecommendedPlace.description])
-/// are Burmese source text and are shown as-is in both locales, while UI
+/// are Burmese source text and may have no English counterpart, while
+/// Thailand/Czechia rows also carry English text
+/// ([RecommendedPlace.whyVisitEn] and friends). Use the localized
+/// getters (`whyVisitText(isMy:)`, `snippetText(isMy:)`, ...) so English
+/// locale shows English when present and falls back to Burmese; UI
 /// labels around them are localized my/en.
 
 double? _asDouble(Object? value) => switch (value) {
@@ -33,6 +39,23 @@ bool _asBool(Object? value, {bool fallback = false}) => switch (value) {
 };
 
 String _asString(Object? value) => value?.toString().trim() ?? '';
+
+/// Country id of a city/place row. Rows and caches from before the
+/// Thailand/Czechia merge have no `countryId` and are Myanmar.
+String _asCountryId(Object? value) {
+  final id = _asString(value).toLowerCase();
+  return id.isEmpty ? 'myanmar' : id;
+}
+
+/// Localized country name for a recommended `countryId`
+/// (`myanmar` / `thailand` / `czechia`); unknown ids show as-is.
+String recommendedCountryName(String countryId, {required bool isMy}) =>
+    switch (countryId.trim().toLowerCase()) {
+      'myanmar' || '' => isMy ? 'မြန်မာ' : 'Myanmar',
+      'thailand' => isMy ? 'ထိုင်းနိုင်ငံ' : 'Thailand',
+      'czechia' => isMy ? 'ချက်နိုင်ငံ' : 'Czechia',
+      final other => other,
+    };
 
 /// `GET /recommended-places/version` payload.
 class RecommendedVersion {
@@ -77,6 +100,7 @@ class RecommendedCity {
     this.recommended = true,
     this.source = '',
     this.catalogCityId = '',
+    this.countryId = 'myanmar',
   });
 
   factory RecommendedCity.fromJson(Map<String, dynamic> json) =>
@@ -92,6 +116,7 @@ class RecommendedCity {
         recommended: _asBool(json['recommended'], fallback: true),
         source: _asString(json['source']),
         catalogCityId: _asString(json['catalogCityId']),
+        countryId: _asCountryId(json['countryId']),
       );
 
   /// Parse a bare list or a `{source, cities: [...]}` envelope, skipping junk rows
@@ -119,9 +144,18 @@ class RecommendedCity {
   final bool recommended;
   final String source;
 
-  /// Matching catalog city id (e.g. `yangon`) when the backend provides
-  /// one, alongside this dataset's own id (e.g. `city-yangon`).
+  /// Matching catalog city id (e.g. `yangon`, `bangkok`, `prague`) when
+  /// the backend provides one, alongside this dataset's own id
+  /// (e.g. `city-yangon`, `city-bangkok`).
   final String catalogCityId;
+
+  /// `myanmar` / `thailand` / `czechia`; old caches default to Myanmar.
+  final String countryId;
+
+  bool get isMyanmar => countryId == 'myanmar';
+
+  String countryName({required bool isMy}) =>
+      recommendedCountryName(countryId, isMy: isMy);
 
   String displayName({required bool isMy}) => isMy
       ? (mmName.isNotEmpty ? mmName : engName)
@@ -143,6 +177,7 @@ class RecommendedCity {
     'recommended': recommended,
     'source': source,
     'catalogCityId': catalogCityId,
+    'countryId': countryId,
   };
 }
 
@@ -157,9 +192,14 @@ class RecommendedPlace {
     this.whyVisit = '',
     this.beautyDescription = '',
     this.description = '',
+    this.whyVisitEn = '',
+    this.beautyDescriptionEn = '',
+    this.descriptionEn = '',
+    this.kind = '',
     this.recommended = true,
     this.source = '',
     this.catalogCityId = '',
+    this.countryId = 'myanmar',
   });
 
   factory RecommendedPlace.fromJson(Map<String, dynamic> json) =>
@@ -173,9 +213,14 @@ class RecommendedPlace {
         whyVisit: _asString(json['whyVisit']),
         beautyDescription: _asString(json['beautyDescription']),
         description: _asString(json['description']),
+        whyVisitEn: _asString(json['whyVisitEn']),
+        beautyDescriptionEn: _asString(json['beautyDescriptionEn']),
+        descriptionEn: _asString(json['descriptionEn']),
+        kind: _asString(json['kind']),
         recommended: _asBool(json['recommended'], fallback: true),
         source: _asString(json['source']),
         catalogCityId: _asString(json['catalogCityId']),
+        countryId: _asCountryId(json['countryId']),
       );
 
   /// Parse a bare list or a `{source, places: [...]}` envelope, skipping junk rows
@@ -215,11 +260,30 @@ class RecommendedPlace {
 
   /// Burmese source text: general description.
   final String description;
+
+  /// English counterparts of the three descriptive fields. Present on
+  /// Thailand/Czechia rows; Myanmar rows may leave them empty.
+  final String whyVisitEn;
+  final String beautyDescriptionEn;
+  final String descriptionEn;
+
+  /// Place kind id (e.g. `pagoda`, `museum`, `viewpoint`) as served;
+  /// '' on old Myanmar rows/caches. Mapped through [PlaceKind.fromId]
+  /// in [toPagoda] so card icon/label and the kind filter keep working.
+  final String kind;
   final bool recommended;
   final String source;
 
-  /// Matching catalog city id (e.g. `yangon`), when provided.
+  /// Matching catalog city id (e.g. `yangon`, `bangkok`), when provided.
   final String catalogCityId;
+
+  /// `myanmar` / `thailand` / `czechia`; old caches default to Myanmar.
+  final String countryId;
+
+  bool get isMyanmar => countryId == 'myanmar';
+
+  String countryName({required bool isMy}) =>
+      recommendedCountryName(countryId, isMy: isMy);
 
   String displayName({required bool isMy}) => isMy
       ? (mmName.isNotEmpty ? mmName : engName)
@@ -236,12 +300,31 @@ class RecommendedPlace {
 
   LatLng? get point => hasLocation ? LatLng(latitude!, longitude!) : null;
 
-  /// Short card snippet: why-visit first, then beauty, then description.
-  String get snippet => whyVisit.isNotEmpty
-      ? whyVisit
-      : beautyDescription.isNotEmpty
+  /// Descriptive text in the current locale: Burmese locale reads the
+  /// Burmese fields; English locale reads the `*En` fields and falls
+  /// back to Burmese when a row has none (Myanmar rows).
+  String whyVisitText({required bool isMy}) =>
+      isMy || whyVisitEn.isEmpty ? whyVisit : whyVisitEn;
+
+  String beautyText({required bool isMy}) =>
+      isMy || beautyDescriptionEn.isEmpty
       ? beautyDescription
-      : description;
+      : beautyDescriptionEn;
+
+  String descriptionText({required bool isMy}) =>
+      isMy || descriptionEn.isEmpty ? description : descriptionEn;
+
+  /// Short card snippet: why-visit first, then beauty, then description,
+  /// in the current locale.
+  String snippetText({required bool isMy}) {
+    final why = whyVisitText(isMy: isMy);
+    if (why.isNotEmpty) return why;
+    final beauty = beautyText(isMy: isMy);
+    return beauty.isNotEmpty ? beauty : descriptionText(isMy: isMy);
+  }
+
+  /// Burmese-first snippet, kept for existing callers/tests.
+  String get snippet => snippetText(isMy: true);
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -253,25 +336,32 @@ class RecommendedPlace {
     'whyVisit': whyVisit,
     'beautyDescription': beautyDescription,
     'description': description,
+    'whyVisitEn': whyVisitEn,
+    'beautyDescriptionEn': beautyDescriptionEn,
+    'descriptionEn': descriptionEn,
+    'kind': kind,
     'recommended': recommended,
     'source': source,
     'catalogCityId': catalogCityId,
+    'countryId': countryId,
   };
 
   /// Bridge to the existing place UI (navigation destination, location
   /// card). The id is prefixed so it can never collide with a catalog or
   /// community place id in journey state.
-  Pagoda toPagoda() => Pagoda(
+  Pagoda toPagoda({bool isMy = true}) => Pagoda(
     id: 'recommended-$id',
     mmName: mmName.isNotEmpty ? mmName : engName,
     engName: engName,
     latitude: latitude,
     longitude: longitude,
     description: [
-      if (whyVisit.isNotEmpty) whyVisit,
-      if (beautyDescription.isNotEmpty) beautyDescription,
-      if (description.isNotEmpty) description,
+      if (whyVisitText(isMy: isMy).isNotEmpty) whyVisitText(isMy: isMy),
+      if (beautyText(isMy: isMy).isNotEmpty) beautyText(isMy: isMy),
+      if (descriptionText(isMy: isMy).isNotEmpty)
+        descriptionText(isMy: isMy),
     ].join('\n\n'),
+    kind: PlaceKind.fromId(kind),
     cityId: catalogCityId.isNotEmpty ? catalogCityId : cityId,
     clientId: 'recommended-$id',
   );
@@ -372,25 +462,38 @@ List<RecommendedPlace> dedupeRecommendedPlaces(
 /// `catalogCityId`), and '' when no city is selected (show all).
 String resolveRecommendedCityId(
   List<RecommendedCity> cities,
-  String selectedCityId,
-) {
+  String selectedCityId, {
+  String countryId = '',
+}) {
   final selected = selectedCityId.trim();
   if (selected.isEmpty) return '';
-  for (final city in cities) {
-    if (city.id == selected ||
-        city.catalogCityId == selected ||
-        city.id == 'city-$selected' ||
-        selected == 'city-${city.id}') {
-      return city.id;
+  bool matches(RecommendedCity city) =>
+      city.id == selected ||
+      city.catalogCityId == selected ||
+      city.id == 'city-$selected' ||
+      selected == 'city-${city.id}';
+  // Prefer a city in the selected country (e.g. Bangkok/Thailand,
+  // Prague/Czechia) so a catalog id shared across countries still
+  // resolves to the right dataset city; then fall back to any match.
+  final country = countryId.trim().toLowerCase();
+  if (country.isNotEmpty) {
+    for (final city in cities) {
+      if (city.countryId == country && matches(city)) return city.id;
     }
+  }
+  for (final city in cities) {
+    if (matches(city)) return city.id;
   }
   return selected;
 }
 
 /// Local city + text filter over the full recommended dataset, so city
 /// chips and the Explore search box respond instantly and keep working
-/// offline from cache. Text matches names, city/region names and the
-/// Burmese descriptive fields.
+/// offline from cache. An empty [cityId] (All) spans every country —
+/// Myanmar, Thailand and Czechia; a city id (dataset `city-bangkok` or
+/// catalog `bangkok`) keeps only that city's places. Text matches
+/// names, city/region/country names, kind and the descriptive fields
+/// in both languages.
 List<RecommendedPlace> filterRecommendedPlaces(
   List<RecommendedPlace> places, {
   String cityId = '',
@@ -411,6 +514,15 @@ List<RecommendedPlace> filterRecommendedPlaces(
               place.whyVisit.toLowerCase().contains(normalized) ||
               place.beautyDescription.toLowerCase().contains(normalized) ||
               place.description.toLowerCase().contains(normalized) ||
+              place.whyVisitEn.toLowerCase().contains(normalized) ||
+              place.beautyDescriptionEn.toLowerCase().contains(normalized) ||
+              place.descriptionEn.toLowerCase().contains(normalized) ||
+              place.kind.toLowerCase().contains(normalized) ||
+              place.countryName(isMy: true).contains(normalized) ||
+              place
+                  .countryName(isMy: false)
+                  .toLowerCase()
+                  .contains(normalized) ||
               (citiesById[place.cityId]?.mmName.toLowerCase().contains(
                     normalized,
                   ) ??

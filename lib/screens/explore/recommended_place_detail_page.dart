@@ -40,8 +40,9 @@ class RecommendedBadge extends StatelessWidget {
   }
 }
 
-/// Detail for one recommended place: names, city/region, map pin,
-/// why-visit / beauty / about sections (Burmese source text), and the
+/// Detail for one recommended place: names, city/region/country, map
+/// pin, why-visit / beauty / about sections in the current locale
+/// (English text when the row carries it, Burmese otherwise), and the
 /// same location + directions action as the existing place detail.
 ///
 /// The place passed in (from the list or the offline cache) renders
@@ -93,6 +94,8 @@ class _RecommendedPlaceDetailPageState
     final cityLine = [
       if (city != null) city.displayName(isMy: _isMy),
       if (city != null) city.regionName(isMy: _isMy),
+      // Country context for Thailand/Czechia places.
+      if (!place.isMyanmar) place.countryName(isMy: _isMy),
     ].where((text) => text.isNotEmpty).join('  •  ');
     return Scaffold(
       appBar: AppBar(title: Text(place.displayName(isMy: _isMy))),
@@ -216,7 +219,7 @@ class _RecommendedPlaceDetailPageState
                   ? () => Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => NavigationRoutePage(
-                          destination: place.toPagoda(),
+                          destination: place.toPagoda(isMy: _isMy),
                         ),
                       ),
                     )
@@ -229,30 +232,32 @@ class _RecommendedPlaceDetailPageState
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) =>
-                      NavigationRoutePage(destination: place.toPagoda()),
+                      NavigationRoutePage(
+                        destination: place.toPagoda(isMy: _isMy),
+                      ),
                 ),
               ),
               icon: const Icon(Icons.directions_outlined),
               label: const Text('Directions'),
             ),
           ],
-          if (place.whyVisit.isNotEmpty)
+          if (place.whyVisitText(isMy: _isMy).isNotEmpty)
             _Section(
               icon: Icons.favorite_outline,
               title: context.l10n.whyVisit,
-              body: place.whyVisit,
+              body: place.whyVisitText(isMy: _isMy),
             ),
-          if (place.beautyDescription.isNotEmpty)
+          if (place.beautyText(isMy: _isMy).isNotEmpty)
             _Section(
               icon: Icons.auto_awesome_outlined,
               title: context.l10n.beautyDescription,
-              body: place.beautyDescription,
+              body: place.beautyText(isMy: _isMy),
             ),
-          if (place.description.isNotEmpty)
+          if (place.descriptionText(isMy: _isMy).isNotEmpty)
             _Section(
               icon: Icons.menu_book_outlined,
               title: context.l10n.aboutThisPlace,
-              body: place.description,
+              body: place.descriptionText(isMy: _isMy),
             ),
         ],
       ),

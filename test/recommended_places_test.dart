@@ -15,6 +15,11 @@ Map<String, dynamic> placeJson({
   Object? latitude = 16.7983,
   Object? longitude = 96.1496,
   String catalogCityId = 'yangon',
+  String? countryId,
+  String? kind,
+  String? whyVisitEn,
+  String? beautyDescriptionEn,
+  String? descriptionEn,
 }) => {
   'id': id,
   'cityId': cityId,
@@ -28,6 +33,12 @@ Map<String, dynamic> placeJson({
   'recommended': true,
   'source': 'MyanmarTravelMap-v3',
   'catalogCityId': catalogCityId,
+  if (countryId != null) 'countryId': countryId,
+  if (kind != null) 'kind': kind,
+  if (whyVisitEn != null) 'whyVisitEn': whyVisitEn,
+  if (beautyDescriptionEn != null)
+    'beautyDescriptionEn': beautyDescriptionEn,
+  if (descriptionEn != null) 'descriptionEn': descriptionEn,
 };
 
 void main() {
@@ -314,6 +325,175 @@ void main() {
       expect(
         filterRecommendedPlaces(places, cityId: 'yangon', query: 'ananda'),
         isEmpty,
+      );
+    });
+  });
+
+  group('thailand and czechia', () {
+    // Bangkok (Thailand) + Prague (Czechia) rows as the merged backend
+    // serves them: city-<catalogId> ids, countryId, kind, English text.
+    List<RecommendedCity> cities() => [
+      RecommendedCity.fromJson({
+        'id': 'city-yangon',
+        'mmName': 'ရန်ကုန်',
+        'engName': 'Yangon',
+        'catalogCityId': 'yangon',
+        'countryId': 'myanmar',
+        'placeCount': 1,
+      }),
+      RecommendedCity.fromJson({
+        'id': 'city-bangkok',
+        'mmName': 'ဘန်ကောက်',
+        'engName': 'Bangkok',
+        'catalogCityId': 'bangkok',
+        'countryId': 'thailand',
+        'placeCount': 1,
+      }),
+      RecommendedCity.fromJson({
+        'id': 'city-prague',
+        'mmName': 'ပရက်ဂ်',
+        'engName': 'Prague',
+        'catalogCityId': 'prague',
+        'countryId': 'czechia',
+        'placeCount': 1,
+      }),
+    ];
+
+    List<RecommendedPlace> places() => [
+      RecommendedPlace.fromJson(placeJson(cityId: 'city-yangon')),
+      RecommendedPlace.fromJson(
+        placeJson(
+          id: 'th1',
+          cityId: 'city-bangkok',
+          mmName: 'ဝပ်အရွန်',
+          engName: 'Wat Arun',
+          latitude: 13.7437,
+          longitude: 100.4889,
+          catalogCityId: 'bangkok',
+          countryId: 'thailand',
+          kind: 'pagoda',
+          whyVisitEn: 'A riverside temple worth the ferry ride.',
+          beautyDescriptionEn: 'Porcelain tiles glow at sunset.',
+          descriptionEn: 'Temple of Dawn on the Chao Phraya.',
+        ),
+      ),
+      RecommendedPlace.fromJson(
+        placeJson(
+          id: 'cz1',
+          cityId: 'city-prague',
+          mmName: 'ပရက်ဂ်ရဲတိုက်',
+          engName: 'Prague Castle',
+          latitude: 50.0911,
+          longitude: 14.4016,
+          catalogCityId: 'prague',
+          countryId: 'czechia',
+          kind: 'museum',
+          whyVisitEn: 'The largest ancient castle complex.',
+          descriptionEn: 'Seat of Czech rulers for a millennium.',
+        ),
+      ),
+    ];
+
+    test('countryId, kind and En fields parse; old rows are Myanmar', () {
+      final bangkok = cities()[1];
+      expect(bangkok.countryId, 'thailand');
+      expect(bangkok.isMyanmar, isFalse);
+      expect(bangkok.countryName(isMy: false), 'Thailand');
+      expect(bangkok.countryName(isMy: true), 'ထိုင်းနိုင်ငံ');
+      expect(cities()[2].countryName(isMy: false), 'Czechia');
+      expect(recommendedCountryName('myanmar', isMy: false), 'Myanmar');
+
+      final watArun = places()[1];
+      expect(watArun.countryId, 'thailand');
+      expect(watArun.kind, 'pagoda');
+      expect(watArun.whyVisitEn, contains('riverside'));
+      expect(watArun.toJson()['countryId'], 'thailand');
+      expect(watArun.toJson()['whyVisitEn'], watArun.whyVisitEn);
+      expect(watArun.toJson()['kind'], 'pagoda');
+      // Kind reaches the card/filter bridge.
+      expect(places()[2].toPagoda().kind.id, 'museum');
+
+      // Old cache / Myanmar rows without the new fields.
+      final oldCity = RecommendedCity.fromJson({
+        'id': 'city-yangon',
+        'mmName': 'ရန်ကုန်',
+        'engName': 'Yangon',
+      });
+      expect(oldCity.countryId, 'myanmar');
+      final oldPlace = RecommendedPlace.fromJson(placeJson());
+      expect(oldPlace.countryId, 'myanmar');
+      expect(oldPlace.kind, '');
+      expect(oldPlace.whyVisitEn, '');
+      // Round-trip through cache JSON keeps the new fields.
+      final restored = RecommendedPlace.fromJson(watArun.toJson());
+      expect(restored.countryId, 'thailand');
+      expect(restored.descriptionEn, watArun.descriptionEn);
+    });
+
+    test('selected TH/CZ city filters to its places; All shows all', () {
+      final allCities = cities();
+      final allPlaces = places();
+      // Catalog ids from TripSession resolve via catalogCityId.
+      expect(
+        resolveRecommendedCityId(allCities, 'bangkok', countryId: 'thailand'),
+        'city-bangkok',
+      );
+      expect(
+        resolveRecommendedCityId(allCities, 'prague', countryId: 'czechia'),
+        'city-prague',
+      );
+      expect(resolveRecommendedCityId(allCities, 'bangkok'), 'city-bangkok');
+      // Myanmar default is unchanged.
+      expect(
+        resolveRecommendedCityId(allCities, 'yangon', countryId: 'myanmar'),
+        'city-yangon',
+      );
+      // Selected TH/CZ city: only its places, by dataset or catalog id.
+      expect(
+        filterRecommendedPlaces(allPlaces, cityId: 'city-bangkok').single.id,
+        'th1',
+      );
+      expect(
+        filterRecommendedPlaces(allPlaces, cityId: 'prague').single.id,
+        'cz1',
+      );
+      expect(
+        filterRecommendedPlaces(allPlaces, cityId: 'city-yangon').single.id,
+        'p1',
+      );
+      // All (no city): every country.
+      expect(filterRecommendedPlaces(allPlaces), hasLength(3));
+      expect(
+        filterRecommendedPlaces(allPlaces).map((p) => p.countryId),
+        containsAll(['myanmar', 'thailand', 'czechia']),
+      );
+      // Search reaches English text and country names.
+      expect(
+        filterRecommendedPlaces(allPlaces, query: 'riverside').single.id,
+        'th1',
+      );
+      expect(
+        filterRecommendedPlaces(allPlaces, query: 'czechia').single.id,
+        'cz1',
+      );
+    });
+
+    test('localized snippet/description: En, with Burmese fallback', () {
+      final watArun = places()[1];
+      expect(watArun.snippetText(isMy: false), contains('riverside'));
+      expect(watArun.snippetText(isMy: true), 'သွားသင့်သော အကြောင်းရင်း');
+      expect(watArun.beautyText(isMy: false), contains('Porcelain'));
+      expect(watArun.descriptionText(isMy: false), contains('Chao Phraya'));
+      expect(watArun.descriptionText(isMy: true), 'အကြောင်းအရာ');
+      // Missing En field (Prague beauty) falls back to Burmese.
+      expect(places()[2].beautyText(isMy: false), 'အလှအပ ဖော်ပြချက်');
+      // Myanmar row without En fields: English locale shows Burmese.
+      final shwedagon = places()[0];
+      expect(shwedagon.snippetText(isMy: false), shwedagon.whyVisit);
+      expect(shwedagon.snippet, shwedagon.whyVisit);
+      expect(
+        watArun.toPagoda(isMy: false).description,
+        contains('riverside'),
       );
     });
   });

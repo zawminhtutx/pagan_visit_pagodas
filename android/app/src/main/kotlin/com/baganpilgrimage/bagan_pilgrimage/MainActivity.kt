@@ -2,6 +2,7 @@ package com.baganpilgrimage.bagan_pilgrimage
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.provider.OpenableColumns
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine

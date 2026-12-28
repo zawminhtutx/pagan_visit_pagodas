@@ -761,6 +761,26 @@ class AppLocalizationsMy extends AppLocalizations {
   String get liveMapYou => 'သင်';
 
   @override
+  String get tripPickerTitle => 'ခရီးစဉ် ရွေးမည်';
+
+  @override
+  String get tripPickerSearchHint => 'ခရီး၊ လမ်းကြောင်း သို့မဟုတ် မြို့ဖြင့် ရှာမည်';
+
+  @override
+  String get tripPickerYourTrips => 'သွားခဲ့သော ခရီးများ';
+
+  @override
+  String get tripPickerRecommended => 'အကြံပြုထားသော လမ်းကြောင်းများ';
+
+  @override
+  String get tripPickerEmpty => 'ကိုက်ညီသော ခရီး/လမ်းကြောင်း မရှိပါ။ အမည် သို့မဟုတ် မြို့ ပြောင်းရှာကြည့်ပါ။';
+
+  @override
+  String tripPickerPlaces(int count) {
+    return 'နေရာ $count ခု';
+  }
+
+  @override
   String get clipPostedNotice => 'Clips မှာ တင်ထားပြီ';
 
   @override

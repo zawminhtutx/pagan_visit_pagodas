@@ -761,6 +761,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liveMapYou => 'You';
 
   @override
+  String get tripPickerTitle => 'Choose a trip';
+
+  @override
+  String get tripPickerSearchHint => 'Search by trip, route or city';
+
+  @override
+  String get tripPickerYourTrips => 'Your trips';
+
+  @override
+  String get tripPickerRecommended => 'Recommended routes';
+
+  @override
+  String get tripPickerEmpty => 'No trips or routes match. Try another name or city.';
+
+  @override
+  String tripPickerPlaces(int count) {
+    return '$count places';
+  }
+
+  @override
   String get clipPostedNotice => 'Posted to Clips';
 
   @override

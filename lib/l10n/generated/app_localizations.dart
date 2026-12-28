@@ -1500,6 +1500,42 @@ Use “Add a city” below to add one yourself.'**
   /// **'You'**
   String get liveMapYou;
 
+  /// No description provided for @{tripPickerTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a trip'**
+  String get tripPickerTitle;
+
+  /// No description provided for @{tripPickerSearchHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by trip, route or city'**
+  String get tripPickerSearchHint;
+
+  /// No description provided for @{tripPickerYourTrips}.
+  ///
+  /// In en, this message translates to:
+  /// **'Your trips'**
+  String get tripPickerYourTrips;
+
+  /// No description provided for @{tripPickerRecommended}.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended routes'**
+  String get tripPickerRecommended;
+
+  /// No description provided for @{tripPickerEmpty}.
+  ///
+  /// In en, this message translates to:
+  /// **'No trips or routes match. Try another name or city.'**
+  String get tripPickerEmpty;
+
+  /// No description provided for @{tripPickerPlaces}.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} places'**
+  String tripPickerPlaces(int count);
+
   /// No description provided for @{clipPostedNotice}.
   ///
   /// In en, this message translates to:

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
+import 'package:bagan_pilgrimage/screens/social/friends_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 
 /// Bell with unread badge for the app bars (home / social hub).
@@ -149,6 +150,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Future<void> _open(AppNotification item) async {
     await _markRead(item);
     if (!mounted) return;
+    // Friend request / accepted notices land on the Friends screen,
+    // where the request can be accepted and the friend list shows.
+    if (item.type.contains('FRIEND_REQUEST') ||
+        item.type == 'FRIEND_ACCEPTED' ||
+        item.type == 'FRIEND_ADDED') {
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const FriendsPage()));
+      return;
+    }
     var place = item.place;
     if (place == null && item.placeId.isNotEmpty) {
       try {

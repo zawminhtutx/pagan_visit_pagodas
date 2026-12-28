@@ -313,6 +313,12 @@ class _ExplorePageState extends State<ExplorePage> {
                       ? TripSession.city.mmName
                       : TripSession.city.engName)
                 : '',
+            // Thailand/Czechia selections resolve to their recommended
+            // city and list that country's cities first; All still
+            // shows every country.
+            selectedCountryId: TripSession.hasCity
+                ? TripSession.city.countryId
+                : '',
             localPlaces: _localPlaces(),
             journey: _journey,
             stateFilter: _stateFilter,

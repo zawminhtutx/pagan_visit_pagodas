@@ -23,8 +23,11 @@ import 'package:bagan_pilgrimage/theme/brand.dart';
 /// The recommended-city select box defaults to the app's selected city
 /// ([selectedCityId]): a selected city shows only its places, and only
 /// with no city selected (or All picked in the select box) are all
-/// places shown. Search text, the visit-state tab and the kind filter
-/// from Explore apply on top.
+/// places shown — across Myanmar, Thailand and Czechia. Non-Myanmar
+/// cities carry their country in the select-box label, and the
+/// selected city's country ([selectedCountryId]) lists first. Search
+/// text, the visit-state tab and the kind filter from Explore apply
+/// on top.
 ///
 /// Server recommended places need login: guests see a login prompt and
 /// no request is made for them, but local catalog cards still show.
@@ -35,6 +38,7 @@ class RecommendedPlacesSection extends StatefulWidget {
     required this.query,
     this.selectedCityId = '',
     this.selectedCityLabel = '',
+    this.selectedCountryId = '',
     this.localPlaces = const [],
     this.journey,
     this.stateFilter = PlaceStateFilter.notVisited,
@@ -51,6 +55,12 @@ class RecommendedPlacesSection extends StatefulWidget {
   /// user picks another city or All.
   final String selectedCityId;
   final String selectedCityLabel;
+
+  /// Country of the app's selected city (`myanmar` / `thailand` /
+  /// `czechia`, '' when none). Only orders the select-box options and
+  /// disambiguates city resolution — All still shows every country,
+  /// and a Myanmar selection keeps the previous behaviour.
+  final String selectedCountryId;
 
   /// Catalog + custom + community places for the selected city,
   /// merged into the cards (Bagan catalog pagodas become part of
@@ -110,7 +120,11 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
     if (oldWidget.selectedCityId != widget.selectedCityId) {
       _cityId = _data == null
           ? widget.selectedCityId
-          : resolveRecommendedCityId(_data!.cities, widget.selectedCityId);
+          : resolveRecommendedCityId(
+              _data!.cities,
+              widget.selectedCityId,
+              countryId: widget.selectedCountryId,
+            );
     }
     _reconcileAuth();
   }
@@ -149,7 +163,11 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
         // dataset's city id (e.g. `city-yangon`). A selected city with
         // no recommended places keeps filtering (empty state, All in
         // the select box clears) instead of showing every city.
-        _cityId = resolveRecommendedCityId(data.cities, _cityId);
+        _cityId = resolveRecommendedCityId(
+          data.cities,
+          _cityId,
+          countryId: widget.selectedCountryId,
+        );
       });
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -223,7 +241,9 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
         query: widget.query,
         citiesById: data.citiesById,
       )) {
-        items.add(_CardItem(place: place.toPagoda(), recommended: place));
+        items.add(
+          _CardItem(place: place.toPagoda(isMy: _isMy), recommended: place),
+        );
       }
     }
     for (final local in widget.localPlaces) {
@@ -277,17 +297,47 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
       (id: '', label: _isMy ? 'မြို့အားလုံး' : 'All cities'),
     ];
     if (data != null) {
-      for (final city in data.cities) {
-        if (city.placeCount > 0 ||
-            data.places.any((place) => place.cityId == city.id)) {
-          final count = city.placeCount > 0
-              ? ' (${city.placeCount})'
-              : '';
-          options.add((
-            id: city.id,
-            label: '${city.displayName(isMy: _isMy)}$count',
-          ));
-        }
+      // Selected country's cities first (Myanmar by default), then
+      // Myanmar, Thailand, Czechia, then any other country; server
+      // order is kept within a country.
+      int countryRank(String countryId) {
+        final selected = widget.selectedCountryId.trim().toLowerCase();
+        if (selected.isNotEmpty && countryId == selected) return 0;
+        return switch (countryId) {
+          'myanmar' => 1,
+          'thailand' => 2,
+          'czechia' => 3,
+          _ => 4,
+        };
+      }
+
+      final cities = [
+        for (final city in data.cities)
+          if (city.placeCount > 0 ||
+              data.places.any((place) => place.cityId == city.id))
+            city,
+      ];
+      // Stable sort by country rank only.
+      final indexed = [
+        for (var i = 0; i < cities.length; i++) (index: i, city: cities[i]),
+      ]..sort((a, b) {
+          final byCountry = countryRank(
+            a.city.countryId,
+          ).compareTo(countryRank(b.city.countryId));
+          return byCountry != 0 ? byCountry : a.index.compareTo(b.index);
+        });
+      for (final entry in indexed) {
+        final city = entry.city;
+        final count = city.placeCount > 0 ? ' (${city.placeCount})' : '';
+        // Country context for non-Myanmar cities, e.g.
+        // "Bangkok • Thailand (12)" / "ဘန်ကောက် • ထိုင်းနိုင်ငံ (12)".
+        final country = city.isMyanmar
+            ? ''
+            : ' • ${city.countryName(isMy: _isMy)}';
+        options.add((
+          id: city.id,
+          label: '${city.displayName(isMy: _isMy)}$country$count',
+        ));
       }
     }
     final hasBaganLocal = widget.localPlaces.any(
@@ -300,10 +350,15 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
       options.add((id: 'bagan', label: _isMy ? 'ပုဂံ' : 'Bagan'));
     }
     if (_cityId.isNotEmpty && !options.any((option) => option.id == _cityId)) {
+      final selectedCountry = widget.selectedCountryId.trim().toLowerCase();
+      final country =
+          selectedCountry.isEmpty || selectedCountry == 'myanmar'
+          ? ''
+          : ' • ${recommendedCountryName(selectedCountry, isMy: _isMy)}';
       options.add((
         id: _cityId,
         label: widget.selectedCityLabel.isNotEmpty
-            ? widget.selectedCityLabel
+            ? '${widget.selectedCityLabel}$country'
             : _cityId,
       ));
     }
@@ -594,11 +649,13 @@ class _PlaceCard extends StatelessWidget {
         (localCity == null
             ? ''
             : (isMy ? localCity.mmName : localCity.engName));
-    final snippet = recommended?.snippet.isNotEmpty == true
-        ? recommended!.snippet
+    final snippet = recommended?.snippetText(isMy: isMy).isNotEmpty == true
+        ? recommended!.snippetText(isMy: isMy)
         : (place.description ?? '');
     final meta = [
       if (cityName.isNotEmpty) cityName,
+      if (recommended != null && !recommended.isMyanmar)
+        recommended.countryName(isMy: isMy),
       place.kind.label,
       if (place.isShared && place.authorName.isNotEmpty) place.authorName,
       if (distance != null && distance!.isNotEmpty) distance!,

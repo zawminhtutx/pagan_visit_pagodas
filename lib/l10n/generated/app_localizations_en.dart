@@ -1161,4 +1161,202 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedbackStatusRejected => 'Closed';
+
+  @override
+  String get notificationsSectionTitle => 'Notifications';
+
+  @override
+  String get pushNotificationsTitle => 'Push notifications';
+
+  @override
+  String get pushNotificationsSubtitle => 'Get notified about friend requests, shared places and trip activity.';
+
+  @override
+  String get pushPermissionDenied => 'Notifications are turned off for this app. Allow them in your phone Settings, then try again.';
+
+  @override
+  String get pushUnavailable => 'Push notifications are not set up in this build yet.';
+
+  @override
+  String get pushNotificationTitle => 'New notification';
+
+  @override
+  String friendsAccepted(String name) => '$name is now your friend.';
+
+  @override
+  String get accountSettingsTitle => 'Account settings';
+
+  @override
+  String get accountSettingsSubtitle => 'Profile, privacy, notifications and your data';
+
+  @override
+  String get profileInfoSection => 'Profile info';
+
+  @override
+  String get displayNameLabel => 'Name';
+
+  @override
+  String get usernameLabel => 'Username';
+
+  @override
+  String get bioLabel => 'Bio';
+
+  @override
+  String get emailLabel => 'Email';
+
+  @override
+  String get emailReadOnlyHint => 'Email cannot be changed here.';
+
+  @override
+  String get profileSaved => 'Profile saved.';
+
+  @override
+  String get passwordSection => 'Password & security';
+
+  @override
+  String get currentPasswordLabel => 'Current password';
+
+  @override
+  String get newPasswordLabel => 'New password';
+
+  @override
+  String get confirmPasswordLabel => 'Confirm new password';
+
+  @override
+  String get passwordMismatch => 'New passwords do not match.';
+
+  @override
+  String get passwordTooShort => 'Use at least 8 characters.';
+
+  @override
+  String get passwordChanged => 'Password changed.';
+
+  @override
+  String get googlePasswordHint => 'You signed in with Google, so there may be no password to change.';
+
+  @override
+  String get privacySection => 'Privacy';
+
+  @override
+  String get defaultVisibilityTitle => 'Who can see my posts & trips';
+
+  @override
+  String get defaultVisibilityHint => 'Default for new posts and trips. You can change it per post.';
+
+  @override
+  String get visibilityPublic => 'Everyone';
+
+  @override
+  String get visibilityFriends => 'Friends only';
+
+  @override
+  String get visibilityPrivate => 'Only me';
+
+  @override
+  String get friendRequestPolicyTitle => 'Who can send me friend requests';
+
+  @override
+  String get policyEveryone => 'Everyone';
+
+  @override
+  String get policyFriendsOfFriends => 'Friends of friends';
+
+  @override
+  String get policyNobody => 'Nobody';
+
+  @override
+  String get liveSharingTitle => 'Live location sharing';
+
+  @override
+  String get liveSharingHint => 'Allow sharing your live trip location with friends.';
+
+  @override
+  String get notifyFriendRequests => 'Friend requests';
+
+  @override
+  String get notifyComments => 'Comments';
+
+  @override
+  String get notifyLikes => 'Likes';
+
+  @override
+  String get notifyFriendShares => 'Places shared by friends';
+
+  @override
+  String get blockedSection => 'Blocked users';
+
+  @override
+  String get blockedEmpty => 'You have not blocked anyone.';
+
+  @override
+  String get blockedLoadFailed => 'Could not load blocked users.';
+
+  @override
+  String get unblockedMessage => 'Unblocked.';
+
+  @override
+  String get dataSection => 'Your data';
+
+  @override
+  String get downloadDataTitle => 'Download my data';
+
+  @override
+  String get downloadDataHint => 'Export your profile, posts, trips and settings as JSON.';
+
+  @override
+  String get dataExported => 'Data exported and copied. Keep it somewhere safe.';
+
+  @override
+  String get legalSection => 'About';
+
+  @override
+  String get termsTitle => 'Terms of Service';
+
+  @override
+  String get privacyPolicyTitle => 'Privacy Policy';
+
+  @override
+  String get dangerSection => 'Account';
+
+  @override
+  String get deactivateTitle => 'Deactivate account';
+
+  @override
+  String get deactivateHint => 'Hide your profile until you sign in again.';
+
+  @override
+  String get deactivateConfirmTitle => 'Deactivate your account?';
+
+  @override
+  String get deactivateConfirmMessage => 'Your profile and posts will be hidden until you sign in again.';
+
+  @override
+  String get deleteAccountTitle => 'Delete account';
+
+  @override
+  String get deleteAccountHint => 'Permanently delete your account and data. This cannot be undone.';
+
+  @override
+  String get deleteAccountConfirmTitle => 'Delete your account forever?';
+
+  @override
+  String get deleteAccountConfirmMessage => 'Your profile, posts, trips and settings will be permanently deleted.';
+
+  @override
+  String get settingsSaveFailed => 'Could not save. Check your connection and try again.';
+
+  @override
+  String get accountSignInPrompt => 'Sign in to manage your account settings.';
+
+  @override
+  String get postDetailTitle => 'Post';
+
+  @override
+  String get routeSection => 'Trip route';
+
+  @override
+  String get photosSection => 'Photos & videos';
+
+  @override
+  String get noRouteRecord => 'No route record attached to this post.';
 }

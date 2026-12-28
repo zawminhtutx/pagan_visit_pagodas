@@ -30,6 +30,11 @@ class AppSettings extends ChangeNotifier {
   static const _manualCountryCityKey = 'manual_country_city_selection';
   static const _localeKey = 'locale_code';
   static const _localDataOwnerKey = 'local_data_owner_id';
+  static const _pushEnabledKey = 'push_notifications_enabled';
+  static const _pushAskedKey = 'push_permission_asked';
+  static const _pushTokenKey = 'push_fcm_token';
+  static const _pushDeviceIdKey = 'push_device_id';
+  static const _defaultVisibilityKey = 'default_post_visibility';
   static const defaultApiBaseUrl =
       'https://travel-note-4cr8.onrender.com/api/v1';
 
@@ -212,6 +217,57 @@ class AppSettings extends ChangeNotifier {
   Future<void> setHideAccountEmail(bool value) async {
     await _prefs?.setBool(_hideEmailKey, value);
     notifyListeners();
+  }
+
+  /// Push notification choice: null = never chosen (ask once after
+  /// sign-in), true/false = the Settings toggle state.
+  bool? get pushNotificationsChoice => _prefs?.getBool(_pushEnabledKey);
+
+  bool get pushNotificationsEnabled => pushNotificationsChoice ?? false;
+
+  Future<void> setPushNotificationsEnabled(bool value) async {
+    await _prefs?.setBool(_pushEnabledKey, value);
+    notifyListeners();
+  }
+
+  bool get pushPermissionAsked => _prefs?.getBool(_pushAskedKey) ?? false;
+
+  Future<void> setPushPermissionAsked(bool value) async {
+    await _prefs?.setBool(_pushAskedKey, value);
+  }
+
+  /// Last FCM token registered for this device (for unregistering on
+  /// logout / toggle off, when Firebase may not hand it back).
+  String get pushToken => _prefs?.getString(_pushTokenKey) ?? '';
+
+  Future<void> setPushToken(String token) async {
+    if (token.isEmpty) {
+      await _prefs?.remove(_pushTokenKey);
+    } else {
+      await _prefs?.setString(_pushTokenKey, token);
+    }
+  }
+
+  /// Stable per-install id sent with the device token so the backend
+  /// can replace this device's token instead of piling up rows.
+  String get pushDeviceId => _prefs?.getString(_pushDeviceIdKey) ?? '';
+
+  Future<void> setPushDeviceId(String id) async {
+    await _prefs?.setString(_pushDeviceIdKey, id);
+  }
+
+  /// Cached copy of the server-side default post visibility
+  /// (PUBLIC/FRIENDS/PRIVATE) so the compose screen can apply it
+  /// instantly; refreshed whenever account settings load/save.
+  String get defaultPostVisibility {
+    final stored = _prefs?.getString(_defaultVisibilityKey) ?? '';
+    return const ['PUBLIC', 'FRIENDS', 'PRIVATE'].contains(stored)
+        ? stored
+        : 'PUBLIC';
+  }
+
+  Future<void> setDefaultPostVisibility(String value) async {
+    await _prefs?.setString(_defaultVisibilityKey, value.toUpperCase());
   }
 
   /// Post id → reaction emoji. Empty value means this user unliked.

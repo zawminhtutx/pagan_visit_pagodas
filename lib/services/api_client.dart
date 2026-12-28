@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+import 'package:bagan_pilgrimage/models/account_settings.dart';
 import 'package:bagan_pilgrimage/models/app_notification.dart';
 import 'package:bagan_pilgrimage/models/pagoda.dart';
 import 'package:bagan_pilgrimage/models/city_catalog.dart';
@@ -82,7 +83,42 @@ class ApiClient {
     if (accessToken != null && accessToken.isNotEmpty) 'accessToken': accessToken,
   });
 
-  Future<void> logout() => _settings.clearSession();
+  Future<void> logout() async {
+    // Unregister push first, while the auth token still works.
+    try {
+      await unregisterDeviceToken();
+    } catch (_) {}
+    await _settings.clearSession();
+  }
+
+  /// Register this device's FCM token for push notifications.
+  Future<void> registerDeviceToken({
+    required String token,
+    required String platform,
+    required String deviceId,
+  }) async {
+    if (token.isEmpty || !isLoggedIn) return;
+    await _send(
+      'POST',
+      '/me/device-tokens',
+      body: {'token': token, 'platform': platform, 'deviceId': deviceId},
+    );
+  }
+
+  /// Remove this device's FCM token (logout / push toggle off).
+  /// Defaults to the stored token; no-op when there is none.
+  Future<void> unregisterDeviceToken([String? token]) async {
+    final value = (token == null || token.isEmpty)
+        ? _settings.pushToken
+        : token;
+    if (value.isEmpty || !isLoggedIn) return;
+    await _send(
+      'DELETE',
+      '/me/device-tokens',
+      body: {'token': value, 'deviceId': _settings.pushDeviceId},
+    );
+  }
+
 
   Future<Map<String, dynamic>> getJourney() async {
     final decoded = await _send('GET', '/me/journey');
@@ -399,6 +435,54 @@ class ApiClient {
         'newPassword': newPassword,
       },
     );
+  }
+
+  /// Server-side privacy + notification preferences.
+  Future<AccountSettingsData> getAccountSettings() async {
+    final decoded = await _send('GET', '/me/settings');
+    final data = AccountSettingsData.fromJson(decoded);
+    await _settings.setDefaultPostVisibility(data.defaultPostVisibility);
+    return data;
+  }
+
+  Future<AccountSettingsData> patchAccountSettings(
+    Map<String, dynamic> patch,
+  ) async {
+    final decoded = await _send('PATCH', '/me/settings', body: patch);
+    final data = decoded.isEmpty
+        ? AccountSettingsData.fromJson(patch)
+        : AccountSettingsData.fromJson(decoded);
+    await _settings.setDefaultPostVisibility(data.defaultPostVisibility);
+    return data;
+  }
+
+  /// Users I have blocked.
+  Future<List<SocialUser>> blockedUsers() async {
+    final raw = await _request('GET', '/me/blocked');
+    final rows = raw is List
+        ? raw
+        : raw is Map
+        ? (raw['blocked'] ?? raw['users'] ?? raw['items'] ?? const [])
+        : const [];
+    return [
+      for (final row in rows as List)
+        if (row is Map) SocialUser.fromJson(Map<String, dynamic>.from(row)),
+    ];
+  }
+
+  Future<void> unblockUser(String userId) async {
+    await _send('DELETE', '/me/blocks/${Uri.encodeComponent(userId)}');
+  }
+
+  /// Full export of my data as JSON (download/share from Settings).
+  Future<Map<String, dynamic>> exportMyData() => _send('GET', '/me/export');
+
+  Future<void> deactivateAccount() async {
+    await _send('POST', '/me/deactivate');
+  }
+
+  Future<void> deleteAccount() async {
+    await _send('DELETE', '/me/account');
   }
 
   /// Developer-team feedback. [screenshotDataUri] is an optional

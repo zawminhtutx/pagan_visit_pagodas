@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
+import 'package:bagan_pilgrimage/screens/social/post_detail_page.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/profile_photo.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/post_media_strip.dart';
+import 'package:bagan_pilgrimage/widgets/post_time.dart';
 import 'package:bagan_pilgrimage/widgets/post_route_map.dart';
 
 final _savingRoutes = <String>{};
@@ -34,15 +36,6 @@ class TravelPostCard extends StatelessWidget {
   static const reactions = ['👍', '❤️', '😆', '😮', '😢'];
   static const likeColor = Brand.terracotta;
 
-  String get _when {
-    final now = DateTime.now();
-    final delta = now.difference(post.createdAt);
-    if (delta.inMinutes < 1) return 'ယခု';
-    if (delta.inHours < 1) return '${delta.inMinutes} မိနစ်';
-    if (delta.inHours < 24) return '${delta.inHours} နာရီ';
-    if (delta.inDays < 7) return '${delta.inDays} ရက်';
-    return '${post.createdAt.year}-${post.createdAt.month.toString().padLeft(2, '0')}-${post.createdAt.day.toString().padLeft(2, '0')}';
-  }
 
   bool get _mine => post.ownedBy(
     AppSettings.instance.authUserId,
@@ -77,7 +70,14 @@ class TravelPostCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 0.4,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-      child: Column(
+      // Tapping a posted post reopens its trip route record
+      // (route map, replay, photos) on the post detail screen.
+      // Inner buttons/media gestures still win over this tap.
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => PostDetailPage(post: post)),
+        ),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
@@ -105,12 +105,7 @@ class TravelPostCard extends StatelessWidget {
                       ),
                       Row(
                         children: [
-                          Text(
-                            _when,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: muted,
-                            ),
-                          ),
+                          Flexible(child: PostTimeText(post.createdAt)),
                           Text(
                             '  ·  ',
                             style: theme.textTheme.bodySmall,
@@ -297,10 +292,10 @@ class TravelPostCard extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }
-
 
   Pagoda? get _place =>
       post.place ??
@@ -369,12 +364,7 @@ class TravelPostCard extends StatelessWidget {
                         ),
                         Row(
                           children: [
-                            Text(
-                              _when,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: muted,
-                              ),
-                            ),
+                            Flexible(child: PostTimeText(post.createdAt)),
                             Text(
                               '  ·  ',
                               style: theme.textTheme.bodySmall,

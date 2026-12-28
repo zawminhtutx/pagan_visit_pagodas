@@ -103,6 +103,15 @@ class SocialService {
         apiCover == null) {
       throw Exception('Cover ပုံကို server သို့ မတင်နိုင်ပါ။');
     }
+    // Same for the profile photo: previously a failed avatar upload
+    // silently sent an empty avatarUrl, so the new photo never
+    // reached the server (friends/other devices kept the old one).
+    if (profile.avatarUrl.isNotEmpty &&
+        !profile.avatarUrl.startsWith('http') &&
+        !profile.avatarUrl.startsWith('data:') &&
+        apiAvatar == null) {
+      throw Exception('ပရိုဖိုင်ပုံကို server သို့ မတင်နိုင်ပါ။');
+    }
     final remote = await _api.patchProfile(
       saved.copyWith(
         avatarUrl: apiAvatar ?? '',
@@ -123,6 +132,11 @@ class SocialService {
       token: _settings.authToken,
       email: _settings.authEmail,
       name: remote.displayName,
+      // Keep the saved-account avatar in step with the profile photo.
+      avatarUrl: remote.avatarUrl.isNotEmpty
+          ? remote.avatarUrl
+          : saved.avatarUrl,
+      replaceAvatar: true,
     );
     return saved;
   }

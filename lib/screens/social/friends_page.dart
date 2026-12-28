@@ -66,27 +66,32 @@ class _FriendsPageState extends State<FriendsPage> {
       _loading = true;
       _error = null;
     });
-    try {
-      final results = await Future.wait([
-        ApiClient.instance.friendRequests(),
-        ApiClient.instance.sentFriendRequests(),
-        ApiClient.instance.friends(),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _requests = results[0] as List<FriendRequest>;
-        _sent = results[1] as List<FriendRequest>;
-        _friends = results[2] as List<Friendship>;
-        _loading = false;
-      });
-      _loadSettings();
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = _message(error);
-        _loading = false;
-      });
+    // Load each section independently and keep the previous list on
+    // failure: one failing endpoint (e.g. sent requests on an older
+    // backend) must not blank the friend list, and a failed refresh
+    // after accepting must not undo the accepted friend shown below.
+    Future<T?> load<T>(Future<T> future) async {
+      try {
+        return await future;
+      } catch (error) {
+        if (mounted) setState(() => _error = _message(error));
+        return null;
+      }
     }
+
+    final results = await Future.wait([
+      load(ApiClient.instance.friendRequests()),
+      load(ApiClient.instance.sentFriendRequests()),
+      load(ApiClient.instance.friends()),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      if (results[0] != null) _requests = results[0] as List<FriendRequest>;
+      if (results[1] != null) _sent = results[1] as List<FriendRequest>;
+      if (results[2] != null) _friends = results[2] as List<Friendship>;
+      _loading = false;
+    });
+    _loadSettings();
   }
 
   Future<void> _loadSettings() async {
@@ -215,6 +220,32 @@ class _FriendsPageState extends State<FriendsPage> {
     }
   }
 
+  /// Accept an incoming request: call the API, then immediately move
+  /// the person into the friend list (the refresh in [_act] then
+  /// reconciles with the server). Accepting previously only relied
+  /// on that refresh, so any refresh failure left the request
+  /// showing and the new friend missing.
+  Future<void> _accept(SocialUser user, String requestId) {
+    final l10n = context.l10n;
+    return _act(user.id, () async {
+      await ApiClient.instance.acceptFriendRequest(requestId);
+      if (!mounted) return;
+      setState(() {
+        _requests = [
+          for (final item in _requests)
+            if (item.id != requestId) item,
+        ];
+        if (!_friends.any((item) => item.peer.id == user.id)) {
+          _friends = [
+            Friendship(id: requestId, peer: user),
+            ..._friends,
+          ];
+        }
+      });
+      _snack(l10n.friendsAccepted(user.displayName));
+    });
+  }
+
   Future<void> _add(SocialUser user) {
     final l10n = context.l10n;
     return _act(user.id, () async {
@@ -322,11 +353,7 @@ class _FriendsPageState extends State<FriendsPage> {
                             FilledButton(
                               onPressed: _busy.contains(item.from.id)
                                   ? null
-                                  : () => _act(
-                                      item.from.id,
-                                      () => ApiClient.instance
-                                          .acceptFriendRequest(item.id),
-                                    ),
+                                  : () => _accept(item.from, item.id),
                               child: const Text('Accept'),
                             ),
                             const SizedBox(width: 4),
@@ -468,10 +495,7 @@ class _FriendsPageState extends State<FriendsPage> {
       FriendRelationship.pendingIncoming => FilledButton(
         onPressed: busy || user.requestId.isEmpty
             ? null
-            : () => _act(
-                user.id,
-                () => ApiClient.instance.acceptFriendRequest(user.requestId),
-              ),
+            : () => _accept(user, user.requestId),
         child: const Text('Accept'),
       ),
       FriendRelationship.none => FilledButton.icon(
@@ -559,10 +583,7 @@ class _FriendsPageState extends State<FriendsPage> {
       FriendRelationship.pendingIncoming => FilledButton(
         onPressed: busy || user.requestId.isEmpty
             ? null
-            : () => _act(
-                user.id,
-                () => ApiClient.instance.acceptFriendRequest(user.requestId),
-              ),
+            : () => _accept(user, user.requestId),
         child: const Text('Accept'),
       ),
       _ => FilledButton.icon(

@@ -1161,4 +1161,202 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get feedbackStatusRejected => 'ပိတ်သိမ်းပြီး';
+
+  @override
+  String get notificationsSectionTitle => 'အသိပေးချက်များ';
+
+  @override
+  String get pushNotificationsTitle => 'Push အသိပေးချက်များ';
+
+  @override
+  String get pushNotificationsSubtitle => 'သူငယ်ချင်း တောင်းခံချက်၊ မျှဝေထားသော နေရာနှင့် ခရီးစဉ် အခြေအနေများကို အသိပေးမည်။';
+
+  @override
+  String get pushPermissionDenied => 'ဤ app အတွက် အသိပေးချက်များ ပိတ်ထားပါသည်။ ဖုန်း Settings တွင် ခွင့်ပြုပြီး ထပ်စမ်းပါ။';
+
+  @override
+  String get pushUnavailable => 'ဤ build တွင် push အသိပေးချက် မတပ်ဆင်ရသေးပါ။';
+
+  @override
+  String get pushNotificationTitle => 'အသိပေးချက် အသစ်';
+
+  @override
+  String friendsAccepted(String name) => '$name သည် သင်၏ သူငယ်ချင်း ဖြစ်သွားပါပြီ။';
+
+  @override
+  String get accountSettingsTitle => 'အကောင့် ဆက်တင်';
+
+  @override
+  String get accountSettingsSubtitle => 'ပရိုဖိုင်၊ privacy၊ အသိပေးချက်နှင့် သင်၏ data';
+
+  @override
+  String get profileInfoSection => 'ပရိုဖိုင် အချက်အလက်';
+
+  @override
+  String get displayNameLabel => 'အမည်';
+
+  @override
+  String get usernameLabel => 'Username';
+
+  @override
+  String get bioLabel => 'ကိုယ်ရေး';
+
+  @override
+  String get emailLabel => 'အီးမေးလ်';
+
+  @override
+  String get emailReadOnlyHint => 'အီးမေးလ်ကို ဤနေရာတွင် ပြင်၍ မရပါ။';
+
+  @override
+  String get profileSaved => 'ပရိုဖိုင် သိမ်းပြီးပါပြီ။';
+
+  @override
+  String get passwordSection => 'စကားဝှက်နှင့် လုံခြုံရေး';
+
+  @override
+  String get currentPasswordLabel => 'လက်ရှိ စကားဝှက်';
+
+  @override
+  String get newPasswordLabel => 'စကားဝှက် အသစ်';
+
+  @override
+  String get confirmPasswordLabel => 'စကားဝှက် အသစ် အတည်ပြုပါ';
+
+  @override
+  String get passwordMismatch => 'စကားဝှက် အသစ် နှစ်ခု မတူပါ။';
+
+  @override
+  String get passwordTooShort => 'အနည်းဆုံး စာလုံး ၈ လုံး သုံးပါ။';
+
+  @override
+  String get passwordChanged => 'စကားဝှက် ပြောင်းပြီးပါပြီ။';
+
+  @override
+  String get googlePasswordHint => 'Google ဖြင့် ဝင်ထားသောကြောင့် ပြောင်းရန် စကားဝှက် မရှိနိုင်ပါ။';
+
+  @override
+  String get privacySection => 'Privacy';
+
+  @override
+  String get defaultVisibilityTitle => 'ကျွန်ုပ်၏ ပို့စ်နှင့် ခရီးစဉ်များကို မည်သူ မြင်နိုင်သနည်း';
+
+  @override
+  String get defaultVisibilityHint => 'ပို့စ်/ခရီးစဉ် အသစ်များအတွက် ပုံသေ။ ပို့စ်တစ်ခုချင်းစီတွင် ပြင်နိုင်သည်။';
+
+  @override
+  String get visibilityPublic => 'အားလုံး';
+
+  @override
+  String get visibilityFriends => 'သူငယ်ချင်းများသာ';
+
+  @override
+  String get visibilityPrivate => 'ကိုယ်တိုင်သာ';
+
+  @override
+  String get friendRequestPolicyTitle => 'မည်သူက သူငယ်ချင်း တောင်းခံနိုင်သနည်း';
+
+  @override
+  String get policyEveryone => 'အားလုံး';
+
+  @override
+  String get policyFriendsOfFriends => 'သူငယ်ချင်း၏ သူငယ်ချင်းများ';
+
+  @override
+  String get policyNobody => 'မည်သူမျှ မရ';
+
+  @override
+  String get liveSharingTitle => 'Live တည်နေရာ မျှဝေခြင်း';
+
+  @override
+  String get liveSharingHint => 'ခရီးစဉ် live တည်နေရာကို သူငယ်ချင်းများနှင့် မျှဝေခွင့်ပြုသည်။';
+
+  @override
+  String get notifyFriendRequests => 'သူငယ်ချင်း တောင်းခံချက်များ';
+
+  @override
+  String get notifyComments => 'မှတ်ချက်များ';
+
+  @override
+  String get notifyLikes => 'ကြိုက်နှစ်သက်မှုများ';
+
+  @override
+  String get notifyFriendShares => 'သူငယ်ချင်း မျှဝေသော နေရာများ';
+
+  @override
+  String get blockedSection => 'ပိတ်ထားသော အသုံးပြုသူများ';
+
+  @override
+  String get blockedEmpty => 'မည်သူ့ကိုမျှ မပိတ်ထားပါ။';
+
+  @override
+  String get blockedLoadFailed => 'ပိတ်ထားသူများ စာရင်း ယူ၍ မရပါ။';
+
+  @override
+  String get unblockedMessage => 'ပိတ်ထားခြင်း ဖြုတ်ပြီးပါပြီ။';
+
+  @override
+  String get dataSection => 'သင်၏ data';
+
+  @override
+  String get downloadDataTitle => 'ကျွန်ုပ်၏ data ဒေါင်းလုဒ်';
+
+  @override
+  String get downloadDataHint => 'ပရိုဖိုင်၊ ပို့စ်၊ ခရီးစဉ်နှင့် ဆက်တင်များကို JSON အဖြစ် ထုတ်ယူသည်။';
+
+  @override
+  String get dataExported => 'Data ထုတ်ယူပြီး ကူးယူထားပါသည်။ လုံခြုံသောနေရာတွင် သိမ်းပါ။';
+
+  @override
+  String get legalSection => 'အကြောင်း';
+
+  @override
+  String get termsTitle => 'အသုံးပြုမှု စည်းကမ်းချက်များ';
+
+  @override
+  String get privacyPolicyTitle => 'Privacy မူဝါဒ';
+
+  @override
+  String get dangerSection => 'အကောင့်';
+
+  @override
+  String get deactivateTitle => 'အကောင့် ယာယီ ပိတ်မည်';
+
+  @override
+  String get deactivateHint => 'ပြန်ဝင်သည်အထိ ပရိုဖိုင်ကို ဖျောက်ထားသည်။';
+
+  @override
+  String get deactivateConfirmTitle => 'အကောင့် ယာယီ ပိတ်မည်လား။';
+
+  @override
+  String get deactivateConfirmMessage => 'ပြန်ဝင်သည်အထိ ပရိုဖိုင်နှင့် ပို့စ်များ ဖျောက်ထားမည်။';
+
+  @override
+  String get deleteAccountTitle => 'အကောင့် ဖျက်မည်';
+
+  @override
+  String get deleteAccountHint => 'အကောင့်နှင့် data ကို အပြီးတိုင် ဖျက်သည်။ ပြန်ယူ၍ မရပါ။';
+
+  @override
+  String get deleteAccountConfirmTitle => 'အကောင့်ကို အပြီးတိုင် ဖျက်မည်လား။';
+
+  @override
+  String get deleteAccountConfirmMessage => 'ပရိုဖိုင်၊ ပို့စ်၊ ခရီးစဉ်နှင့် ဆက်တင်များ အပြီးတိုင် ပျက်သွားမည်။';
+
+  @override
+  String get settingsSaveFailed => 'သိမ်း၍ မရပါ။ ကွန်ရက် စစ်ပြီး ထပ်စမ်းပါ။';
+
+  @override
+  String get accountSignInPrompt => 'အကောင့် ဆက်တင် စီမံရန် အကောင့်ဝင်ပါ။';
+
+  @override
+  String get postDetailTitle => 'ပို့စ်';
+
+  @override
+  String get routeSection => 'ခရီးစဉ် လမ်းကြောင်း';
+
+  @override
+  String get photosSection => 'ဓာတ်ပုံနှင့် ဗီဒီယိုများ';
+
+  @override
+  String get noRouteRecord => 'ဤပို့စ်တွင် လမ်းကြောင်း မှတ်တမ်း မပါပါ။';
 }

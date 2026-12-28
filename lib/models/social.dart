@@ -91,8 +91,17 @@ class FriendRequest {
         : null;
     return FriendRequest(
       id: json['id']?.toString() ?? '',
-      from: userOf('requester') ?? userOf('from') ?? const SocialUser(id: ''),
-      to: userOf('addressee') ?? userOf('to'),
+      from:
+          userOf('requester') ??
+          userOf('from') ??
+          userOf('sender') ??
+          userOf('fromUser') ??
+          const SocialUser(id: ''),
+      to:
+          userOf('addressee') ??
+          userOf('to') ??
+          userOf('receiver') ??
+          userOf('toUser'),
     );
   }
 
@@ -116,13 +125,26 @@ class Friendship {
     String myId = '',
     String myEmail = '',
   }) {
-    if (json['peer'] is Map) {
-      return Friendship(
-        id: json['id']?.toString() ?? '',
-        peer: SocialUser.fromJson(
-          Map<String, dynamic>.from(json['peer'] as Map),
-        ),
-      );
+    // The peer may arrive under several keys depending on the
+    // endpoint/version; a flat user object is also accepted. Without
+    // this, an accepted friend could render as an empty/unknown row
+    // and look like accepting never added them.
+    for (final key in ['peer', 'friend', 'user', 'otherUser', 'peerUser']) {
+      if (json[key] is Map) {
+        return Friendship(
+          id: json['id']?.toString() ?? '',
+          peer: SocialUser.fromJson(
+            Map<String, dynamic>.from(json[key] as Map),
+          ),
+        );
+      }
+    }
+    if (json['requester'] is! Map && json['addressee'] is! Map) {
+      // Flat user shape: {id, displayName, username, avatarUrl}.
+      final flat = SocialUser.fromJson(json);
+      if (flat.name.isNotEmpty || flat.username.isNotEmpty) {
+        return Friendship(id: flat.id, peer: flat);
+      }
     }
     final requester = json['requester'] is Map
         ? SocialUser.fromJson(Map<String, dynamic>.from(json['requester'] as Map))

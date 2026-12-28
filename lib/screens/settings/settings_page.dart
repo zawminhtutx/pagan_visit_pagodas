@@ -7,6 +7,7 @@ import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/auth/account_change_page.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
 import 'package:bagan_pilgrimage/screens/community/community_section.dart';
+import 'package:bagan_pilgrimage/screens/settings/account_settings_page.dart';
 import 'package:bagan_pilgrimage/screens/settings/feedback_page.dart';
 import 'package:bagan_pilgrimage/screens/settings/profile_page.dart';
 import 'package:bagan_pilgrimage/widgets/account_switcher.dart';
@@ -24,6 +25,7 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   final _store = JourneyStore();
   final _settings = AppSettings.instance;
+  bool _pushBusy = false;
 
   @override
   void initState() {
@@ -99,6 +101,32 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  Future<void> _setPushNotifications(bool value) async {
+    if (_pushBusy) return;
+    setState(() => _pushBusy = true);
+    try {
+      if (value) {
+        final result = await PushNotifications.instance.enableFromSettings();
+        if (!mounted) return;
+        final message = switch (result) {
+          PushEnableResult.enabled => null,
+          PushEnableResult.permissionDenied =>
+            context.l10n.pushPermissionDenied,
+          PushEnableResult.unavailable => context.l10n.pushUnavailable,
+        };
+        if (message != null) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(message)));
+        }
+      } else {
+        await PushNotifications.instance.disableFromSettings();
+      }
+    } finally {
+      if (mounted) setState(() => _pushBusy = false);
+    }
+  }
+
   String _syncStatus() {
     if (!JourneySync.online) {
       return context.l10n.syncOffline;
@@ -132,6 +160,18 @@ class _SettingsPageState extends State<SettingsPage> {
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => ProfilePage(data: widget.data),
+              ),
+            ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.manage_accounts_outlined),
+            title: Text(context.l10n.accountSettingsTitle),
+            subtitle: Text(context.l10n.accountSettingsSubtitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const AccountSettingsPage(),
               ),
             ),
           ),
@@ -188,6 +228,19 @@ class _SettingsPageState extends State<SettingsPage> {
               icon: const GoogleLogo(size: 20, boxed: true),
               label: Text(context.l10n.signUpWithGoogle),
             ),
+          const Divider(height: 32),
+          Text(
+            context.l10n.notificationsSectionTitle,
+            style: theme.textTheme.titleLarge,
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.notifications_outlined),
+            title: Text(context.l10n.pushNotificationsTitle),
+            subtitle: Text(context.l10n.pushNotificationsSubtitle),
+            value: _settings.pushNotificationsEnabled,
+            onChanged: _pushBusy ? null : _setPushNotifications,
+          ),
           const Divider(height: 32),
           Text(context.l10n.language, style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
+import 'package:bagan_pilgrimage/screens/social/friends_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
+import 'package:bagan_pilgrimage/widgets/post_time.dart';
 
 /// Bell with unread badge for the app bars (home / social hub).
 /// Hidden when logged out; refreshes on account change and after the
@@ -149,6 +151,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Future<void> _open(AppNotification item) async {
     await _markRead(item);
     if (!mounted) return;
+    // Friend request / accepted notices land on the Friends screen,
+    // where the request can be accepted and the friend list shows.
+    if (item.type.contains('FRIEND_REQUEST') ||
+        item.type == 'FRIEND_ACCEPTED' ||
+        item.type == 'FRIEND_ADDED') {
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const FriendsPage()));
+      return;
+    }
     var place = item.place;
     if (place == null && item.placeId.isNotEmpty) {
       try {
@@ -171,14 +183,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
   }
 
-  String _ago(DateTime time) {
-    final diff = DateTime.now().difference(time);
-    if (diff.inMinutes < 1) return 'ယခုလေးတင်';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} မိနစ်က';
-    if (diff.inHours < 24) return '${diff.inHours} နာရီက';
-    if (diff.inDays < 30) return '${diff.inDays} ရက်က';
-    return '${time.day}/${time.month}/${time.year}';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -278,11 +282,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                   : FontWeight.w700,
                             ),
                           ),
-                          subtitle: Text(
-                            [
-                              if (placeName.isNotEmpty) placeName,
-                              _ago(item.createdAt),
-                            ].join('  •  '),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (placeName.isNotEmpty) Text(placeName),
+                              PostTimeText(item.createdAt, compact: true),
+                            ],
                           ),
                           trailing: item.isRead
                               ? null

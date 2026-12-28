@@ -6,11 +6,13 @@ import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
 import 'package:bagan_pilgrimage/screens/social/comments_sheet.dart';
+import 'package:bagan_pilgrimage/screens/social/post_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/video/create_video_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/clip_replay_opener.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
+import 'package:bagan_pilgrimage/widgets/post_time.dart';
 import 'package:bagan_pilgrimage/widgets/trip_flyover.dart';
 
 class VideosPage extends StatefulWidget {
@@ -395,12 +397,27 @@ class _VideoSlide extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              InkWell(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PostDetailPage(post: post),
+                  ),
+                ),
+                child: Text(
                 post.authorName.isEmpty ? 'ခရီးသည်' : post.authorName,
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w800,
                   fontSize: 16,
+                  shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
+                ),
+                ),
+              ),
+              PostTimeText(
+                post.createdAt,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
                   shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
                 ),
               ),

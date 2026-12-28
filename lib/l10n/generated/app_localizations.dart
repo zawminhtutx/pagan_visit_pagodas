@@ -2280,6 +2280,204 @@ Use “Add a city” below to add one yourself.'**
   /// In en, this message translates to:
   /// **'Closed'**
   String get feedbackStatusRejected;
+
+  /// **'Notifications'**
+  String get notificationsSectionTitle;
+
+  /// **'Push notifications'**
+  String get pushNotificationsTitle;
+
+  /// **'Get notified about friend requests, shared places and trip activity.'**
+  String get pushNotificationsSubtitle;
+
+  /// **'Notifications are turned off for this app. Allow them in your phone Settings, then try again.'**
+  String get pushPermissionDenied;
+
+  /// **'Push notifications are not set up in this build yet.'**
+  String get pushUnavailable;
+
+  /// **'New notification'**
+  String get pushNotificationTitle;
+
+  /// **'{name} is now your friend.'**
+  String friendsAccepted(String name);
+
+  /// **'Account settings'**
+  String get accountSettingsTitle;
+
+  /// **'Profile, privacy, notifications and your data'**
+  String get accountSettingsSubtitle;
+
+  /// **'Profile info'**
+  String get profileInfoSection;
+
+  /// **'Name'**
+  String get displayNameLabel;
+
+  /// **'Username'**
+  String get usernameLabel;
+
+  /// **'Bio'**
+  String get bioLabel;
+
+  /// **'Email'**
+  String get emailLabel;
+
+  /// **'Email cannot be changed here.'**
+  String get emailReadOnlyHint;
+
+  /// **'Profile saved.'**
+  String get profileSaved;
+
+  /// **'Password & security'**
+  String get passwordSection;
+
+  /// **'Current password'**
+  String get currentPasswordLabel;
+
+  /// **'New password'**
+  String get newPasswordLabel;
+
+  /// **'Confirm new password'**
+  String get confirmPasswordLabel;
+
+  /// **'New passwords do not match.'**
+  String get passwordMismatch;
+
+  /// **'Use at least 8 characters.'**
+  String get passwordTooShort;
+
+  /// **'Password changed.'**
+  String get passwordChanged;
+
+  /// **'You signed in with Google, so there may be no password to change.'**
+  String get googlePasswordHint;
+
+  /// **'Privacy'**
+  String get privacySection;
+
+  /// **'Who can see my posts & trips'**
+  String get defaultVisibilityTitle;
+
+  /// **'Default for new posts and trips. You can change it per post.'**
+  String get defaultVisibilityHint;
+
+  /// **'Everyone'**
+  String get visibilityPublic;
+
+  /// **'Friends only'**
+  String get visibilityFriends;
+
+  /// **'Only me'**
+  String get visibilityPrivate;
+
+  /// **'Who can send me friend requests'**
+  String get friendRequestPolicyTitle;
+
+  /// **'Everyone'**
+  String get policyEveryone;
+
+  /// **'Friends of friends'**
+  String get policyFriendsOfFriends;
+
+  /// **'Nobody'**
+  String get policyNobody;
+
+  /// **'Live location sharing'**
+  String get liveSharingTitle;
+
+  /// **'Allow sharing your live trip location with friends.'**
+  String get liveSharingHint;
+
+  /// **'Friend requests'**
+  String get notifyFriendRequests;
+
+  /// **'Comments'**
+  String get notifyComments;
+
+  /// **'Likes'**
+  String get notifyLikes;
+
+  /// **'Places shared by friends'**
+  String get notifyFriendShares;
+
+  /// **'Blocked users'**
+  String get blockedSection;
+
+  /// **'You have not blocked anyone.'**
+  String get blockedEmpty;
+
+  /// **'Could not load blocked users.'**
+  String get blockedLoadFailed;
+
+  /// **'Unblocked.'**
+  String get unblockedMessage;
+
+  /// **'Your data'**
+  String get dataSection;
+
+  /// **'Download my data'**
+  String get downloadDataTitle;
+
+  /// **'Export your profile, posts, trips and settings as JSON.'**
+  String get downloadDataHint;
+
+  /// **'Data exported and copied. Keep it somewhere safe.'**
+  String get dataExported;
+
+  /// **'About'**
+  String get legalSection;
+
+  /// **'Terms of Service'**
+  String get termsTitle;
+
+  /// **'Privacy Policy'**
+  String get privacyPolicyTitle;
+
+  /// **'Account'**
+  String get dangerSection;
+
+  /// **'Deactivate account'**
+  String get deactivateTitle;
+
+  /// **'Hide your profile until you sign in again.'**
+  String get deactivateHint;
+
+  /// **'Deactivate your account?'**
+  String get deactivateConfirmTitle;
+
+  /// **'Your profile and posts will be hidden until you sign in again.'**
+  String get deactivateConfirmMessage;
+
+  /// **'Delete account'**
+  String get deleteAccountTitle;
+
+  /// **'Permanently delete your account and data. This cannot be undone.'**
+  String get deleteAccountHint;
+
+  /// **'Delete your account forever?'**
+  String get deleteAccountConfirmTitle;
+
+  /// **'Your profile, posts, trips and settings will be permanently deleted.'**
+  String get deleteAccountConfirmMessage;
+
+  /// **'Could not save. Check your connection and try again.'**
+  String get settingsSaveFailed;
+
+  /// **'Sign in to manage your account settings.'**
+  String get accountSignInPrompt;
+
+  /// **'Post'**
+  String get postDetailTitle;
+
+  /// **'Trip route'**
+  String get routeSection;
+
+  /// **'Photos & videos'**
+  String get photosSection;
+
+  /// **'No route record attached to this post.'**
+  String get noRouteRecord;
 }
 
 

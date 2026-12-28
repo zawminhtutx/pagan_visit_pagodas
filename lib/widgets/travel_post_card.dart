@@ -72,11 +72,11 @@ class TravelPostCard extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
       // Tapping a posted post reopens its trip route record
       // (route map, replay, photos) on the post detail screen.
-      // Inner buttons/media gestures still win over this tap.
+      // The media strip forwards its tap here too (its PageView /
+      // video detectors otherwise swallow taps on the photo area);
+      // like/comment/menu buttons keep their own actions.
       child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => PostDetailPage(post: post)),
-        ),
+        onTap: () => _openDetail(context),
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -150,6 +150,7 @@ class TravelPostCard extends StatelessWidget {
             PostMediaStrip(
               media: post.media,
               height: compact ? 240 : 320,
+              onTap: () => _openDetail(context),
             ),
           if (post.hasRouteMap)
             PostRouteMap(
@@ -288,12 +289,26 @@ class TravelPostCard extends StatelessWidget {
                     onPressed: onComment,
                   ),
                 ),
+                Expanded(
+                  child: _Action(
+                    icon: Icons.open_in_full_outlined,
+                    label: 'ကြည့်မည်',
+                    color: muted,
+                    onPressed: () => _openDetail(context),
+                  ),
+                ),
               ],
             ),
           ),
         ],
         ),
       ),
+    );
+  }
+
+  void _openDetail(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => PostDetailPage(post: post)),
     );
   }
 
@@ -314,7 +329,12 @@ class TravelPostCard extends StatelessWidget {
 
   void _openPlace(BuildContext context) {
     final place = _place;
-    if (place == null) return;
+    if (place == null) {
+      // No place to open: fall back to the post detail instead of
+      // swallowing the tap.
+      _openDetail(context);
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => PlaceDetailPage(place: place)),
     );
@@ -448,6 +468,7 @@ class TravelPostCard extends StatelessWidget {
               PostMediaStrip(
                 media: post.media,
                 height: compact ? 240 : 320,
+                onTap: () => _openPlace(context),
               ),
             ],
             if (post.likeCount > 0 || post.commentCount > 0 || post.liked)
@@ -502,6 +523,14 @@ class TravelPostCard extends StatelessWidget {
                       onPressed: () => _openPlace(context),
                     ),
                   ),
+                  Expanded(
+                    child: _Action(
+                      icon: Icons.open_in_full_outlined,
+                      label: 'ကြည့်မည်',
+                      color: muted,
+                      onPressed: () => _openDetail(context),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -552,6 +581,14 @@ class TravelPostCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ListTile(
+              leading: const Icon(Icons.open_in_full_outlined),
+              title: const Text('ပို့စ် ကြည့်မည်'),
+              onTap: () {
+                Navigator.pop(context);
+                _openDetail(host);
+              },
+            ),
             if (post.hasRouteMap)
               ListTile(
                 leading: const Icon(Icons.bookmark_add_outlined),

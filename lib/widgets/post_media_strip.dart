@@ -11,17 +11,27 @@ class PostMediaStrip extends StatelessWidget {
     super.key,
     required this.media,
     this.height = 220,
+    this.onTap,
   });
 
   final List<PostMedia> media;
   final double height;
+
+  /// Tap on the photo/video (swiping still pages through media).
+  /// Post cards pass this to open the post detail: without it the
+  /// PageView/video gesture detectors swallow the card's tap over
+  /// the largest area of the card, so tapping a post did nothing.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     if (media.isEmpty) return const SizedBox.shrink();
     return SizedBox(
       height: height,
-      child: PageView.builder(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: PageView.builder(
         itemCount: media.length,
         itemBuilder: (context, index) {
           final item = media[index];
@@ -30,7 +40,11 @@ class PostMediaStrip extends StatelessWidget {
             children: [
               ColoredBox(
                 color: Colors.black,
-                child: MediaFill(url: item.url, isVideo: item.isVideo),
+                child: MediaFill(
+                  url: item.url,
+                  isVideo: item.isVideo,
+                  onTap: onTap,
+                ),
               ),
               if (media.length > 1)
                 Positioned(
@@ -59,6 +73,7 @@ class PostMediaStrip extends StatelessWidget {
             ],
           );
         },
+        ),
       ),
     );
   }
@@ -73,6 +88,7 @@ class MediaFill extends StatelessWidget {
     this.paused = false,
     this.onEnded,
     this.onReady,
+    this.onTap,
   });
 
   final String url;
@@ -81,6 +97,10 @@ class MediaFill extends StatelessWidget {
   final bool paused;
   final VoidCallback? onEnded;
   final ValueChanged<Duration>? onReady;
+
+  /// When set, tapping the video calls this instead of play/pause
+  /// (post cards open the post detail).
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +111,7 @@ class MediaFill extends StatelessWidget {
         paused: paused,
         onEnded: onEnded,
         onReady: onReady,
+        onTap: onTap,
       );
     }
     return _ImageFill(url: url);
@@ -126,6 +147,7 @@ class _VideoFill extends StatefulWidget {
     required this.paused,
     this.onEnded,
     this.onReady,
+    this.onTap,
   });
 
   final String url;
@@ -133,6 +155,7 @@ class _VideoFill extends StatefulWidget {
   final bool paused;
   final VoidCallback? onEnded;
   final ValueChanged<Duration>? onReady;
+  final VoidCallback? onTap;
 
   @override
   State<_VideoFill> createState() => _VideoFillState();
@@ -214,16 +237,17 @@ class _VideoFillState extends State<_VideoFill> {
       );
     }
     return GestureDetector(
-      onTap: widget.autoplay
-          ? null
-          : () {
-              if (controller.value.isPlaying) {
-                controller.pause();
-              } else {
-                controller.play();
-              }
-              setState(() {});
-            },
+      onTap: widget.onTap ??
+          (widget.autoplay
+              ? null
+              : () {
+                if (controller.value.isPlaying) {
+                  controller.pause();
+                } else {
+                  controller.play();
+                }
+                setState(() {});
+              }),
       child: Stack(
         fit: StackFit.expand,
         children: [

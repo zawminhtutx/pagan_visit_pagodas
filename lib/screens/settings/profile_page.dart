@@ -187,16 +187,62 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _pickAvatar() async {
     try {
-      final source = await _photoSource(title: 'ပရိုဖိုင်ပုံ');
+      final source = await _photoSource(title: 'Profile photo');
       if (source == null) return;
       final path = await ProfilePhoto.pickAndStore(source: source);
       await ProfilePhoto.provider(path)?.evict();
       await _saveProfile(_profile.copyWith(avatarUrl: path));
+      // Refresh from the server so the uploaded photo (and the saved
+      // account avatar) is what every screen shows.
+      await _load();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      final message = error.toString().replaceFirst('Exception: ', '');
+      if (message == 'ပုံ မရွေးပါ။') return; // picker cancelled
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  /// Tapping the avatar: view story (when there is one) or change
+  /// the profile photo. Previously the avatar tap did nothing
+  /// without stories and only the small camera badge edited the
+  /// photo, so profile photo editing looked missing next to the
+  /// big tappable cover.
+  Future<void> _avatarTap() async {
+    if (_stories.isEmpty) {
+      await _pickAvatar();
+      return;
+    }
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.play_circle_outline),
+              title: const Text('Story ကြည့်မည်'),
+              onTap: () => Navigator.pop(context, 'story'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Edit profile photo'),
+              onTap: () => Navigator.pop(context, 'edit'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'story') {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => StoryViewerPage(stories: _stories)),
       );
+    } else if (action == 'edit') {
+      await _pickAvatar();
     }
   }
 
@@ -207,11 +253,14 @@ class _ProfilePageState extends State<ProfilePage> {
       final path = await ProfilePhoto.pickCoverAndStore(source: source);
       await ProfilePhoto.provider(path)?.evict();
       await _saveProfile(_profile.copyWith(coverUrl: path));
+      await _load();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
-      );
+      final message = error.toString().replaceFirst('Exception: ', '');
+      if (message == 'ပုံ မရွေးပါ။') return; // picker cancelled
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -524,14 +573,7 @@ class _ProfilePageState extends State<ProfilePage> {
                             : Border.all(color: Brand.terracotta, width: 3),
                       ),
                       child: GestureDetector(
-                        onTap: _stories.isEmpty
-                            ? null
-                            : () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      StoryViewerPage(stories: _stories),
-                                ),
-                              ),
+                        onTap: _busy ? null : _avatarTap,
                         child: CircleAvatar(
                           radius: 72,
                           backgroundColor: const Color(0xFFCCD0D5),
@@ -636,6 +678,32 @@ class _ProfilePageState extends State<ProfilePage> {
                         foregroundColor: Colors.black,
                       ),
                       child: const Text('ပရိုဖိုင် ပြင်မည်'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              // Both photos editable, with labelled buttons — the
+              // profile photo used to hide behind a small camera
+              // badge while the cover had a big tap target + button.
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _busy ? null : _pickAvatar,
+                      icon: const Icon(
+                        Icons.account_circle_outlined,
+                        size: 18,
+                      ),
+                      label: const Text('Edit profile photo'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _busy ? null : _pickCover,
+                      icon: const Icon(Icons.panorama_outlined, size: 18),
+                      label: const Text('Edit cover photo'),
                     ),
                   ),
                 ],

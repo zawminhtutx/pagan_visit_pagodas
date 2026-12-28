@@ -17,6 +17,7 @@ import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/map/pagoda_map_pin.dart';
+import 'package:bagan_pilgrimage/widgets/trip_share_card.dart';
 
 class TripTrackingPage extends StatefulWidget {
   const TripTrackingPage({
@@ -284,6 +285,25 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
         ),
       ),
     );
+    // Preview the shareable summary card before leaving; sharing is
+    // optional and nothing leaves the device until Share is tapped.
+    // Free (start-from-here) trips have no route places, so fall back to
+    // the cached city catalog or the share card's places-visited count
+    // would only see the recorded start/end names (Codex P2 on #22).
+    var candidates = widget.places;
+    if (candidates.isEmpty) {
+      final catalogs = await CatalogStore.load();
+      final sameCity = [
+        for (final catalog in catalogs)
+          if (catalog.city.id == _tracker.cityId) ...catalog.places,
+      ];
+      candidates = sameCity.isNotEmpty
+          ? sameCity
+          : [for (final catalog in catalogs) ...catalog.places];
+      if (!mounted) return;
+    }
+    await previewTripShareCard(context, log: done, candidates: candidates);
+    if (!mounted) return;
     Navigator.of(context).pop(done);
   }
 

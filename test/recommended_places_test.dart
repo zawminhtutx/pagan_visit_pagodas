@@ -60,6 +60,12 @@ void main() {
       expect(place.catalogCityId, 'yangon');
       expect(place.toPagoda().id, 'recommended-7');
       expect(place.toPagoda().cityId, 'yangon');
+      // Dataset-only city id normalizes to the catalog id, so
+      // want-to-go / visited marks key the same journey as Explore.
+      final datasetOnly = RecommendedPlace.fromJson(
+        placeJson(cityId: 'city-bangkok', catalogCityId: ''),
+      );
+      expect(datasetOnly.toPagoda().cityId, 'bangkok');
     });
 
     test('listFrom accepts bare list and wrapper, skips junk rows', () {

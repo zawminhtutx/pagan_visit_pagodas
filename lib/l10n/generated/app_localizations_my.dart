@@ -693,4 +693,46 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get momentAdded => 'ဤခရီးသို့ အမှတ်တရ ထည့်ပြီးပါပြီ။';
+  @override
+  String get statsTitle => 'သင်၏ ခရီးသွား စုစုပေါင်း';
+
+  @override
+  String get statsTotalKm => 'စုစုပေါင်း အကွာအဝေး';
+
+  @override
+  String get statsCitiesVisited => 'ရောက်ဖူးသော မြို့များ';
+
+  @override
+  String get statsCountriesVisited => 'ရောက်ဖူးသော နိုင်ငံများ';
+
+  @override
+  String get statsTrips => 'ပြီးဆုံးသော ခရီးများ';
+
+  @override
+  String get statsEmptyHint => 'ပထမခရီးကို ပြီးဆုံးအောင် သွားလိုက်ပါ။ စုစုပေါင်းများ ဒီမှာ တိုးလာမည်။';
+
+  @override
+  String get statsOfflineNote => 'ဒီဖုန်းထဲက စုစုပေါင်းကို ပြထားသည်။ Server နှင့် ချိတ်ဆက်ရန် အင်တာနက် ဖွင့်ပါ။';
+
+  @override
+  String get clipPostedNotice => 'Clips မှာ တင်ထားပြီ';
+
+  @override
+  String get clipReplayHint => 'လမ်းကြောင်းနှင့် အမှတ်တရများကို ပြန်ကြည့်ရန် နှိပ်ပါ။';
+
+  @override
+  String get clipDeleteConfirmTitle => 'ဤ Clip ကို ဖျက်မည်လား';
+
+  @override
+  String get clipDeleteConfirmMessage => 'Clip သည် Clips မှ ပျောက်သွားမည်။ သင့်ခရီးနှင့် ပြန်ကြည့်မှုက ခရီးမှတ်တမ်းမှာ ကျန်နေမည်။';
+
+  @override
+  String get clipDeleted => 'Clip ဖျက်ပြီးပါပြီ။';
+
+  @override
+  String get clipDeleteFailed => 'Clip ကို ဖျက်မရပါ။ အင်တာနက် ရသောအခါ ထပ်ကြိုးစားပါ။';
+
+  @override
+  String get clipPrivateNote => 'သင်တစ်ယောက်သာ မြင်ရသည်။';
+
 }

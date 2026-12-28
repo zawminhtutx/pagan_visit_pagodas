@@ -693,4 +693,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get momentAdded => 'Moment added to this trip.';
+  @override
+  String get statsTitle => 'Your travels so far';
+
+  @override
+  String get statsTotalKm => 'Total distance';
+
+  @override
+  String get statsCitiesVisited => 'Cities visited';
+
+  @override
+  String get statsCountriesVisited => 'Countries visited';
+
+  @override
+  String get statsTrips => 'Trips finished';
+
+  @override
+  String get statsEmptyHint => 'Finish your first trip and your totals will grow here.';
+
+  @override
+  String get statsOfflineNote => 'Showing totals from this device. Connect to sync with the server.';
+
+  @override
+  String get clipPostedNotice => 'Posted to Clips';
+
+  @override
+  String get clipReplayHint => 'Tap to watch the route replay with its moments.';
+
+  @override
+  String get clipDeleteConfirmTitle => 'Delete this clip?';
+
+  @override
+  String get clipDeleteConfirmMessage => 'The clip leaves Clips. Your trip and its replay stay in trip history.';
+
+  @override
+  String get clipDeleted => 'Clip deleted.';
+
+  @override
+  String get clipDeleteFailed => 'Could not delete the clip. Try again when you are online.';
+
+  @override
+  String get clipPrivateNote => 'Only you can see this clip.';
+
 }

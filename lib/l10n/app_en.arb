@@ -343,5 +343,19 @@
   "replayVideo": "Video",
   "attachFromGallery": "Attach from gallery",
   "replayFinished": "Replay finished",
-  "momentAdded": "Moment added to this trip."
+  "momentAdded": "Moment added to this trip.",
+  "statsTitle": "Your travels so far",
+  "statsTotalKm": "Total distance",
+  "statsCitiesVisited": "Cities visited",
+  "statsCountriesVisited": "Countries visited",
+  "statsTrips": "Trips finished",
+  "statsEmptyHint": "Finish your first trip and your totals will grow here.",
+  "statsOfflineNote": "Showing totals from this device. Connect to sync with the server.",
+  "clipPostedNotice": "Posted to Clips",
+  "clipReplayHint": "Tap to watch the route replay with its moments.",
+  "clipDeleteConfirmTitle": "Delete this clip?",
+  "clipDeleteConfirmMessage": "The clip leaves Clips. Your trip and its replay stay in trip history.",
+  "clipDeleted": "Clip deleted.",
+  "clipDeleteFailed": "Could not delete the clip. Try again when you are online.",
+  "clipPrivateNote": "Only you can see this clip."
 }

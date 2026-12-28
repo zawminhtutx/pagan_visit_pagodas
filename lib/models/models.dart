@@ -14,6 +14,8 @@ export 'trip_video.dart';
 export 'travel_route.dart';
 export 'trip_city.dart';
 export 'trip_log.dart';
+export 'trip_clip.dart';
+export 'travel_stats.dart';
 export 'user_journey.dart';
 export 'user_profile.dart';
 export 'place_review.dart';

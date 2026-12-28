@@ -72,7 +72,11 @@ class PostMedia {
 }
 
 class PostPathPoint {
-  const PostPathPoint({required this.latitude, required this.longitude});
+  const PostPathPoint({
+    required this.latitude,
+    required this.longitude,
+    this.recordedAt,
+  });
 
   factory PostPathPoint.fromJson(Map<String, dynamic> json) => PostPathPoint(
     latitude:
@@ -83,14 +87,32 @@ class PostPathPoint {
         (json['longitude'] as num?)?.toDouble() ??
         (json['lng'] as num?)?.toDouble() ??
         0,
+    // Track timestamps arrive under several names depending on which
+    // backend path produced them; replay timing needs any of them.
+    recordedAt: DateTime.tryParse(
+      (json['recordedAt'] ??
+              json['at'] ??
+              json['timestamp'] ??
+              json['createdAt'] ??
+              '')
+          .toString(),
+    )?.toLocal(),
   );
 
   final double latitude;
   final double longitude;
 
+  /// When this point was recorded, when the server sent it. Route
+  /// replay interpolates by this; null points are spread evenly.
+  final DateTime? recordedAt;
+
   bool get isValid => latitude.abs() > 0.0001 && longitude.abs() > 0.0001;
 
-  Map<String, dynamic> toJson() => {'lat': latitude, 'lng': longitude};
+  Map<String, dynamic> toJson() => {
+    'lat': latitude,
+    'lng': longitude,
+    if (recordedAt != null) 'at': recordedAt!.toUtc().toIso8601String(),
+  };
 
   static List<PostPathPoint> parse(dynamic raw) {
     if (raw is! List) return const [];
@@ -188,6 +210,12 @@ class TravelPost {
     this.placeKind = '',
     this.rating,
     this.place,
+    this.clipId = '',
+    this.clipKind = '',
+    this.clipTripId = '',
+    this.clipTripVisibility,
+    this.tripStartedAt,
+    this.tripEndedAt,
   });
 
   factory TravelPost.fromJson(Map<String, dynamic> json) => TravelPost(
@@ -235,6 +263,18 @@ class TravelPost {
             Map<String, dynamic>.from(json['place'] as Map),
           )
         : null,
+    clipId: json['clipId']?.toString() ?? '',
+    clipKind: json['clipKind']?.toString() ?? '',
+    clipTripId: json['clipTripId']?.toString() ?? '',
+    clipTripVisibility: json['clipTripVisibility'] == null
+        ? null
+        : PostVisibilityUi.fromRaw(json['clipTripVisibility'].toString()),
+    tripStartedAt: DateTime.tryParse(
+      json['tripStartedAt']?.toString() ?? '',
+    )?.toLocal(),
+    tripEndedAt: DateTime.tryParse(
+      json['tripEndedAt']?.toString() ?? '',
+    )?.toLocal(),
   );
 
   factory TravelPost.fromServerTrip(Map<String, dynamic> json) {
@@ -296,8 +336,97 @@ class TravelPost {
       ],
       path: PostPathPoint.sample(
         PostPathPoint.parse(json['trackPoints'] ?? json['path']),
+        max: 500,
       ),
+      clipId: _clipIdFrom(json),
+      clipKind: _clipKindFrom(json),
+      clipTripId: _clipTripIdFrom(json),
+      clipTripVisibility: _clipTripVisibilityFrom(json),
+      tripStartedAt: _tripTimeFrom(json, const ['startedAt', 'startAt']),
+      tripEndedAt: _tripTimeFrom(json, const ['endedAt', 'finishedAt', 'endAt']),
     );
+  }
+
+  /// Clip identity, tolerant of the shapes the backend may use while
+  /// the auto-clip contract settles: flat fields on the item, or a
+  /// nested `clip` / `trip` object. A plain trip item has no clip id.
+  static Map<String, dynamic> _nested(Map<String, dynamic> json, String key) =>
+      json[key] is Map
+      ? Map<String, dynamic>.from(json[key] as Map)
+      : const {};
+
+  static bool _looksLikeClip(Map<String, dynamic> json) {
+    final type = (json['type'] ?? json['kind'] ?? '').toString().toLowerCase();
+    return type == 'clip' ||
+        type == 'trip_replay' ||
+        _clipKindFrom(json) == 'trip_replay';
+  }
+
+  static String _clipKindFrom(Map<String, dynamic> json) {
+    final clip = _nested(json, 'clip');
+    for (final raw in [
+      json['clipKind'],
+      json['kind'],
+      clip['kind'],
+      clip['type'],
+      json['type'],
+    ]) {
+      final value = raw?.toString().trim().toLowerCase() ?? '';
+      if (value == 'trip_replay' || value == 'trip-replay') {
+        return 'trip_replay';
+      }
+    }
+    return '';
+  }
+
+  static String _clipIdFrom(Map<String, dynamic> json) {
+    if (!_looksLikeClip(json)) return '';
+    final clip = _nested(json, 'clip');
+    for (final raw in [json['clipId'], clip['id'], json['id']]) {
+      final value = raw?.toString() ?? '';
+      if (value.isNotEmpty) return value;
+    }
+    return '';
+  }
+
+  static String _clipTripIdFrom(Map<String, dynamic> json) {
+    if (!_looksLikeClip(json)) return '';
+    final clip = _nested(json, 'clip');
+    final trip = _nested(json, 'trip');
+    for (final raw in [
+      json['tripId'],
+      clip['tripId'],
+      trip['id'],
+      json['serverTripId'],
+    ]) {
+      final value = raw?.toString() ?? '';
+      if (value.isNotEmpty) return value;
+    }
+    return '';
+  }
+
+  static PostVisibility? _clipTripVisibilityFrom(
+    Map<String, dynamic> json,
+  ) {
+    if (!_looksLikeClip(json)) return null;
+    final trip = _nested(json, 'trip');
+    final raw = json['tripVisibility'] ?? trip['visibility'];
+    if (raw == null || raw.toString().isEmpty) return null;
+    return PostVisibilityUi.fromRaw(raw.toString());
+  }
+
+  static DateTime? _tripTimeFrom(
+    Map<String, dynamic> json,
+    List<String> keys,
+  ) {
+    final trip = _nested(json, 'trip');
+    for (final key in keys) {
+      final parsed = DateTime.tryParse(
+        (json[key] ?? trip[key] ?? '').toString(),
+      );
+      if (parsed != null) return parsed.toLocal();
+    }
+    return null;
   }
 
   /// Parses one item from GET /feed/public|friends?include=place_reviews.
@@ -309,8 +438,61 @@ class TravelPost {
     if (json['type']?.toString() == 'place_review') {
       return TravelPost._fromPlaceReviewFeedItem(json);
     }
+    if (_looksLikeClip(json)) return TravelPost._fromClipItem(json);
     return TravelPost.fromServerTrip(json);
   }
+
+  /// One auto-created trip-replay Clip (backend: kind `trip_replay`,
+  /// referencing its trip). The clip may carry the trip nested under
+  /// `trip`, flat trip fields, or only a `tripId` — in the last case
+  /// the route/moments are fetched when the replay opens. The post
+  /// id is prefixed `clip:` so a clip and its trip post never collide
+  /// in feed dedupe or widget keys; the bare ids live in [clipId] and
+  /// [clipTripId] / [serverTripId] for API calls.
+  factory TravelPost._fromClipItem(Map<String, dynamic> json) {
+    final trip = _nested(json, 'trip');
+    final clip = _nested(json, 'clip');
+    // Trip fields are the base; clip fields (title/caption/author/
+    // visibility/likes) override them when present.
+    final merged = <String, dynamic>{
+      ...trip,
+      for (final entry in json.entries)
+        if (entry.key != 'trip' && entry.key != 'clip') entry.key: entry.value,
+      if ((json['title']?.toString() ?? '').isEmpty &&
+          (trip['title']?.toString() ?? '').isNotEmpty)
+        'title': trip['title'],
+      if (json['visibility'] == null && clip['visibility'] != null)
+        'visibility': clip['visibility'],
+      if (json['media'] == null && trip['media'] != null)
+        'media': trip['media'],
+      if (json['trackPoints'] == null && trip['trackPoints'] != null)
+        'trackPoints': trip['trackPoints'],
+      if (json['user'] == null && trip['user'] != null) 'user': trip['user'],
+      if (json['tripId'] == null && trip['id'] != null) 'tripId': trip['id'],
+      if (json['tripVisibility'] == null && trip['visibility'] != null)
+        'tripVisibility': trip['visibility'],
+    };
+    final base = TravelPost.fromServerTrip(merged);
+    final clipId = base.clipId.isNotEmpty
+        ? base.clipId
+        : (json['id']?.toString() ?? '');
+    final tripId = base.clipTripId.isNotEmpty
+        ? base.clipTripId
+        : (trip['id']?.toString() ?? '');
+    return base.copyWith(
+      id: clipId.isEmpty ? base.id : 'clip:$clipId',
+      serverTripId: tripId.isEmpty ? base.serverTripId : tripId,
+      clipId: clipId,
+      clipKind: 'trip_replay',
+      clipTripId: tripId,
+      feedType: 'clip',
+    );
+  }
+
+  /// Parses one item from a clips endpoint (`GET /clips` and
+  /// friends), whatever wrapper fields it carries.
+  factory TravelPost.fromClipJson(Map<String, dynamic> json) =>
+      TravelPost._fromClipItem(json);
 
   factory TravelPost._fromPlaceReviewFeedItem(Map<String, dynamic> json) {
     final placeJson = json['place'] is Map
@@ -433,7 +615,35 @@ class TravelPost {
   /// The reviewed place, so the feed card can open its detail page.
   final Pagoda? place;
 
+  /// Auto-clip identity (kind `trip_replay`); empty for plain posts.
+  final String clipId;
+  final String clipKind;
+
+  /// Server trip this clip replays.
+  final String clipTripId;
+
+  /// The trip's own visibility when the clip payload carries it. A
+  /// clip must never be more visible than its trip; the feed guard
+  /// uses the more restrictive of the two.
+  final PostVisibility? clipTripVisibility;
+  final DateTime? tripStartedAt;
+  final DateTime? tripEndedAt;
+
   bool get isPlaceReview => feedType == 'place_review';
+  bool get isTripReplayClip =>
+      clipKind == 'trip_replay' || feedType == 'clip';
+
+  /// Most restrictive of clip and trip visibility.
+  PostVisibility get effectiveVisibility {
+    final trip = clipTripVisibility;
+    if (trip == null) return visibility;
+    int rank(PostVisibility value) => switch (value) {
+      PostVisibility.private => 0,
+      PostVisibility.friends => 1,
+      PostVisibility.public => 2,
+    };
+    return rank(trip) < rank(visibility) ? trip : visibility;
+  }
   PlaceKind get placeKindValue =>
       PlaceKind.fromId(placeKind.isNotEmpty ? placeKind : place?.kind.id);
   bool get isPublic => visibility == PostVisibility.public;
@@ -494,6 +704,12 @@ class TravelPost {
     'placeKind': placeKind,
     'rating': rating,
     'place': place?.toLocalJson(),
+    'clipId': clipId,
+    'clipKind': clipKind,
+    'clipTripId': clipTripId,
+    'clipTripVisibility': clipTripVisibility?.name,
+    'tripStartedAt': tripStartedAt?.toUtc().toIso8601String(),
+    'tripEndedAt': tripEndedAt?.toUtc().toIso8601String(),
   };
 
   bool ownedBy(String userId, {String name = ''}) {
@@ -511,6 +727,7 @@ class TravelPost {
   }
 
   TravelPost copyWith({
+    String? id,
     String? title,
     PostVisibility? visibility,
     String? caption,
@@ -525,8 +742,12 @@ class TravelPost {
     List<PostMedia>? media,
     List<PostPathPoint>? path,
     bool? fromServer,
+    String? clipId,
+    String? clipKind,
+    String? clipTripId,
+    String? feedType,
   }) => TravelPost(
-    id: id,
+    id: id ?? this.id,
     title: title ?? this.title,
     caption: caption ?? this.caption,
     visibility: visibility ?? this.visibility,
@@ -552,12 +773,18 @@ class TravelPost {
     reaction: reaction ?? this.reaction,
     media: media ?? this.media,
     path: path ?? this.path,
-    feedType: feedType,
+    feedType: feedType ?? this.feedType,
     reviewId: reviewId,
     placeId: placeId,
     placeKind: placeKind,
     rating: rating,
     place: place,
+    clipId: clipId ?? this.clipId,
+    clipKind: clipKind ?? this.clipKind,
+    clipTripId: clipTripId ?? this.clipTripId,
+    clipTripVisibility: clipTripVisibility,
+    tripStartedAt: tripStartedAt,
+    tripEndedAt: tripEndedAt,
   );
 
   static String _modeFromApi(String? raw) {

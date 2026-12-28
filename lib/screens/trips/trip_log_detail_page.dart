@@ -68,9 +68,18 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
       return;
     }
     if (!mounted) return;
-    if (updated.media.length != _log.media.length ||
-        updated.timeline.map((item) => item.id).join() !=
-            _log.timeline.map((item) => item.id).join()) {
+    // Compare sync metadata too, not just ids: a successful upload
+    // keeps the same moments but fills serverId/remoteUrl and clears
+    // syncPending, and deleting from a stale copy would not queue
+    // the server DELETE.
+    String signature(TripLog log) => log.timeline
+        .map(
+          (item) =>
+              '${item.id}|${item.serverId}|${item.remoteUrl}|'
+              '${item.syncPending}',
+        )
+        .join(';');
+    if (signature(updated) != signature(_log)) {
       setState(() => _log = updated);
     }
   }

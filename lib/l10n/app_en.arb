@@ -410,5 +410,11 @@
   "friendsPrivateProfileHint": "Hide me from search and contact suggestions. People cannot send me new friend requests.",
   "friendsDiscoverable": "Findable from contacts",
   "friendsDiscoverableHint": "Let people who have my email or phone in their contacts find me as a suggestion.",
-  "friendsSearchResults": "Search results"
+  "friendsSearchResults": "Search results",
+  "storyTrimTitle": "Trim video",
+  "storyTrimHint": "Stories can be up to 1 minute. Drag the handles to choose the part to post.",
+  "storyTrimSelected": "{start} – {end} • {seconds}s selected",
+  "@storyTrimSelected": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}, "seconds": {"type": "int"}}},
+  "storyTrimming": "Trimming…",
+  "storyTrimFailed": "Could not trim this video. Adjust the range and tap Share to try again."
 }

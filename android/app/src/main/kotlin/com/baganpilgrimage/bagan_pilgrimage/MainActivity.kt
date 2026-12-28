@@ -81,11 +81,17 @@ class MainActivity : FlutterActivity() {
             reply.success(null)
             return
         }
-        try {
-            reply.success(copyGalleryUri(uri))
-        } catch (error: Exception) {
-            reply.error("pick_failed", error.message, null)
-        }
+        // Copy/compress off the UI thread: decoding + scaling +
+        // JPEG-encoding a full-size photo in onActivityResult froze
+        // the app for seconds (looked like the pick did nothing).
+        Thread {
+            try {
+                val picked = copyGalleryUri(uri)
+                runOnUiThread { reply.success(picked) }
+            } catch (error: Exception) {
+                runOnUiThread { reply.error("pick_failed", error.message, null) }
+            }
+        }.start()
     }
 
     private fun copyGalleryUri(uri: Uri): Map<String, Any> {
@@ -125,9 +131,19 @@ class MainActivity : FlutterActivity() {
             sample *= 2
         }
         val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        var bitmap = contentResolver.openInputStream(uri)?.use {
+        val decoded = contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, options)
-        } ?: error("Gallery file ဖတ်မရပါ")
+        }
+        if (decoded == null) {
+            // Format BitmapFactory cannot decode (e.g. some HEIC):
+            // fall back to copying the original instead of failing
+            // the whole pick silently.
+            contentResolver.openInputStream(uri)?.use { input ->
+                dest.outputStream().use { output -> input.copyTo(output) }
+            } ?: error("Gallery file ဖတ်မရပါ")
+            return
+        }
+        var bitmap = decoded
         val longEdge = maxOf(bitmap.width, bitmap.height)
         if (longEdge > 1600) {
             val scale = 1600f / longEdge

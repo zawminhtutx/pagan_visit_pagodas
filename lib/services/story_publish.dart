@@ -64,7 +64,14 @@ class StoryPublishJob {
           orElse: () => StoryPublishStatus.queued,
         ),
         error: json['error']?.toString(),
-        createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? ''),
+        // Jobs persisted before createdAt existed (the stuck-upload
+        // case) must NOT default to now: that reset their age on
+        // every launch, so the stale cleanup never dropped them and
+        // the progress banner came back forever. Missing/invalid
+        // createdAt = epoch = stale = dropped on restore.
+        createdAt:
+            DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0),
       );
 }
 
@@ -120,6 +127,7 @@ class StoryPublishQueue extends ChangeNotifier {
       jobs.removeWhere((job) {
         final drop =
             job.status == StoryPublishStatus.done ||
+            job.status == StoryPublishStatus.failed ||
             job.isStale ||
             !File(job.filePath).existsSync();
         if (drop) dropped.add(job);

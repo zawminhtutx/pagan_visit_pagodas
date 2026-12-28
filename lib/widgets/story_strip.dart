@@ -123,6 +123,10 @@ class StoryStrip extends StatelessWidget {
               _CreateStoryCard(onTap: () => _openAdd(context)),
               for (final ring in rings)
                 _StoryPhotoCard(
+                  // Key by user so animation/cycle state follows the
+                  // ring when the strip reorders (pending story,
+                  // seen/unseen sort) instead of sticking to a slot.
+                  key: ValueKey('story-ring-${ring.user.id}'),
                   ring: ring,
                   onTap: () => _openRing(context, ring),
                 ),
@@ -285,12 +289,29 @@ class _StoryPhotoCardState extends State<_StoryPhotoCard>
     super.initState();
     _zoom = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 6),
+      duration: const Duration(seconds: 4),
     )..repeat(reverse: true);
+    _startCycle();
+  }
+
+  void _startCycle() {
+    _cycle?.cancel();
+    _cycle = null;
     if (ring.items.length > 1) {
       _cycle = Timer.periodic(const Duration(milliseconds: 2800), (_) {
         if (mounted) setState(() => _index += 1);
       });
+    }
+  }
+
+  @override
+  void didUpdateWidget(_StoryPhotoCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Stories often arrive after first build (pending upload added,
+    // refetch): the cycle timer must start then too, not only when
+    // the ring already had >1 item in initState.
+    if (oldWidget.ring.items.length != ring.items.length) {
+      _startCycle();
     }
   }
 
@@ -309,6 +330,7 @@ class _StoryPhotoCardState extends State<_StoryPhotoCard>
         isVideo: true,
         autoplay: true,
         muted: true,
+        onTap: widget.onTap,
         onEnded: () {
           if (mounted) setState(() => _videoLoop += 1);
         },
@@ -321,7 +343,7 @@ class _StoryPhotoCardState extends State<_StoryPhotoCard>
       builder: (context, child) {
         final t = Curves.easeInOut.transform(_zoom.value);
         return Transform.scale(
-          scale: 1 + 0.14 * t,
+          scale: 1 + 0.22 * t,
           alignment: Alignment(-0.4 + 0.8 * t, -0.3 + 0.6 * t),
           child: child,
         );
@@ -329,6 +351,11 @@ class _StoryPhotoCardState extends State<_StoryPhotoCard>
       child: Image(
         image: image,
         fit: BoxFit.cover,
+        // Fill the card: without explicit size the image sized to
+        // its decoded pixels inside AnimatedSwitcher's loose
+        // constraints, leaving the zoom barely visible / letterboxed.
+        width: double.infinity,
+        height: double.infinity,
         errorBuilder: (context, error, stackTrace) =>
             _VideoFallback(isVideo: cover.isVideo),
       ),

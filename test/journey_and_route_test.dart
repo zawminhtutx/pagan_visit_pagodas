@@ -35,6 +35,35 @@ void main() {
     );
   });
 
+  test('auto route waypoints are not user-saved places', () {
+    const waypoint = Pagoda(
+      id: 'local-from-post-1-2',
+      mmName: 'မှတ်တိုင် 3',
+      engName: '',
+      latitude: 16.8,
+      longitude: 96.15,
+    );
+    const serverCopy = Pagoda(
+      id: 'server-uuid',
+      mmName: 'မှတ်တိုင် 3',
+      engName: '',
+      latitude: 16.8,
+      longitude: 96.15,
+      authorId: 'user-1',
+      clientId: 'local-from-post-1-2',
+    );
+    const userPlace = Pagoda(
+      id: 'local-123',
+      mmName: 'ဆိုင်',
+      engName: 'Shop',
+      latitude: 16.8,
+      longitude: 96.15,
+    );
+    expect(waypoint.isAutoRouteWaypoint, isTrue);
+    expect(serverCopy.isAutoRouteWaypoint, isTrue);
+    expect(userPlace.isAutoRouteWaypoint, isFalse);
+  });
+
   test('uniquePlaces keeps first occurrence of a looped pagoda id', () {
     const start = Pagoda(
       id: 'start',

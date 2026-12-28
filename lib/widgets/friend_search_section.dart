@@ -95,6 +95,29 @@ class _FriendSearchSectionState extends State<FriendSearchSection> {
     }
   }
 
+  Future<void> _accept(SocialUser user) {
+    final l10n = context.l10n;
+    return _act(user, () async {
+      await ApiClient.instance.acceptFriendRequest(user.requestId);
+      if (!mounted) return;
+      setState(() {
+        _results = [
+          for (final item in _results)
+            if (item.id == user.id)
+              item.copyWith(
+                relationship: FriendRelationship.friends,
+                requestId: '',
+              )
+            else
+              item,
+        ];
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.friendsAccepted(user.displayName))),
+      );
+    });
+  }
+
   Future<void> _add(SocialUser user) {
     final l10n = context.l10n;
     return _act(user, () async {
@@ -299,10 +322,7 @@ class _FriendSearchSectionState extends State<FriendSearchSection> {
       FriendRelationship.pendingIncoming => FilledButton(
         onPressed: busy || user.requestId.isEmpty
             ? null
-            : () => _act(
-                user,
-                () => ApiClient.instance.acceptFriendRequest(user.requestId),
-              ),
+            : () => _accept(user),
         style: FilledButton.styleFrom(
           backgroundColor: Brand.terracotta,
           foregroundColor: Brand.cream,

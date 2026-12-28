@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bagan_pilgrimage/models/transit.dart';
@@ -156,5 +157,46 @@ void main() {
     expect(find.text('22'), findsOneWidget);
     expect(find.text('Ferry'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  TransitRouteDetail detail(String id, List<LatLng> line) => TransitRouteDetail(
+        id: id, mode: 'metro', shortName: id, nameMy: '', nameEn: id,
+        from: 'A', to: 'B', fromMy: '', toMy: '', colorValue: 0xFF00A550,
+        approximate: true, stops: const [], lines: [line],
+      );
+
+  test('all-routes map: selected line thicker, others dimmed', () {
+    expect(transitRouteStrokeWidth('A', 'A'), greaterThan(transitRouteStrokeWidth('B', 'A')));
+    expect(transitRouteStrokeAlpha('B', 'A'), lessThan(transitRouteStrokeAlpha('A', 'A')));
+    expect(transitRouteStrokeAlpha('B', null), transitRouteStrokeAlpha('A', null));
+  });
+
+  test('transitNearestRouteId picks tapped line, null on empty map', () {
+    final routes = {
+      'A': detail('A', const [LatLng(50.07, 14.40), LatLng(50.08, 14.45)]),
+      'B': detail('B', const [LatLng(50.10, 14.40), LatLng(50.11, 14.45)]),
+    };
+    expect(transitNearestRouteId(const LatLng(50.075, 14.425), routes), 'A');
+    expect(transitNearestRouteId(const LatLng(50.105, 14.425), routes), 'B');
+    expect(transitNearestRouteId(const LatLng(49.0, 14.0), routes), isNull);
+  });
+
+  test('transitRouteLabelAnchors labels lines, thins at overview', () {
+    final routes = {
+      'A': detail('A', const [LatLng(50.07, 14.40), LatLng(50.08, 14.50)]),
+      'B': detail('B', const [LatLng(50.10, 14.40), LatLng(50.11, 14.50)]),
+    };
+    final anchors = transitRouteLabelAnchors(routes, 11);
+    expect(anchors.map((a) => a.routeId).toSet(), {'A', 'B'});
+    expect(transitRouteLabelAnchors(routes, 8), isEmpty);
+    expect(transitRouteLabelAnchors(const {}, 12), isEmpty);
+  });
+
+  testWidgets('TransitRouteLabel shows mode icon and short name', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: TransitRouteLabel(
+      route: detail('BTS', const [LatLng(13.7, 100.5), LatLng(13.8, 100.6)]),
+    ))));
+    expect(find.text('BTS'), findsOneWidget);
+    expect(find.byIcon(Icons.subway), findsOneWidget);
   });
 }

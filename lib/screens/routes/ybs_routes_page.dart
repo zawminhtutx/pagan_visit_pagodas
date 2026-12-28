@@ -210,6 +210,180 @@ Color ybsRouteColor(int routeId) {
   return palette[routeId.abs() % palette.length];
 }
 
+
+
+/// Stroke width for a line on the all-routes map: the tapped line is
+/// drawn thicker (raised above the rest), others stay thin.
+double ybsRouteStrokeWidth(int routeId, int? selectedRouteId) =>
+    routeId == selectedRouteId ? 6 : 2.6;
+
+/// Stroke opacity for a line on the all-routes map: when a line is
+/// selected every other line dims so the selection stands out.
+double ybsRouteStrokeAlpha(int routeId, int? selectedRouteId) =>
+    selectedRouteId == null || routeId == selectedRouteId ? 0.85 : 0.18;
+
+/// One YBS line-number label anchored on a drawn route polyline.
+typedef YbsRouteLabelAnchor = ({int routeId, LatLng point});
+
+/// Compact number chip sitting on a route line on the all-routes map.
+///
+/// The chip uses the line's own [ybsRouteColor] with a white outline so
+/// the number reads against both the basemap and neighbouring lines.
+/// It ignores pointers, so tapping through it still opens the line via
+/// the map tap handler.
+class YbsRouteNumberLabel extends StatelessWidget {
+  const YbsRouteNumberLabel({super.key, required this.routeId});
+
+  final int routeId;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Semantics(
+        label: 'YBS $routeId',
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+          decoration: BoxDecoration(
+            color: ybsRouteColor(routeId).withValues(alpha: 0.95),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: Colors.white, width: 1.2),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x33000000),
+                blurRadius: 3,
+                offset: Offset(0, 1),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.directions_bus, size: 10, color: Colors.white),
+              const SizedBox(width: 2),
+              Text(
+                '$routeId',
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Number-label anchors for the all-routes map at [zoom], thinned so
+/// the ~60 lines do not bury Yangon under overlapping chips.
+///
+/// Labels sit on each line's longest polyline. At overview zoom each
+/// line gets at most one label (staggered along the line by route id
+/// so parallel lines do not stack their numbers at the same spot);
+/// zooming in repeats the number along the line. A greedy pass then
+/// drops any label closer than roughly a chip width to an already
+/// kept one — longer lines win, so the surviving numbers stay spread
+/// out and readable, and more appear as the user zooms in.
+List<YbsRouteLabelAnchor> ybsRouteLabelAnchors(
+  Map<int, YbsRouteDetail> routes,
+  double zoom,
+) {
+  if (routes.isEmpty || zoom < 10.5) return const [];
+  // Web-mercator ground resolution in longitude degrees per pixel.
+  final degreesPerPixel = 360 / (256 * math.pow(2, zoom));
+  final minSeparation = (zoom < 12.5 ? 48 : 44) * degreesPerPixel;
+  final repeatSpacing = zoom < 12.5
+      ? double.infinity
+      : (zoom < 13.5 ? 280 : 200) * degreesPerPixel;
+
+  double lineLength(List<LatLng> line) {
+    var total = 0.0;
+    for (var i = 1; i < line.length; i++) {
+      final dx = (line[i].longitude - line[i - 1].longitude) * 0.956;
+      final dy = line[i].latitude - line[i - 1].latitude;
+      total += math.sqrt(dx * dx + dy * dy);
+    }
+    return total;
+  }
+
+  LatLng pointAt(List<LatLng> line, double distance) {
+    var walked = 0.0;
+    for (var i = 1; i < line.length; i++) {
+      final dx = (line[i].longitude - line[i - 1].longitude) * 0.956;
+      final dy = line[i].latitude - line[i - 1].latitude;
+      final segment = math.sqrt(dx * dx + dy * dy);
+      if (segment > 0 && walked + segment >= distance) {
+        final t = (distance - walked) / segment;
+        return LatLng(
+          line[i - 1].latitude +
+              (line[i].latitude - line[i - 1].latitude) * t,
+          line[i - 1].longitude +
+              (line[i].longitude - line[i - 1].longitude) * t,
+        );
+      }
+      walked += segment;
+    }
+    return line.last;
+  }
+
+  // Longest lines first so their numbers survive the thinning pass.
+  final candidates = <({int routeId, List<LatLng> line, double length})>[];
+  for (final route in routes.values) {
+    List<LatLng>? longest;
+    var longestLength = 0.0;
+    for (final line in route.lines) {
+      if (line.length < 2) continue;
+      final length = lineLength(line);
+      if (length > longestLength) {
+        longest = line;
+        longestLength = length;
+      }
+    }
+    if (longest != null && longestLength > 0) {
+      candidates.add((routeId: route.id, line: longest, length: longestLength));
+    }
+  }
+  candidates.sort((a, b) {
+    final byLength = b.length.compareTo(a.length);
+    return byLength != 0 ? byLength : a.routeId.compareTo(b.routeId);
+  });
+
+  final kept = <YbsRouteLabelAnchor>[];
+  for (final candidate in candidates) {
+    // Deterministic stagger so neighbouring lines offset their numbers.
+    final stagger = ((candidate.routeId.abs() * 37) % 10) / 9;
+    final distances = <double>[];
+    if (!repeatSpacing.isFinite || candidate.length <= repeatSpacing) {
+      distances.add(candidate.length * (0.38 + 0.24 * stagger));
+    } else {
+      for (
+        var d = repeatSpacing * (0.35 + 0.3 * stagger);
+        d < candidate.length;
+        d += repeatSpacing
+      ) {
+        distances.add(d);
+      }
+    }
+    for (final distance in distances) {
+      final point = pointAt(candidate.line, distance);
+      final crowded = kept.any((other) {
+        final dx = (point.longitude - other.point.longitude) * 0.956;
+        final dy = point.latitude - other.point.latitude;
+        return math.sqrt(dx * dx + dy * dy) < minSeparation;
+      });
+      if (!crowded) {
+        kept.add((routeId: candidate.routeId, point: point));
+        if (kept.length >= 240) return kept;
+      }
+    }
+  }
+  return kept;
+}
+
 /// Nearest YBS line to a tapped map point, or null when the tap is
 /// farther than [maxDegrees] from every drawn route segment.
 int? ybsNearestRouteId(
@@ -251,7 +425,8 @@ int? ybsNearestRouteId(
 /// Yangon YBS, map first: entering shows Yangon with every YBS route
 /// drawn, location/compass/fullscreen controls, and a button on the
 /// map opening the route list to choose a line. Tapping a drawn
-/// route opens that line. Any logged-in user can use this; guests
+/// route highlights it (thicker/raised, number + stops shown, other
+/// lines dimmed); its card opens the full line detail. Any logged-in user can use this; guests
 /// are prompted to log in.
 class YbsRoutesPage extends StatefulWidget {
   const YbsRoutesPage({super.key});
@@ -272,6 +447,8 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
   String? _error;
   int _total = 0;
   double _rotation = 0;
+  double _zoom = 11;
+  int? _selectedRouteId;
   LatLng? _current;
 
   @override
@@ -369,7 +546,16 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
   }
 
   void _onMapTap(TapPosition position, LatLng point) {
+    // Tapping a line highlights it in place (thicker, raised, its
+    // number and stops shown, other lines dimmed); tapping empty map
+    // clears the highlight. The selected card's Open button goes to
+    // the full line detail.
     final routeId = ybsNearestRouteId(point, _routes);
+    setState(() => _selectedRouteId = routeId);
+  }
+
+  void _openSelectedRoute() {
+    final routeId = _selectedRouteId;
     if (routeId == null) return;
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => YbsRouteDetailPage(routeId: routeId)),
@@ -392,6 +578,7 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
         ),
       );
     }
+    final selectedRoute = _routes[_selectedRouteId];
     return PopScope(
       canPop: !_mapFullscreen,
       onPopInvokedWithResult: (didPop, _) {
@@ -416,8 +603,13 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
                 onMapReady: () => _mapReady = true,
                 onMapEvent: (event) {
                   final rotation = event.camera.rotation;
-                  if ((rotation - _rotation).abs() > 0.2) {
-                    setState(() => _rotation = rotation);
+                  final zoom = event.camera.zoom;
+                  if ((rotation - _rotation).abs() > 0.2 ||
+                      (zoom - _zoom).abs() > 0.05) {
+                    setState(() {
+                      _rotation = rotation;
+                      _zoom = zoom;
+                    });
                   }
                 },
                 interactionOptions: const InteractionOptions(
@@ -434,18 +626,119 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
                 MapBasemap.layer(satellite: _satellite),
                 PolylineLayer(
                   polylines: [
+                    // Dimmed/unselected lines first, selected line last
+                    // so it is raised above the rest, with a white
+                    // casing under it for extra lift.
                     for (final route in _routes.values)
-                      for (final line in route.lines)
+                      if (route.id != _selectedRouteId)
+                        for (final line in route.lines)
+                          if (line.length > 1)
+                            Polyline(
+                              points: line,
+                              strokeWidth: ybsRouteStrokeWidth(
+                                route.id,
+                                _selectedRouteId,
+                              ),
+                              color: ybsRouteColor(route.id).withValues(
+                                alpha: ybsRouteStrokeAlpha(
+                                  route.id,
+                                  _selectedRouteId,
+                                ),
+                              ),
+                            ),
+                    if (selectedRoute != null) ...[
+                      for (final line in selectedRoute.lines)
                         if (line.length > 1)
                           Polyline(
                             points: line,
-                            strokeWidth: 2.6,
-                            color: ybsRouteColor(
-                              route.id,
-                            ).withValues(alpha: 0.78),
+                            strokeWidth: 10,
+                            color: Colors.white.withValues(alpha: 0.9),
                           ),
+                      for (final line in selectedRoute.lines)
+                        if (line.length > 1)
+                          Polyline(
+                            points: line,
+                            strokeWidth: ybsRouteStrokeWidth(
+                              selectedRoute.id,
+                              _selectedRouteId,
+                            ),
+                            color: ybsRouteColor(selectedRoute.id)
+                                .withValues(
+                                  alpha: ybsRouteStrokeAlpha(
+                                    selectedRoute.id,
+                                    _selectedRouteId,
+                                  ),
+                                ),
+                          ),
+                    ],
                   ],
                 ),
+                // Line numbers on the routes, thinned by zoom so the
+                // overview stays readable (see ybsRouteLabelAnchors).
+                MarkerLayer(
+                  markers: [
+                    for (final anchor in ybsRouteLabelAnchors(
+                      selectedRoute == null
+                          ? _routes
+                          : {selectedRoute.id: selectedRoute},
+                      _zoom,
+                    ))
+                      Marker(
+                        point: anchor.point,
+                        width: anchor.routeId >= 100 ? 48 : 40,
+                        height: 22,
+                        rotate: true,
+                        child: YbsRouteNumberLabel(routeId: anchor.routeId),
+                      ),
+                  ],
+                ),
+                // Selected line's stops: terminal names always, the
+                // rest progressively by zoom (same rule as detail).
+                if (selectedRoute != null)
+                  MarkerLayer(
+                    markers: [
+                      for (var i = 0; i < selectedRoute.stops.length; i++)
+                        if (ybsShowStopLabel(
+                          index: i,
+                          stopCount: selectedRoute.stops.length,
+                          zoom: _zoom,
+                        ))
+                          Marker(
+                            point: selectedRoute.stops[i].point,
+                            width: 140,
+                            height: 44,
+                            alignment: Alignment.bottomCenter,
+                            rotate: true,
+                            child: IgnorePointer(
+                              child: YbsStopLabel(
+                                name: selectedRoute.stops[i].name,
+                                terminal:
+                                    i == 0 ||
+                                    i == selectedRoute.stops.length - 1,
+                              ),
+                            ),
+                          )
+                        else
+                          Marker(
+                            point: selectedRoute.stops[i].point,
+                            width: 12,
+                            height: 12,
+                            rotate: true,
+                            child: IgnorePointer(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: Brand.cream,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: ybsRouteColor(selectedRoute.id),
+                                    width: 2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                    ],
+                  ),
                 if (_current != null)
                   MarkerLayer(
                     markers: [
@@ -507,7 +800,7 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
                     ),
                     Positioned(
                       right: 8,
-                      bottom: 96,
+                      bottom: selectedRoute == null ? 96 : 188,
                       child: Column(
                         children: [
                           CompassButton(
@@ -589,6 +882,58 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
                               ),
                       ),
                     ),
+                    if (selectedRoute != null)
+                      Positioned(
+                        left: 16,
+                        right: 16,
+                        bottom: 84,
+                        child: Card(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+                            child: Row(
+                              children: [
+                                YbsBusBadge(
+                                  routeId: selectedRoute.id,
+                                  size: 44,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'YBS ${selectedRoute.id}',
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${selectedRoute.from} → ${selectedRoute.to}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                FilledButton(
+                                  onPressed: _openSelectedRoute,
+                                  child: const Text('Open'),
+                                ),
+                                IconButton(
+                                  tooltip: 'Clear',
+                                  onPressed: () => setState(
+                                    () => _selectedRouteId = null,
+                                  ),
+                                  icon: const Icon(Icons.close),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     Positioned(
                       left: 16,
                       right: 76,

@@ -4,6 +4,7 @@ import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/routes/create_custom_route_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/route_detail_page.dart';
+import 'package:bagan_pilgrimage/screens/routes/ybs_routes_page.dart';
 import 'package:bagan_pilgrimage/widgets/start_trip_section.dart';
 
 class RoutesPage extends StatefulWidget {
@@ -79,6 +80,22 @@ class _RoutesPageState extends State<RoutesPage> {
           // selected city or whether any route/trip exists yet.
           StartTripSection(data: widget.data, onChanged: _refresh),
           const SizedBox(height: 24),
+          if (TripSession.city.id == 'yangon') ...[
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.directions_bus),
+                title: const Text('YBS ယာဉ်လိုင်းများ'),
+                subtitle: const Text(
+                  'ရန်ကုန် bus လမ်းကြောင်းနှင့် မှတ်တိုင်များ',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const YbsRoutesPage()),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
           if (widget.data.routes.isNotEmpty) ...[
             Text(
               'အကြံပြုခရီးစဉ်',

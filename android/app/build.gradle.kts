@@ -8,6 +8,15 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Firebase (push notifications): apply the google-services plugin only
+// when its config file is present. Without android/app/google-services.json
+// the app still builds and runs; Firebase init fails gracefully in Dart
+// and push stays a no-op. Drop the file in (see
+// docs/push-notifications-setup.md) and rebuild to enable push.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {

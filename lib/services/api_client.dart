@@ -9,6 +9,7 @@ import 'package:bagan_pilgrimage/models/pagoda.dart';
 import 'package:bagan_pilgrimage/models/city_catalog.dart';
 import 'package:bagan_pilgrimage/models/country_catalog.dart';
 import 'package:bagan_pilgrimage/models/trip_city.dart';
+import 'package:bagan_pilgrimage/models/ybs.dart';
 import 'package:bagan_pilgrimage/models/place_duplicate.dart';
 import 'package:bagan_pilgrimage/models/place_review.dart';
 import 'package:bagan_pilgrimage/models/place_state.dart';
@@ -439,7 +440,7 @@ class ApiClient {
     final suffix = countryId.isEmpty
         ? '/catalogs'
         : '/catalogs?countryId=${Uri.encodeQueryComponent(countryId)}';
-    final items = await _sendList('GET', suffix, auth: false);
+    final items = await _sendList('GET', suffix);
     return [for (final item in items) CityCatalog.fromJson(item)];
   }
 
@@ -447,7 +448,7 @@ class ApiClient {
   /// Throws on an old backend without the endpoint; callers fall back to
   /// the built-in Myanmar-only list.
   Future<List<TravelCountry>> countries() async {
-    final items = await _sendList('GET', '/countries', auth: false);
+    final items = await _sendList('GET', '/countries');
     return [
       for (final item in items)
         if ((item['id']?.toString() ?? '').isNotEmpty)
@@ -460,7 +461,6 @@ class ApiClient {
     final items = await _sendList(
       'GET',
       '/countries/${Uri.encodeComponent(countryId)}/cities',
-      auth: false,
     );
     return [
       for (final item in items)
@@ -476,6 +476,46 @@ class ApiClient {
                 : countryId,
             available: true,
           ),
+    ];
+  }
+
+  /// Yangon YBS bus routes — any logged-in user can read; login required.
+  Future<List<YbsRouteSummary>> ybsRoutes({String query = ''}) async {
+    final suffix = query.trim().isEmpty
+        ? '/cities/yangon/ybs/routes'
+        : '/cities/yangon/ybs/routes?q=${Uri.encodeQueryComponent(query.trim())}';
+    final decoded = await _send('GET', suffix, auth: true);
+    return [
+      for (final raw in decoded['routes'] as List? ?? const [])
+        if (raw is Map)
+          YbsRouteSummary.fromJson(Map<String, dynamic>.from(raw)),
+    ];
+  }
+
+  Future<YbsRouteDetail> ybsRoute(int id) async {
+    final decoded = await _send(
+      'GET',
+      '/cities/yangon/ybs/routes/$id',
+      auth: true,
+    );
+    final route = decoded['route'];
+    if (route is! Map) throw ApiException('YBS route not found');
+    return YbsRouteDetail.fromJson(Map<String, dynamic>.from(route));
+  }
+
+  Future<List<YbsStop>> ybsStops({String query = '', int? routeId}) async {
+    final params = <String>[
+      if (query.trim().isNotEmpty)
+        'q=${Uri.encodeQueryComponent(query.trim())}',
+      if (routeId != null) 'routeId=$routeId',
+    ];
+    final suffix = params.isEmpty
+        ? '/cities/yangon/ybs/stops'
+        : '/cities/yangon/ybs/stops?${params.join('&')}';
+    final decoded = await _send('GET', suffix, auth: true);
+    return [
+      for (final raw in decoded['stops'] as List? ?? const [])
+        if (raw is Map) YbsStop.fromJson(Map<String, dynamic>.from(raw)),
     ];
   }
 
@@ -922,7 +962,7 @@ class ApiClient {
   }
 
   Future<List<LiveSharePoint>> publicLive() async {
-    final items = await _sendList('GET', '/live/public', auth: false);
+    final items = await _sendList('GET', '/live/public', auth: true);
     return [for (final item in items) LiveSharePoint.fromJson(item)];
   }
 
@@ -997,7 +1037,7 @@ class ApiClient {
     String path,
     Map<String, dynamic> body,
   ) async {
-    final decoded = await _send('POST', path, body: body, auth: false);
+    final decoded = await _send('POST', path, body: body, auth: true);
     final token = decoded['token']?.toString() ?? '';
     if (token.isEmpty) throw ApiException('Token မရရှိပါ။');
     final user = decoded['user'] is Map

@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/screens/auth/account_change_page.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
+import 'package:bagan_pilgrimage/screens/settings/feedback_page.dart';
 import 'package:bagan_pilgrimage/screens/social/comments_sheet.dart';
 import 'package:bagan_pilgrimage/screens/social/compose_post_page.dart';
 import 'package:bagan_pilgrimage/screens/social/compose_story_page.dart';
@@ -1330,15 +1331,16 @@ class _ProfilePageState extends State<ProfilePage> {
                 );
               },
             ),
-            if (_settings.isLoggedIn)
-              ListTile(
-                leading: const Icon(Icons.storefront_outlined),
-                title: const Text('လုပ်ငန်း Page'),
-                onTap: () {
-                  Navigator.pop(context);
-                  openPagesApp(context);
-                },
-              ),
+            ListTile(
+              leading: const Icon(Icons.rate_review_outlined),
+              title: Text(context.l10n.feedbackTitle),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const FeedbackPage()),
+                );
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.edit_outlined),
               title: const Text('ပရိုဖိုင် ပြင်မည်'),

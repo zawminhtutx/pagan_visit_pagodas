@@ -300,15 +300,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hideEmailSubtitle => 'Email is not shown in the profile menu.';
 
   @override
-  String get businessPage => 'Business Page';
-
-  @override
-  String get businessPageLoggedIn => 'Open the Pages app directly with your user account';
-
-  @override
-  String get businessPageLoggedOut => 'You need a user account to open a Page';
-
-  @override
   String get logOut => 'Log out';
 
   @override
@@ -1017,4 +1008,76 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get communityDeleteCommentTitle => 'Delete this comment?';
+
+  @override
+  String get feedbackTitle => 'Send feedback to the developer team';
+
+  @override
+  String get feedbackSubtitle => 'Report a problem or suggest an improvement';
+
+  @override
+  String get feedbackIntro => 'Tell the developer team what went wrong or what would make the app better. Your app version and device info are attached automatically.';
+
+  @override
+  String get feedbackCategory => 'What is this about?';
+
+  @override
+  String get feedbackCategoryError => 'Error — something is broken';
+
+  @override
+  String get feedbackCategoryUi => 'UI — design and usability';
+
+  @override
+  String get feedbackCategoryData => 'Data — wrong or missing information';
+
+  @override
+  String get feedbackCategoryOther => 'Other — ideas and suggestions';
+
+  @override
+  String get feedbackMessageLabel => 'Your message';
+
+  @override
+  String get feedbackMessageHint => 'Describe what happened, and what you expected instead…';
+
+  @override
+  String get feedbackAttachHint => 'A screenshot helps the team see the problem. It is optional.';
+
+  @override
+  String get feedbackScreenshotAttached => 'Screenshot attached';
+
+  @override
+  String get feedbackScreenshotTooLarge => 'That screenshot is too large. Please choose a smaller image.';
+
+  @override
+  String get feedbackMessageRequired => 'Please write a message first.';
+
+  @override
+  String get feedbackLoginRequired => 'Sign in first so the developer team can follow up on your feedback.';
+
+  @override
+  String get feedbackSuccessTitle => 'Feedback sent';
+
+  @override
+  String get feedbackSuccessBody => 'Thank you — the developer team will review it. You can check its status below.';
+
+  @override
+  String get feedbackErrorOffline => 'Could not send. Check your connection and tap Send feedback again — your message is kept here.';
+
+  @override
+  String get feedbackMyTitle => 'My feedback';
+
+  @override
+  String get feedbackMyEmpty => 'You have not sent any feedback yet.';
+
+  @override
+  String get feedbackStatusNew => 'Received';
+
+  @override
+  String get feedbackStatusInProgress => 'In progress';
+
+  @override
+  String get feedbackStatusDone => 'Done';
+
+  @override
+  String get feedbackStatusRejected => 'Closed';
 }

@@ -7,7 +7,6 @@ import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/city/city_select_page.dart';
 import 'package:bagan_pilgrimage/screens/explore/place_filter.dart';
 import 'package:bagan_pilgrimage/screens/explore/recommended_places_section.dart';
-import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 
 class PlacesSelectPage extends StatefulWidget {
@@ -149,22 +148,6 @@ class _ExplorePageState extends State<ExplorePage> {
     PlaceStateFilter.visited => context.l10n.visited,
   };
 
-  Future<void> _addPlace() async {
-    final result = await Navigator.of(context).push<Map<String, dynamic>>(
-      MaterialPageRoute(builder: (_) => const AddCustomPlacePage()),
-    );
-    if (result == null) return;
-    await _store.addCustomPlace(const UserJourney.empty(), result);
-    try {
-      await ApiClient.instance.publishSharedPlaceIfVisible(result);
-    } catch (_) {}
-    await _refresh();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.l10n.placeSaved('${result['mmName']}'))),
-    );
-  }
-
   Future<void> _enableNearby() async {
     setState(() {
       _nearby = true;
@@ -284,12 +267,6 @@ class _ExplorePageState extends State<ExplorePage> {
               Expanded(child: _kindSelectBox(context)),
               const SizedBox(width: 8),
               _nearbyButton(context),
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                tooltip: 'Add place',
-                onPressed: _addPlace,
-                icon: const Icon(Icons.add_location_alt_outlined),
-              ),
             ],
           ),
         ),

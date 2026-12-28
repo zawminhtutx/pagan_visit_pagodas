@@ -4,7 +4,6 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
 import 'package:bagan_pilgrimage/models/app_notification.dart';
-import 'package:bagan_pilgrimage/models/business_page.dart';
 import 'package:bagan_pilgrimage/models/pagoda.dart';
 import 'package:bagan_pilgrimage/models/city_catalog.dart';
 import 'package:bagan_pilgrimage/models/country_catalog.dart';
@@ -12,6 +11,7 @@ import 'package:bagan_pilgrimage/models/trip_city.dart';
 import 'package:bagan_pilgrimage/models/ybs.dart';
 import 'package:bagan_pilgrimage/models/recommended_place.dart';
 import 'package:bagan_pilgrimage/models/community.dart';
+import 'package:bagan_pilgrimage/models/feedback.dart';
 import 'package:bagan_pilgrimage/models/place_duplicate.dart';
 import 'package:bagan_pilgrimage/models/place_review.dart';
 import 'package:bagan_pilgrimage/models/place_state.dart';
@@ -400,44 +400,32 @@ class ApiClient {
     );
   }
 
-  Future<List<BusinessPage>> myPages() async {
-    final items = await _sendList('GET', '/pages/mine');
-    return [for (final item in items) BusinessPage.fromJson(item)];
+  /// Developer-team feedback. [screenshotDataUri] is an optional
+  /// `data:image/jpeg;base64,...` screenshot from the gallery, the same
+  /// media shape posts already use.
+  Future<Map<String, dynamic>> submitFeedback({
+    required FeedbackCategory category,
+    required String message,
+    String? screenshotDataUri,
+    required String appVersion,
+    required String platform,
+    required String deviceInfo,
+  }) {
+    return _send('POST', '/feedback', body: {
+      'category': category.apiValue,
+      'message': message,
+      if (screenshotDataUri != null && screenshotDataUri.isNotEmpty)
+        'screenshot': screenshotDataUri,
+      'appVersion': appVersion,
+      'platform': platform,
+      'deviceInfo': deviceInfo,
+    });
   }
 
-  Future<BusinessPage> createPage(Map<String, dynamic> body) async {
-    final decoded = await _send('POST', '/pages', body: body);
-    return BusinessPage.fromJson(decoded);
-  }
-
-  Future<BusinessPage> updatePage(String id, Map<String, dynamic> body) async {
-    final decoded = await _send('PATCH', '/pages/$id', body: body);
-    return BusinessPage.fromJson(decoded);
-  }
-
-  Future<void> deletePage(String id) async {
-    await _send('DELETE', '/pages/$id');
-  }
-
-  Future<PagePlace> addPagePlace(String pageId, Map<String, dynamic> body) async {
-    final decoded = await _send('POST', '/pages/$pageId/places', body: body);
-    return PagePlace.fromJson(decoded);
-  }
-
-  Future<void> deletePagePlace(String pageId, String placeId) async {
-    await _send('DELETE', '/pages/$pageId/places/$placeId');
-  }
-
-  Future<PageRouteItem> addPageRoute(
-    String pageId,
-    Map<String, dynamic> body,
-  ) async {
-    final decoded = await _send('POST', '/pages/$pageId/routes', body: body);
-    return PageRouteItem.fromJson(decoded);
-  }
-
-  Future<void> deletePageRoute(String pageId, String routeId) async {
-    await _send('DELETE', '/pages/$pageId/routes/$routeId');
+  /// Feedback the signed-in user already sent, newest first as returned.
+  Future<List<FeedbackItem>> myFeedback() async {
+    final items = await _sendList('GET', '/me/feedback');
+    return [for (final item in items) FeedbackItem.fromJson(item)];
   }
 
   Future<List<CityCatalog>> catalogs({String countryId = ''}) async {

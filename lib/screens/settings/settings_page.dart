@@ -7,6 +7,7 @@ import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/auth/account_change_page.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
 import 'package:bagan_pilgrimage/screens/community/community_section.dart';
+import 'package:bagan_pilgrimage/screens/settings/feedback_page.dart';
 import 'package:bagan_pilgrimage/screens/settings/profile_page.dart';
 import 'package:bagan_pilgrimage/widgets/account_switcher.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
@@ -144,15 +145,13 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.storefront_outlined),
-            title: Text(context.l10n.businessPage),
-            subtitle: Text(
-              loggedIn
-                  ? context.l10n.businessPageLoggedIn
-                  : context.l10n.businessPageLoggedOut,
-            ),
+            leading: const Icon(Icons.rate_review_outlined),
+            title: Text(context.l10n.feedbackTitle),
+            subtitle: Text(context.l10n.feedbackSubtitle),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => openPagesApp(context),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const FeedbackPage()),
+            ),
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,

@@ -430,7 +430,10 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
         ),
       );
     }
+    // Recommended places are a vertical (top-to-bottom) list of
+    // full-width cards — never a horizontal scroll or grid.
     return ListView.separated(
+      scrollDirection: Axis.vertical,
       padding: const EdgeInsets.only(bottom: 16),
       itemCount: items.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),

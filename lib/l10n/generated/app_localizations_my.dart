@@ -300,15 +300,6 @@ class AppLocalizationsMy extends AppLocalizations {
   String get hideEmailSubtitle => 'Profile menu တွင် အီးမေးလ် မပြပါ။';
 
   @override
-  String get businessPage => 'လုပ်ငန်း Page';
-
-  @override
-  String get businessPageLoggedIn => 'Pages app ကို user account နဲ့ တန်းဖွင့်မည်';
-
-  @override
-  String get businessPageLoggedOut => 'User account ရှိမှ Page ဖွင့်နိုင်သည်';
-
-  @override
   String get logOut => 'ထွက်မည်';
 
   @override
@@ -1017,4 +1008,76 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get communityDeleteCommentTitle => 'ဤမှတ်ချက်ကို ဖျက်မလား?';
+
+  @override
+  String get feedbackTitle => 'Developer team သို့ အကြံပေးမည်';
+
+  @override
+  String get feedbackSubtitle => 'ပြဿနာ တိုင်ကြားရန် သို့မဟုတ် တိုးတက်အောင် အကြံပေးရန်';
+
+  @override
+  String get feedbackIntro => 'ဘာပြဿနာ ဖြစ်ခဲ့သည်၊ သို့မဟုတ် app ပိုကောင်းအောင် ဘာလုပ်သင့်သည်ကို developer team သို့ ပြောပြပါ။ App version နှင့် device အချက်အလက်ကို အလိုအလျောက် တွဲပို့ပေးပါမည်။';
+
+  @override
+  String get feedbackCategory => 'ဤအကြံပြုချက်သည် ဘာနှင့်ပတ်သက်သနည်း?';
+
+  @override
+  String get feedbackCategoryError => 'Error — တစ်ခုခု ပျက်နေသည်';
+
+  @override
+  String get feedbackCategoryUi => 'UI — ဒီဇိုင်းနှင့် သုံးရလွယ်ကူမှု';
+
+  @override
+  String get feedbackCategoryData => 'Data — အချက်အလက် မှားနေသည်/လိုနေသည်';
+
+  @override
+  String get feedbackCategoryOther => 'Other — အကြံဉာဏ်နှင့် အကြံပြုချက်များ';
+
+  @override
+  String get feedbackMessageLabel => 'သင်၏ စာသား';
+
+  @override
+  String get feedbackMessageHint => 'ဘာဖြစ်ခဲ့သည်နှင့် ဘာဖြစ်သင့်သည်ကို ရေးပြပါ…';
+
+  @override
+  String get feedbackAttachHint => 'Screenshot တွဲပေးလျှင် team က ပြဿနာကို မြင်ရလွယ်ပါသည်။ မတွဲဘဲလည်း ရပါသည်။';
+
+  @override
+  String get feedbackScreenshotAttached => 'Screenshot တွဲထားပြီး';
+
+  @override
+  String get feedbackScreenshotTooLarge => 'Screenshot ဖိုင် ကြီးလွန်းပါသည်။ ပိုသေးသော ပုံကို ရွေးပါ။';
+
+  @override
+  String get feedbackMessageRequired => 'စာသား အရင် ရေးပေးပါ။';
+
+  @override
+  String get feedbackLoginRequired => 'Developer team က ပြန်လည်ဆက်သွယ်နိုင်ရန် အကောင့် အရင် ဝင်ပေးပါ။';
+
+  @override
+  String get feedbackSuccessTitle => 'အကြံပြုချက် ပို့ပြီးပါပြီ';
+
+  @override
+  String get feedbackSuccessBody => 'ကျေးဇူးတင်ပါသည် — developer team က စစ်ဆေးပါမည်။ အခြေအနေကို အောက်တွင် ကြည့်နိုင်ပါသည်။';
+
+  @override
+  String get feedbackErrorOffline => 'ပို့၍ မရပါ။ ကွန်ရက်ကို စစ်ပြီး Send feedback ကို ထပ်နှိပ်ပါ — ရေးထားသော စာသား ပျောက်မသွားပါ။';
+
+  @override
+  String get feedbackMyTitle => 'ကျွန်ုပ် ပို့ထားသော အကြံပြုချက်များ';
+
+  @override
+  String get feedbackMyEmpty => 'အကြံပြုချက် မပို့ရသေးပါ။';
+
+  @override
+  String get feedbackStatusNew => 'လက်ခံရရှိပြီး';
+
+  @override
+  String get feedbackStatusInProgress => 'လုပ်ဆောင်နေဆဲ';
+
+  @override
+  String get feedbackStatusDone => 'ပြီးစီးပြီး';
+
+  @override
+  String get feedbackStatusRejected => 'ပိတ်သိမ်းပြီး';
 }

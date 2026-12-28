@@ -635,24 +635,6 @@ Share places around the city — pagodas, restaurants, viewpoints, playgrounds a
   /// **'Email is not shown in the profile menu.'**
   String get hideEmailSubtitle;
 
-  /// No description provided for @{businessPage}.
-  ///
-  /// In en, this message translates to:
-  /// **'Business Page'**
-  String get businessPage;
-
-  /// No description provided for @{businessPageLoggedIn}.
-  ///
-  /// In en, this message translates to:
-  /// **'Open the Pages app directly with your user account'**
-  String get businessPageLoggedIn;
-
-  /// No description provided for @{businessPageLoggedOut}.
-  ///
-  /// In en, this message translates to:
-  /// **'You need a user account to open a Page'**
-  String get businessPageLoggedOut;
-
   /// No description provided for @{logOut}.
   ///
   /// In en, this message translates to:
@@ -2004,6 +1986,150 @@ Use “Add a city” below to add one yourself.'**
   /// In en, this message translates to:
   /// **'Delete this comment?'**
   String get communityDeleteCommentTitle;
+
+  /// No description provided for @{feedbackTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Send feedback to the developer team'**
+  String get feedbackTitle;
+
+  /// No description provided for @{feedbackSubtitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Report a problem or suggest an improvement'**
+  String get feedbackSubtitle;
+
+  /// No description provided for @{feedbackIntro}.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell the developer team what went wrong or what would make the app better. Your app version and device info are attached automatically.'**
+  String get feedbackIntro;
+
+  /// No description provided for @{feedbackCategory}.
+  ///
+  /// In en, this message translates to:
+  /// **'What is this about?'**
+  String get feedbackCategory;
+
+  /// No description provided for @{feedbackCategoryError}.
+  ///
+  /// In en, this message translates to:
+  /// **'Error — something is broken'**
+  String get feedbackCategoryError;
+
+  /// No description provided for @{feedbackCategoryUi}.
+  ///
+  /// In en, this message translates to:
+  /// **'UI — design and usability'**
+  String get feedbackCategoryUi;
+
+  /// No description provided for @{feedbackCategoryData}.
+  ///
+  /// In en, this message translates to:
+  /// **'Data — wrong or missing information'**
+  String get feedbackCategoryData;
+
+  /// No description provided for @{feedbackCategoryOther}.
+  ///
+  /// In en, this message translates to:
+  /// **'Other — ideas and suggestions'**
+  String get feedbackCategoryOther;
+
+  /// No description provided for @{feedbackMessageLabel}.
+  ///
+  /// In en, this message translates to:
+  /// **'Your message'**
+  String get feedbackMessageLabel;
+
+  /// No description provided for @{feedbackMessageHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe what happened, and what you expected instead…'**
+  String get feedbackMessageHint;
+
+  /// No description provided for @{feedbackAttachHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'A screenshot helps the team see the problem. It is optional.'**
+  String get feedbackAttachHint;
+
+  /// No description provided for @{feedbackScreenshotAttached}.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot attached'**
+  String get feedbackScreenshotAttached;
+
+  /// No description provided for @{feedbackScreenshotTooLarge}.
+  ///
+  /// In en, this message translates to:
+  /// **'That screenshot is too large. Please choose a smaller image.'**
+  String get feedbackScreenshotTooLarge;
+
+  /// No description provided for @{feedbackMessageRequired}.
+  ///
+  /// In en, this message translates to:
+  /// **'Please write a message first.'**
+  String get feedbackMessageRequired;
+
+  /// No description provided for @{feedbackLoginRequired}.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in first so the developer team can follow up on your feedback.'**
+  String get feedbackLoginRequired;
+
+  /// No description provided for @{feedbackSuccessTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Feedback sent'**
+  String get feedbackSuccessTitle;
+
+  /// No description provided for @{feedbackSuccessBody}.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you — the developer team will review it. You can check its status below.'**
+  String get feedbackSuccessBody;
+
+  /// No description provided for @{feedbackErrorOffline}.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send. Check your connection and tap Send feedback again — your message is kept here.'**
+  String get feedbackErrorOffline;
+
+  /// No description provided for @{feedbackMyTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'My feedback'**
+  String get feedbackMyTitle;
+
+  /// No description provided for @{feedbackMyEmpty}.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not sent any feedback yet.'**
+  String get feedbackMyEmpty;
+
+  /// No description provided for @{feedbackStatusNew}.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get feedbackStatusNew;
+
+  /// No description provided for @{feedbackStatusInProgress}.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get feedbackStatusInProgress;
+
+  /// No description provided for @{feedbackStatusDone}.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get feedbackStatusDone;
+
+  /// No description provided for @{feedbackStatusRejected}.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get feedbackStatusRejected;
 }
 
 

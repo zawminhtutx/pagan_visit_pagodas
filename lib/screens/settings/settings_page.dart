@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
@@ -11,7 +10,6 @@ import 'package:bagan_pilgrimage/screens/settings/account_settings_page.dart';
 import 'package:bagan_pilgrimage/screens/settings/feedback_page.dart';
 import 'package:bagan_pilgrimage/screens/settings/profile_page.dart';
 import 'package:bagan_pilgrimage/widgets/account_switcher.dart';
-import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/google_logo.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -23,7 +21,6 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  final _store = JourneyStore();
   final _settings = AppSettings.instance;
   bool _pushBusy = false;
 
@@ -41,64 +38,6 @@ class _SettingsPageState extends State<SettingsPage> {
 
   void _onSettings() {
     if (mounted) setState(() {});
-  }
-
-  Future<void> _exportBackup() async {
-    final raw = await _store.exportRaw();
-    await Clipboard.setData(ClipboardData(text: raw));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.l10n.backupCopied)),
-    );
-  }
-
-  Future<void> _importBackup() async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.importBackupTitle),
-        content: TextField(
-          controller: controller,
-          maxLines: 8,
-          decoration: InputDecoration(
-            hintText: context.l10n.importBackupHint,
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(context.l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: Text(context.l10n.importAction),
-          ),
-        ],
-      ),
-    );
-    if (result == null || result.trim().isEmpty) return;
-    if (!mounted) return;
-    final confirmed = await confirmAction(
-      context,
-      title: context.l10n.importBackupConfirmTitle,
-      message: context.l10n.importBackupConfirmMessage,
-      confirmLabel: context.l10n.importAction,
-    );
-    if (!confirmed) return;
-    try {
-      await _store.importRaw(result);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.backupImported)),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.backupInvalidJson)),
-      );
-    }
   }
 
   Future<void> _setPushNotifications(bool value) async {
@@ -298,28 +237,6 @@ class _SettingsPageState extends State<SettingsPage> {
             leading: Icon(_settings.lastMode.icon),
           ),
           const Divider(height: 32),
-          Text(context.l10n.backup, style: theme.textTheme.titleLarge),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _exportBackup,
-                  icon: const Icon(Icons.copy_all_outlined),
-                  label: Text(context.l10n.exportBackup),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _importBackup,
-                  icon: const Icon(Icons.paste_outlined),
-                  label: Text(context.l10n.importBackup),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
           Text(context.l10n.settingsStorageNote),
           const SizedBox(height: 24),
           Text(context.l10n.versionLabel(AppVersion.label), style: theme.textTheme.bodyMedium),

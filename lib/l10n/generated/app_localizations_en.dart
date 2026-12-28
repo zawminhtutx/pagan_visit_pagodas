@@ -321,39 +321,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lastTransport => 'Last selected transport';
 
   @override
-  String get backup => 'Backup';
-
-  @override
-  String get exportBackup => 'Export backup';
-
-  @override
-  String get importBackup => 'Import';
-
-  @override
-  String get backupCopied => 'Backup copied to clipboard.';
-
-  @override
-  String get importBackupTitle => 'Import backup';
-
-  @override
-  String get importBackupHint => 'Paste the contents of bagan_user_data.json';
-
-  @override
-  String get importAction => 'Import';
-
-  @override
-  String get importBackupConfirmTitle => 'Import this backup?';
-
-  @override
-  String get importBackupConfirmMessage => 'Current records will be replaced with this backup.';
-
-  @override
-  String get backupImported => 'Backup imported.';
-
-  @override
-  String get backupInvalidJson => 'Invalid backup JSON format.';
-
-  @override
   String get syncOffline => 'Offline. You can keep using the app on your phone.';
 
   @override

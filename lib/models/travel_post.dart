@@ -52,11 +52,17 @@ class PostMedia {
   });
 
   factory PostMedia.fromJson(Map<String, dynamic> json) => PostMedia(
-    id: json['id']?.toString() ?? '',
-    url: json['url']?.toString() ?? '',
+    id: json['id']?.toString() ?? json['clientId']?.toString() ?? '',
+    // Trip moments use `url`; older post media used the same field,
+    // but tolerate the aliases other endpoints have used so a moment
+    // never renders as an empty (invisible) gallery item.
+    url:
+        (json['url'] ?? json['fileUrl'] ?? json['mediaUrl'] ?? '')
+            .toString(),
     isVideo:
         json['isVideo'] == true ||
-        json['type']?.toString().toUpperCase() == 'VIDEO',
+        (json['type'] ?? json['kind'])?.toString().toLowerCase() ==
+            'video',
   );
 
   final String id;

@@ -1290,6 +1290,43 @@ Use “Add a city” below to add one yourself.'**
   /// **'Moment added to this trip.'**
   String get momentAdded;
 
+  /// No description provided for @{galleryAutoTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos & videos from this trip'**
+  String get galleryAutoTitle;
+
+  /// No description provided for @{galleryAutoHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Found in your gallery from while you were travelling. Tap − to remove any you do not want in the replay or post.'**
+  String get galleryAutoHint;
+
+  /// No description provided for @{galleryAutoLimitedHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Only selected photos can be checked. You can allow more in Settings, or add the rest manually.'**
+  String get galleryAutoLimitedHint;
+
+  /// No description provided for @{galleryAutoDeniedHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery permission is off, so photos taken during the trip cannot be added automatically. You can still attach them manually.'**
+  String get galleryAutoDeniedHint;
+
+  /// No description provided for @{galleryAutoAdded}.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} gallery moments added to this trip.'**
+  String galleryAutoAdded(int count);
+
+  /// No description provided for @{galleryAutoTruncated}.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the first photos/videos are shown; attach any others manually.'**
+  String get galleryAutoTruncated;
+
+
   /// No description provided for @{statsTitle}.
   ///
   /// In en, this message translates to:

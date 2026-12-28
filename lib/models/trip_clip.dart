@@ -149,3 +149,44 @@ bool clipNoticeForVisibility(String visibility) {
   return value == 'PUBLIC' || value == 'FRIENDS';
 }
 
+
+/// Gallery items for a post detail: the post's own media plus the
+/// trip's moments, deduped by id and URL, moments in capture order
+/// after any post-only media. Feed/clip payloads do not reliably
+/// embed trip moments (they live behind GET /trips/:id/media), so a
+/// post detail that only renders [TravelPost.media] shows an empty
+/// gallery even though the moments were posted — callers fetch the
+/// moments (and/or pass the local log's) and merge through here.
+/// Callers pass local-only moments with a resolved file: URL in
+/// [TripMedia.remoteUrl] so they still show on the owner's phone
+/// before/without upload.
+List<PostMedia> postMediaWithMoments(
+  List<PostMedia> postMedia,
+  List<TripMedia> moments,
+) {
+  final seenIds = <String>{};
+  final seenUrls = <String>{};
+  final merged = <PostMedia>[];
+  void add(PostMedia item) {
+    if (item.url.isEmpty) return;
+    if (item.id.isNotEmpty && !seenIds.add(item.id)) return;
+    if (!seenUrls.add(item.url)) return;
+    merged.add(item);
+  }
+
+  for (final item in postMedia) {
+    add(item);
+  }
+  final ordered = [...moments]
+    ..sort((a, b) => a.capturedAt.compareTo(b.capturedAt));
+  for (final moment in ordered) {
+    add(
+      PostMedia(
+        id: moment.serverId.isNotEmpty ? moment.serverId : moment.id,
+        url: moment.remoteUrl,
+        isVideo: moment.isVideo,
+      ),
+    );
+  }
+  return merged;
+}

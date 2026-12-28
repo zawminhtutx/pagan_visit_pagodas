@@ -13,6 +13,7 @@ export 'trip_keep_alive.dart';
 export 'profile_photo.dart';
 export 'route_order.dart';
 export 'gallery_access.dart';
+export 'gallery_moments.dart';
 export 'post_media_store.dart';
 export 'social_service.dart';
 export 'story_publish.dart';

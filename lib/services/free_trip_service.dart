@@ -12,6 +12,7 @@ import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/live_trip_tracker.dart';
 import 'package:bagan_pilgrimage/services/location_service.dart';
 import 'package:bagan_pilgrimage/services/trip_engine.dart';
+import 'package:bagan_pilgrimage/services/trip_moment_sync.dart';
 
 /// "Start a trip from here, finish manually" on top of the existing
 /// route-trip machinery: the trip is a [TripLog] with
@@ -307,6 +308,21 @@ class FreeTripService {
         forceState: true,
         trackSyncPending: trackPending,
       );
+      // Moments captured/attached/auto-added during the trip upload
+      // now that the server trip exists and is finished. Without
+      // this kick they waited for the next periodic JourneySync —
+      // so the just-posted trip/Clip replayed without its
+      // photos/videos even though they were on the phone.
+      final finished = stored;
+      if (finished != null &&
+          finished.media.any((item) => item.syncPending)) {
+        unawaited(
+          TripMomentSync.syncTrip(
+            finished,
+            store,
+          ).catchError((_) => finished),
+        );
+      }
       ClipsSignal.notifyChanged();
       return stored;
     } catch (_) {

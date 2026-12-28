@@ -52,6 +52,27 @@ class ApiClient {
     return Uri.parse('$base$suffix');
   }
 
+  /// Makes a server media URL loadable: backends may return a
+  /// relative path (`/uploads/...`) instead of an absolute URL, and
+  /// every image/video widget only renders http(s) URLs — a relative
+  /// moment URL therefore looked like the photo/video was gone.
+  /// Resolved against the API origin (scheme + host + port).
+  String resolveMediaUrl(String raw) {
+    final url = raw.trim();
+    if (url.isEmpty || url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:') || url.startsWith('file:')) {
+      return url;
+    }
+    final base = Uri.tryParse(_settings.apiBaseUrl);
+    if (base == null || base.host.isEmpty) return url;
+    final path = url.startsWith('/') ? url : '/$url';
+    return '${base.scheme}://${base.host}${base.hasPort ? ':${base.port}' : ''}$path';
+  }
+
+  TripMedia _withResolvedUrl(TripMedia moment) =>
+      moment.remoteUrl.isEmpty
+          ? moment
+          : moment.copyWith(remoteUrl: resolveMediaUrl(moment.remoteUrl));
+
   Map<String, String> _headers({bool auth = true, bool jsonBody = false}) => {
     if (jsonBody) 'Content-Type': 'application/json',
     'Accept': 'application/json',
@@ -979,7 +1000,7 @@ class ApiClient {
       // next GET fills in id/url.
       return moment.copyWith(syncPending: false);
     }
-    final server = TripMedia.fromServerJson(map);
+    final server = _withResolvedUrl(TripMedia.fromServerJson(map));
     return moment.mergedWithServer(
       server.copyWith(
         serverId: server.serverId,
@@ -1000,7 +1021,9 @@ class ApiClient {
     return [
       for (final item in items)
         if (item is Map)
-          TripMedia.fromServerJson(Map<String, dynamic>.from(item)),
+          _withResolvedUrl(
+            TripMedia.fromServerJson(Map<String, dynamic>.from(item)),
+          ),
     ];
   }
 

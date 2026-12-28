@@ -17,7 +17,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 # versionName+versionCode — bump the +number each release so Android updates in place.
-version: 1.6.42+50
+version: 1.6.43+51
 
 environment:
   sdk: ^3.12.0-295.0.dev
@@ -46,6 +46,9 @@ dependencies:
   http: ^1.7.0
   http_parser: ^4.1.2
   image_picker: ^1.2.4
+  # Enumerate gallery assets by capture time for Relive-style
+  # auto-added trip moments (image_picker can only pick manually).
+  photo_manager: ^3.6.0
   permission_handler: ^11.4.0
   video_player: ^2.11.1
   shared_preferences: ^2.5.6

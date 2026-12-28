@@ -651,6 +651,26 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get momentAdded => 'ဤခရီးသို့ အမှတ်တရ ထည့်ပြီးပါပြီ။';
+
+  @override
+  String get galleryAutoTitle => 'ဤခရီးအတွင်း ရိုက်ထားသော ပုံနှင့် ဗီဒီယိုများ';
+
+  @override
+  String get galleryAutoHint => 'ခရီးသွားနေစဉ် gallery တွင် ရိုက်ထားသည်များကို တွေ့ရှိပါသည်။ Replay သို့မဟုတ် post တွင် မပါစေလိုသည်များကို − နှိပ်၍ ဖယ်ရှားပါ။';
+
+  @override
+  String get galleryAutoLimitedHint => 'ရွေးထားသော ပုံများကိုသာ စစ်ဆေးနိုင်ပါသည်။ Settings တွင် ထပ်ခွင့်ပြုနိုင်သလို ကျန်သည်များကို ကိုယ်တိုင်လည်း ထည့်နိုင်ပါသည်။';
+
+  @override
+  String get galleryAutoDeniedHint => 'Gallery ခွင့်ပြုချက် ပိတ်ထားသောကြောင့် ခရီးအတွင်း ရိုက်ထားသော ပုံများကို အလိုအလျောက် မထည့်နိုင်ပါ။ ကိုယ်တိုင်ရွေး၍ ထည့်နိုင်ပါသည်။';
+
+  @override
+  String galleryAutoAdded(int count) {
+    return 'Gallery မှ အမှတ်တရ $count ခု ဤခရီးသို့ ထည့်ပြီးပါပြီ။';
+  }
+
+  @override
+  String get galleryAutoTruncated => 'ပထမဆုံး ပုံ/ဗီဒီယိုများကိုသာ ပြထားပါသည်။ ကျန်သည်များကို ကိုယ်တိုင်ထည့်ပါ။';
   @override
   String get statsTitle => 'သင်၏ ခရီးသွား စုစုပေါင်း';
 

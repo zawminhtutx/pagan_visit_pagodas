@@ -13,6 +13,7 @@ import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_media_viewer_page.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
+import 'package:bagan_pilgrimage/widgets/gallery_moments_preview.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
@@ -161,6 +162,101 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     }
   }
 
+  /// Relive-style auto-add: scans the gallery for photos/videos
+  /// taken during this trip and shows the preview where unwanted
+  /// ones are removed with "-". Kept items are imported as moments
+  /// (original capture time, queued for upload); removed ones are
+  /// persisted as exclusions so they never reach replay/post/Clip.
+  /// Denied permission falls back to the manual picker; at finish
+  /// a dismissed denial is not shown again.
+  Future<void> _autoAddFromGallery({required bool atFinish}) async {
+    if (_autoAdding) return;
+    _autoAdding = true;
+    try {
+      await _autoAddFromGalleryInner(atFinish: atFinish);
+    } finally {
+      _autoAdding = false;
+    }
+  }
+
+  Future<void> _autoAddFromGalleryInner({required bool atFinish}) async {
+    final log = _tracker.log;
+    if (log == null || !log.hasStarted) return;
+    final scan = await GalleryMoments.scan(log, endedAt: DateTime.now());
+    if (!mounted) return;
+    if (scan.status == GalleryScanStatus.denied &&
+        atFinish &&
+        await GalleryMoments.deniedDismissed()) {
+      return;
+    }
+    if (!mounted) return;
+    if (scan.status != GalleryScanStatus.denied && scan.candidates.isEmpty) {
+      if (!atFinish) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.replayNoMedia)));
+      }
+      return;
+    }
+    final choice = await showGalleryMomentsPreview(context, scan: scan);
+    if (!mounted || choice == null) return;
+    if (choice.action == GalleryPreviewAction.manual) {
+      await _attachFromGallery();
+      return;
+    }
+    if (choice.action == GalleryPreviewAction.skip &&
+        scan.status == GalleryScanStatus.denied &&
+        atFinish) {
+      await GalleryMoments.markDeniedDismissed();
+    }
+    if (choice.removedAssetIds.isNotEmpty) {
+      await _persistGalleryExclusions(choice.removedAssetIds);
+    }
+    if (choice.action != GalleryPreviewAction.add) return;
+    var added = 0;
+    for (final candidate in choice.included) {
+      final asset = scan.assetsById[candidate.assetId];
+      final current = _tracker.log;
+      if (asset == null || current == null) continue;
+      // A re-scan/retry must not duplicate an imported asset.
+      if (current.media.any(
+        (item) => item.sourceAssetId == candidate.assetId,
+      )) {
+        continue;
+      }
+      final moment = await GalleryMoments.importCandidate(
+        log: current,
+        candidate: candidate,
+        asset: asset,
+      );
+      if (moment == null) continue;
+      await _tracker.addMedia(moment);
+      added++;
+    }
+    final updated = _tracker.log;
+    if (updated != null) {
+      TripMomentSync.syncTripInBackground(
+        updated,
+        JourneyStore(_tracker.cityId),
+      );
+    }
+    if (!mounted || added == 0) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.galleryAutoAdded(added))),
+    );
+  }
+
+  Future<void> _persistGalleryExclusions(List<String> assetIds) async {
+    final log = _tracker.log;
+    if (log == null || assetIds.isEmpty) return;
+    final merged = {...log.excludedGalleryAssetIds, ...assetIds}.toList();
+    // JourneyStore unions exclusions on every upsert, so the
+    // tracker's next persist cannot resurrect removed items.
+    await JourneyStore(
+      _tracker.cityId,
+    ).upsertTripLog(log.copyWith(excludedGalleryAssetIds: merged));
+  }
+
   static bool _looksLikeVideo(XFile picked) {
     final mime = (picked.mimeType ?? '').toLowerCase();
     if (mime.startsWith('video/')) return true;
@@ -267,6 +363,7 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
   }
 
   bool _finishing = false;
+  bool _autoAdding = false;
 
   Future<void> _finish() async {
     if (_finishing) return;
@@ -279,6 +376,11 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
       destructive: false,
     );
     if (!ok || !mounted) return;
+    // Auto-add gallery moments first, so the caption count, the
+    // post and the auto-Clip all include the kept photos/videos —
+    // and only those (removed ones are excluded before posting).
+    await _autoAddFromGallery(atFinish: true);
+    if (!mounted) return;
     final log = _tracker.log;
     // Auto blog caption from the local trip data (offline/guest
     // safe): start/end, distance, duration, transport, places the
@@ -340,6 +442,14 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
           // Local caption is saved; a later sync can retry.
         }
       }
+    }
+    if (done != null) {
+      // Upload any queued moments (captured/attached/auto-added)
+      // right away so the posted trip/Clip replays with them.
+      TripMomentSync.syncTripInBackground(
+        done,
+        JourneyStore(_tracker.cityId),
+      );
     }
     if (!mounted) return;
     setState(() => _finishing = false);
@@ -890,6 +1000,14 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
                           tooltip: context.l10n.attachFromGallery,
                           onPressed: _capturing ? null : _attachFromGallery,
                           icon: const Icon(Icons.photo_library_outlined),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton.filledTonal(
+                          tooltip: 'Auto-add from gallery',
+                          onPressed: _capturing
+                              ? null
+                              : () => _autoAddFromGallery(atFinish: false),
+                          icon: const Icon(Icons.auto_awesome_outlined),
                         ),
                       ],
                     ),

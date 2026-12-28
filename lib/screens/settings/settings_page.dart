@@ -24,6 +24,7 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   final _store = JourneyStore();
   final _settings = AppSettings.instance;
+  bool _pushBusy = false;
 
   @override
   void initState() {
@@ -96,6 +97,32 @@ class _SettingsPageState extends State<SettingsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.backupInvalidJson)),
       );
+    }
+  }
+
+  Future<void> _setPushNotifications(bool value) async {
+    if (_pushBusy) return;
+    setState(() => _pushBusy = true);
+    try {
+      if (value) {
+        final result = await PushNotifications.instance.enableFromSettings();
+        if (!mounted) return;
+        final message = switch (result) {
+          PushEnableResult.enabled => null,
+          PushEnableResult.permissionDenied =>
+            context.l10n.pushPermissionDenied,
+          PushEnableResult.unavailable => context.l10n.pushUnavailable,
+        };
+        if (message != null) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(message)));
+        }
+      } else {
+        await PushNotifications.instance.disableFromSettings();
+      }
+    } finally {
+      if (mounted) setState(() => _pushBusy = false);
     }
   }
 
@@ -188,6 +215,19 @@ class _SettingsPageState extends State<SettingsPage> {
               icon: const GoogleLogo(size: 20, boxed: true),
               label: Text(context.l10n.signUpWithGoogle),
             ),
+          const Divider(height: 32),
+          Text(
+            context.l10n.notificationsSectionTitle,
+            style: theme.textTheme.titleLarge,
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.notifications_outlined),
+            title: Text(context.l10n.pushNotificationsTitle),
+            subtitle: Text(context.l10n.pushNotificationsSubtitle),
+            value: _settings.pushNotificationsEnabled,
+            onChanged: _pushBusy ? null : _setPushNotifications,
+          ),
           const Divider(height: 32),
           Text(context.l10n.language, style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),

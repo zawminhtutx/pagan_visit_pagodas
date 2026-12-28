@@ -49,6 +49,16 @@ class StoryPublishBanner extends StatelessWidget {
                     onPressed: () => queue.retryFailed(),
                     child: const Text('ပြန်တင်မည်'),
                   ),
+                // Always offer a way out so progress never hangs
+                // on screen with no cancel/dismiss.
+                TextButton(
+                  onPressed: () {
+                    for (final job in [...queue.jobs]) {
+                      queue.cancelJob(job.id);
+                    }
+                  },
+                  child: Text(failed ? 'ပိတ်မည်' : 'Cancel'),
+                ),
               ],
             ),
           ),

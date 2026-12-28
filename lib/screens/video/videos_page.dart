@@ -394,23 +394,25 @@ class _VideoSlide extends StatelessWidget {
           left: 16,
           right: 88,
           bottom: 20,
-          child: Column(
+          // Author name, time and caption all open the post detail
+          // (previously only the author name was tappable).
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => PostDetailPage(post: post),
+              ),
+            ),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InkWell(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => PostDetailPage(post: post),
-                  ),
-                ),
-                child: Text(
+              Text(
                 post.authorName.isEmpty ? 'ခရီးသည်' : post.authorName,
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w800,
                   fontSize: 16,
                   shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
-                ),
                 ),
               ),
               PostTimeText(
@@ -461,6 +463,7 @@ class _VideoSlide extends StatelessWidget {
                 ),
               ],
             ],
+            ),
           ),
         ),
       ],

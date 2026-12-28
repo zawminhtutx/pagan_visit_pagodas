@@ -21,7 +21,8 @@ class StoryPublishJob {
     required this.visibility,
     this.status = StoryPublishStatus.queued,
     this.error,
-  });
+    DateTime? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now();
 
   final String id;
   final String filePath;
@@ -30,6 +31,11 @@ class StoryPublishJob {
   final String visibility;
   StoryPublishStatus status;
   String? error;
+  final DateTime createdAt;
+
+  /// Stories live 24h; an upload still pending after that is stale.
+  bool get isStale =>
+      DateTime.now().difference(createdAt) > const Duration(hours: 24);
 
   bool get isActive =>
       status == StoryPublishStatus.queued ||
@@ -43,6 +49,7 @@ class StoryPublishJob {
     'visibility': visibility,
     'status': status.name,
     'error': error,
+    'createdAt': createdAt.toIso8601String(),
   };
 
   factory StoryPublishJob.fromJson(Map<String, dynamic> json) =>
@@ -57,6 +64,7 @@ class StoryPublishJob {
           orElse: () => StoryPublishStatus.queued,
         ),
         error: json['error']?.toString(),
+        createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? ''),
       );
 }
 
@@ -104,6 +112,27 @@ class StoryPublishQueue extends ChangeNotifier {
             if (item is Map)
               StoryPublishJob.fromJson(Map<String, dynamic>.from(item)),
         ]);
+      // Clear stuck progress: drop finished, stale (>24h, the story
+      // would already have expired) and missing-file jobs instead of
+      // showing an upload banner forever. A fresh interrupted upload
+      // is re-queued once.
+      final dropped = <StoryPublishJob>[];
+      jobs.removeWhere((job) {
+        final drop =
+            job.status == StoryPublishStatus.done ||
+            job.isStale ||
+            !File(job.filePath).existsSync();
+        if (drop) dropped.add(job);
+        return drop;
+      });
+      for (final job in dropped) {
+        unawaited(_deleteFile(job.filePath));
+      }
+      if (dropped.isNotEmpty) {
+        lastMessage = null;
+        lastFailed = false;
+        await _persist();
+      }
       for (final job in jobs) {
         if (job.status == StoryPublishStatus.uploading) {
           job.status = StoryPublishStatus.queued;
@@ -178,6 +207,34 @@ class StoryPublishQueue extends ChangeNotifier {
     unawaited(pump());
   }
 
+  /// Cancel/dismiss a job so its progress banner clears immediately.
+  /// An in-flight request may still finish server-side; the local
+  /// job is removed either way and never blocks the queue again.
+  Future<void> cancelJob(String id) async {
+    final removed = jobs.where((job) => job.id == id).toList();
+    if (removed.isEmpty) return;
+    jobs.removeWhere((job) => job.id == id);
+    for (final job in removed) {
+      unawaited(_deleteFile(job.filePath));
+    }
+    if (jobs.isEmpty) {
+      lastMessage = null;
+      lastFailed = false;
+    }
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> clearStuck() async {
+    final stuck = [
+      for (final job in jobs)
+        if (job.isStale || job.status == StoryPublishStatus.failed) job,
+    ];
+    for (final job in stuck) {
+      await cancelJob(job.id);
+    }
+  }
+
   Future<void> pump() async {
     if (_pumping) return;
     _pumping = true;
@@ -212,22 +269,36 @@ class StoryPublishQueue extends ChangeNotifier {
       if (!JourneySync.online) {
         throw ApiException('Internet ပြတ်နေလို့ Story မတင်ရသေးပါ။');
       }
-      final uploaded = await ApiClient.instance.uploadStoryMedia(
-        filePath: job.filePath,
-        isVideo: job.isVideo,
-      );
-      await ApiClient.instance.createStory(
-        mediaUrl: uploaded.mediaUrl,
-        isVideo: uploaded.isVideo,
-        caption: job.caption,
-        visibility: job.visibility,
-      );
+      // Hard timeouts: a hung request must fail (retry/cancel in the
+      // banner) instead of leaving progress spinning forever.
+      final uploaded = await ApiClient.instance
+          .uploadStoryMedia(filePath: job.filePath, isVideo: job.isVideo)
+          .timeout(const Duration(seconds: 90));
+      if (!jobs.any((item) => item.id == job.id)) return; // cancelled
+      await ApiClient.instance
+          .createStory(
+            mediaUrl: uploaded.mediaUrl,
+            isVideo: uploaded.isVideo,
+            caption: job.caption,
+            visibility: job.visibility,
+          )
+          .timeout(const Duration(seconds: 30));
       job.status = StoryPublishStatus.done;
       lastMessage = 'Story တင်ပြီးပါပြီ။';
       lastFailed = false;
       jobs.removeWhere((item) => item.id == job.id);
       unawaited(_deleteFile(job.filePath));
+    } on TimeoutException {
+      job.status = StoryPublishStatus.failed;
+      job.error = 'Story တင်တာ ကြာလွန်းလို့ ရပ်လိုက်ပါသည်။ ပြန်တင်ပါ။';
+      lastMessage = job.error;
+      lastFailed = true;
     } catch (error) {
+      if (!jobs.any((item) => item.id == job.id)) {
+        await _persist();
+        notifyListeners();
+        return;
+      }
       job.status = StoryPublishStatus.failed;
       job.error = _friendly(error);
       lastMessage = job.error;

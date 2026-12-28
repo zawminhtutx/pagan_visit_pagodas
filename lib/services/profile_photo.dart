@@ -109,7 +109,7 @@ class ProfilePhoto {
     return local;
   }
 
-  static ImageProvider? provider(String url) {
+  static ImageProvider? provider(String url, {int? cacheWidth}) {
     if (url.isEmpty) return null;
     if (url.startsWith('file:')) {
       final file = File(url.substring(5));
@@ -122,7 +122,12 @@ class ProfilePhoto {
       return MemoryImage(bytes);
     }
     if (url.startsWith('http://') || url.startsWith('https://')) {
-      return NetworkImage(url);
+      final network = NetworkImage(url);
+      // Decode at display size: story cards/avatars should not
+      // decode full-resolution downloads (slow first paint).
+      return cacheWidth == null
+          ? network
+          : ResizeImage(network, width: cacheWidth);
     }
     final file = File(url);
     if (file.existsSync()) return FileImage(file);

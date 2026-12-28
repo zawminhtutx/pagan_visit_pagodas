@@ -7,14 +7,11 @@ import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_log_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_tracking_page.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
-import 'package:bagan_pilgrimage/widgets/start_trip_section.dart';
 import 'package:bagan_pilgrimage/widgets/travel_stats_card.dart';
 
-/// Trip history, plus "start a trip from here": a prominent start button
-/// (shown even with zero trips) and, while a trip is ongoing, a card with
-/// its title, start place/time, ticking elapsed time and finish/cancel.
-/// The ongoing trip is read from local storage, so it survives restarts,
-/// and only one can exist at a time across all cities.
+/// Trip history (records) only. Starting a trip lives on the Trips
+/// screen; this page never starts one. An ongoing trip still appears
+/// in the list and opens its tracking map when tapped.
 class TripLogsPage extends StatefulWidget {
   const TripLogsPage({super.key, required this.data, this.routeId});
 
@@ -143,12 +140,9 @@ class _TripLogsPageState extends State<TripLogsPage> {
       }
       final app = snapshot.data!;
       final journey = app.journeyFor(_store.cityId);
-      final ongoing = widget.routeId == null ? app.openTripRef : null;
       final logs = [
         for (final log in journey.tripLogs.reversed)
-          if ((widget.routeId == null || log.routeId == widget.routeId) &&
-              log.id != ongoing?.log.id)
-            log,
+          if (widget.routeId == null || log.routeId == widget.routeId) log,
       ];
       return Scaffold(
         appBar: AppBar(
@@ -162,8 +156,6 @@ class _TripLogsPageState extends State<TripLogsPage> {
           padding: const EdgeInsets.all(16),
           children: [
             if (widget.routeId == null) ...[
-              StartTripSection(data: widget.data, onChanged: _refresh),
-              const SizedBox(height: 16),
               const TravelStatsCard(),
               const SizedBox(height: 16),
             ],

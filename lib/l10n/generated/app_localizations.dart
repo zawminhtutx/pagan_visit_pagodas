@@ -1398,6 +1398,66 @@ Use “Add a city” below to add one yourself.'**
   /// **'Showing totals from this device. Connect to sync with the server.'**
   String get statsOfflineNote;
 
+  /// No description provided for @{tripSettingsTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip settings'**
+  String get tripSettingsTitle;
+
+  /// No description provided for @{tripTitleHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to use the default title'**
+  String get tripTitleHint;
+
+  /// No description provided for @{tripActivityLabel}.
+  ///
+  /// In en, this message translates to:
+  /// **'Transport type'**
+  String get tripActivityLabel;
+
+  /// No description provided for @{liveShareLabel}.
+  ///
+  /// In en, this message translates to:
+  /// **'Live share'**
+  String get liveShareLabel;
+
+  /// No description provided for @{liveShareHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your live location during this trip'**
+  String get liveShareHint;
+
+  /// No description provided for @{liveShareSignIn}.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to use live share.'**
+  String get liveShareSignIn;
+
+  /// No description provided for @{liveShareFailed}.
+  ///
+  /// In en, this message translates to:
+  /// **'Live share could not start. Your trip has started.'**
+  String get liveShareFailed;
+
+  /// No description provided for @{statsByTransportTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'By transport type'**
+  String get statsByTransportTitle;
+
+  /// No description provided for @{statsPlacesCount}.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} places'**
+  String statsPlacesCount(int count);
+
+  /// No description provided for @{statsTripsCount}.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} trips'**
+  String statsTripsCount(int count);
+
   /// No description provided for @{clipPostedNotice}.
   ///
   /// In en, this message translates to:

@@ -1,4 +1,21 @@
+import 'package:bagan_pilgrimage/models/transport_mode.dart';
 import 'package:bagan_pilgrimage/models/trip_log.dart';
+
+/// Totals for one transport type: distance, finished trips and
+/// distinct places reached (see [TravelStats.byTransport]).
+class TransportStats {
+  const TransportStats({
+    required this.mode,
+    this.totalKm = 0,
+    this.tripCount = 0,
+    this.placesReached = 0,
+  });
+
+  final TransportMode mode;
+  final double totalKm;
+  final int tripCount;
+  final int placesReached;
+}
 
 /// Lifetime travel totals shown on the profile / trips screens.
 ///
@@ -16,6 +33,7 @@ class TravelStats {
     this.countriesVisited = 0,
     this.tripCount = 0,
     this.fromServer = false,
+    this.byTransport = const [],
   });
 
   final double totalKm;
@@ -25,6 +43,12 @@ class TravelStats {
 
   /// True when at least one value came from the server response.
   final bool fromServer;
+
+  /// Per-transport breakdown (completed trips only), most distance
+  /// first. Locally, places reached are the distinct end place names
+  /// (start place when a trip has no end name); from the server they
+  /// are the distinct catalog cities a trip of that mode touched.
+  final List<TransportStats> byTransport;
 
   bool get isEmpty =>
       totalKm <= 0 && citiesVisited <= 0 && countriesVisited <= 0 && tripCount <= 0;
@@ -89,7 +113,12 @@ class TravelStats {
       'totalTrips',
       'completedTrips',
     ]);
-    if (km == null && cities == null && countries == null && trips == null) {
+    final byTransport = _byTransportFromJson(map);
+    if (km == null &&
+        cities == null &&
+        countries == null &&
+        trips == null &&
+        byTransport.isEmpty) {
       return null;
     }
     return TravelStats(
@@ -98,6 +127,7 @@ class TravelStats {
       countriesVisited: countries ?? 0,
       tripCount: trips ?? 0,
       fromServer: true,
+      byTransport: byTransport,
     );
   }
 
@@ -113,16 +143,37 @@ class TravelStats {
     var meters = 0.0;
     var trips = 0;
     final cities = <String>{...visitedCityIds};
+    final modeMeters = <TransportMode, double>{};
+    final modeTrips = <TransportMode, int>{};
+    final modePlaces = <TransportMode, Set<String>>{};
     for (final entry in logsByCity.entries) {
       for (final log in entry.value) {
         if (log.isOpen || log.isCancelled) continue;
         trips++;
+        modeTrips[log.mode] = (modeTrips[log.mode] ?? 0) + 1;
         if (log.distanceMeters.isFinite && log.distanceMeters > 0) {
           meters += log.distanceMeters;
+          modeMeters[log.mode] =
+              (modeMeters[log.mode] ?? 0) + log.distanceMeters;
+        }
+        final place = log.endPlaceName.trim().isNotEmpty
+            ? log.endPlaceName.trim()
+            : log.startPlaceName.trim();
+        if (place.isNotEmpty) {
+          (modePlaces[log.mode] ??= <String>{}).add(place.toLowerCase());
         }
         if (entry.key.isNotEmpty) cities.add(entry.key);
       }
     }
+    final byTransport = [
+      for (final mode in modeTrips.keys)
+        TransportStats(
+          mode: mode,
+          totalKm: (modeMeters[mode] ?? 0) / 1000,
+          tripCount: modeTrips[mode] ?? 0,
+          placesReached: modePlaces[mode]?.length ?? 0,
+        ),
+    ]..sort((a, b) => b.totalKm.compareTo(a.totalKm));
     final countries = <String>{
       for (final cityId in cities)
         if (countryOf(cityId).isNotEmpty) countryOf(cityId),
@@ -132,6 +183,7 @@ class TravelStats {
       citiesVisited: cities.length,
       countriesVisited: countries.length,
       tripCount: trips,
+      byTransport: byTransport,
     );
   }
 
@@ -146,7 +198,63 @@ class TravelStats {
         : local.countriesVisited,
     tripCount: tripCount > 0 ? tripCount : local.tripCount,
     fromServer: fromServer,
+    byTransport: byTransport.isNotEmpty ? byTransport : local.byTransport,
   );
+
+  /// Parses a `byMode` / `byTransport` list of
+  /// `{mode, totalKm|distanceKm|distanceM, tripCount, placesReached}`.
+  /// Unknown modes and empty rows are dropped.
+  static List<TransportStats> _byTransportFromJson(Map<String, dynamic> map) {
+    Object? raw;
+    for (final key in const ['byMode', 'byTransport', 'transportBreakdown']) {
+      if (map[key] is List) {
+        raw = map[key];
+        break;
+      }
+    }
+    if (raw is! List) return const [];
+    final rows = <TransportStats>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final row = Map<String, dynamic>.from(item);
+      final modeRaw = row['mode']?.toString() ?? row['transport']?.toString();
+      if (modeRaw == null || modeRaw.isEmpty) continue;
+      const known = {
+        'WALK', 'HIKE', 'RUN', 'BIKE', 'MOTORCYCLE', 'CAR',
+        'BUS', 'TRAIN', 'BOAT', 'PLANE',
+      };
+      if (!known.contains(modeRaw.toUpperCase())) continue;
+      var km = _num(row['totalKm']) ?? _num(row['distanceKm']) ?? _num(row['km']);
+      if (km == null) {
+        final m =
+            _num(row['totalDistanceM']) ??
+            _num(row['distanceM']) ??
+            _num(row['totalMeters']);
+        if (m != null) km = m / 1000;
+      }
+      final trips = _count(row, const ['tripCount', 'trips', 'count']) ?? 0;
+      final places =
+          _count(row, const [
+            'placesReached',
+            'placeCount',
+            'places',
+            'citiesReached',
+            'cityCount',
+          ]) ??
+          0;
+      if ((km ?? 0) <= 0 && trips <= 0 && places <= 0) continue;
+      rows.add(
+        TransportStats(
+          mode: TransportMode.fromApiValue(modeRaw),
+          totalKm: (km ?? 0) < 0 ? 0 : (km ?? 0),
+          tripCount: trips,
+          placesReached: places,
+        ),
+      );
+    }
+    rows.sort((a, b) => b.totalKm.compareTo(a.totalKm));
+    return rows;
+  }
 
   static double? _num(Object? raw) {
     if (raw is num) return raw.toDouble();

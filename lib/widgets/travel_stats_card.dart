@@ -190,6 +190,61 @@ class _TravelStatsCardState extends State<TravelStatsCard> {
                         ),
                       ],
                     ),
+                    if (stats.byTransport.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.statsByTransportTitle,
+                        style: TextStyle(
+                          color: Brand.cream.withValues(alpha: 0.92),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      for (final row in stats.byTransport)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Brand.cream.withValues(alpha: 0.14),
+                                  border: Border.all(
+                                    color: Brand.gold.withValues(alpha: 0.35),
+                                  ),
+                                ),
+                                child: Icon(
+                                  row.mode.icon,
+                                  color: Brand.gold,
+                                  size: 19,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  row.mode.label,
+                                  style: const TextStyle(
+                                    color: Brand.cream,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${_kmLabel(row.totalKm)}  •  '
+                                '${l10n.statsPlacesCount(row.placesReached)}  •  '
+                                '${l10n.statsTripsCount(row.tripCount)}',
+                                style: TextStyle(
+                                  color: Brand.cream.withValues(alpha: 0.9),
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                     if (stats.isEmpty) ...[
                       const SizedBox(height: 12),
                       Text(

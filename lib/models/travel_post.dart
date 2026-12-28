@@ -664,12 +664,7 @@ class TravelPost {
     ];
   }
 
-  String get apiMode => switch (mode) {
-    TransportMode.walk => 'WALK',
-    TransportMode.bicycle => 'BIKE',
-    TransportMode.motorcycle || TransportMode.eBike => 'MOTORCYCLE',
-    _ => 'CAR',
-  };
+  String get apiMode => mode.apiValue;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -787,18 +782,6 @@ class TravelPost {
     tripEndedAt: tripEndedAt,
   );
 
-  static String _modeFromApi(String? raw) {
-    switch (raw?.toUpperCase()) {
-      case 'WALK':
-      case 'HIKE':
-      case 'RUN':
-        return 'walk';
-      case 'BIKE':
-        return 'bicycle';
-      case 'MOTORCYCLE':
-        return 'motorcycle';
-      default:
-        return 'car';
-    }
-  }
+  static String _modeFromApi(String? raw) =>
+      TransportMode.fromApiValue(raw).id;
 }

@@ -1356,6 +1356,7 @@ class ApiClient {
     double? startLng,
     String startPlaceName = '',
     String visibility = 'PRIVATE',
+    String? mode,
   }) async {
     final created = await _send(
       'POST',
@@ -1368,6 +1369,9 @@ class ApiClient {
         'startLng': ?startLng,
         'startPlaceName': startPlaceName,
         'visibility': visibility,
+        // Backend TravelMode value; omitted only by old callers, in
+        // which case the server default applies.
+        'mode': ?mode,
       },
     );
     final id = serverTripIdFrom(created);

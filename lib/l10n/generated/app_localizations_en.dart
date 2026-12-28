@@ -706,6 +706,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsOfflineNote => 'Showing totals from this device. Connect to sync with the server.';
 
   @override
+  String get tripSettingsTitle => 'Trip settings';
+
+  @override
+  String get tripTitleHint => 'Leave empty to use the default title';
+
+  @override
+  String get tripActivityLabel => 'Transport type';
+
+  @override
+  String get liveShareLabel => 'Live share';
+
+  @override
+  String get liveShareHint => 'Share your live location during this trip';
+
+  @override
+  String get liveShareSignIn => 'Sign in to use live share.';
+
+  @override
+  String get liveShareFailed => 'Live share could not start. Your trip has started.';
+
+  @override
+  String get statsByTransportTitle => 'By transport type';
+
+  @override
+  String statsPlacesCount(int count) {
+    return '$count places';
+  }
+
+  @override
+  String statsTripsCount(int count) {
+    return '$count trips';
+  }
+
+  @override
   String get clipPostedNotice => 'Posted to Clips';
 
   @override

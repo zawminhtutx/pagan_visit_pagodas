@@ -706,6 +706,40 @@ class AppLocalizationsMy extends AppLocalizations {
   String get statsOfflineNote => 'ဒီဖုန်းထဲက စုစုပေါင်းကို ပြထားသည်။ Server နှင့် ချိတ်ဆက်ရန် အင်တာနက် ဖွင့်ပါ။';
 
   @override
+  String get tripSettingsTitle => 'ခရီး ဆက်တင်';
+
+  @override
+  String get tripTitleHint => 'မဖြည့်လျှင် ပုံမှန်အမည် သုံးမည်';
+
+  @override
+  String get tripActivityLabel => 'သွားလာမည့် ယာဉ်';
+
+  @override
+  String get liveShareLabel => 'Live မျှဝေမည်';
+
+  @override
+  String get liveShareHint => 'ခရီးအတွင်း လက်ရှိနေရာကို တိုက်ရိုက် မျှဝေမည်';
+
+  @override
+  String get liveShareSignIn => 'Live မျှဝေရန် အကောင့်ဝင်ပါ။';
+
+  @override
+  String get liveShareFailed => 'Live မျှဝေမှု မစတင်နိုင်ပါ။ ခရီးတော့ စတင်ပြီးပါပြီ။';
+
+  @override
+  String get statsByTransportTitle => 'ယာဉ်အမျိုးအစားအလိုက်';
+
+  @override
+  String statsPlacesCount(int count) {
+    return 'နေရာ $count ခု';
+  }
+
+  @override
+  String statsTripsCount(int count) {
+    return 'ခရီး $count ကြိမ်';
+  }
+
+  @override
   String get clipPostedNotice => 'Clips မှာ တင်ထားပြီ';
 
   @override

@@ -117,10 +117,15 @@ class FreeTripService {
     LatLng? startPoint,
     String startPlaceName = '',
     String visibility = 'PRIVATE',
+    TransportMode? mode,
   }) async {
+    final chosenMode = mode ?? AppSettings.instance.lastMode;
+    if (mode != null) {
+      await AppSettings.instance.setLastMode(mode);
+    }
     final log = await store.startHereTrip(
       title: title,
-      mode: AppSettings.instance.lastMode,
+      mode: chosenMode,
       startPoint: startPoint,
       startPlaceName: startPlaceName,
       visibility: visibility,
@@ -224,6 +229,7 @@ class FreeTripService {
         startLng: log.startLongitude,
         startPlaceName: log.startPlaceName,
         visibility: log.visibility,
+        mode: log.mode.apiValue,
       );
       return _storeSyncResult(
         store,
@@ -324,6 +330,7 @@ class FreeTripService {
       startLng: log.startLongitude,
       startPlaceName: log.startPlaceName,
       visibility: log.visibility,
+      mode: log.mode.apiValue,
     );
     await _storeSyncResult(store, log.id, serverTripId: serverId);
     return serverId;

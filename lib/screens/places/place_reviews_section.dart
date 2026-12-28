@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
+import 'package:bagan_pilgrimage/widgets/post_time.dart';
 
 /// နေရာပို့စ် / review section on a shared place: why it is worth visiting,
 /// photos, likes and comments. Reviews live on the backend SharedPlace, so
@@ -203,9 +204,15 @@ class _ReviewCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    review.authorName,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        review.authorName,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      PostTimeText(review.createdAt),
+                    ],
                   ),
                 ),
                 if (review.rating != null)
@@ -557,7 +564,14 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                           comment.authorName,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
-                        subtitle: Text(comment.text),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(comment.text),
+                            const SizedBox(height: 2),
+                            PostTimeText(comment.createdAt, compact: true),
+                          ],
+                        ),
                         trailing:
                             comment.authorId ==
                                 AppSettings.instance.authUserId

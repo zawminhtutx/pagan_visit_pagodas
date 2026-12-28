@@ -879,6 +879,18 @@ class ApiClient {
     return [for (final item in items) TravelPost.fromServerTrip(item)];
   }
 
+  /// One server trip/post by id (notification tap opens the post).
+  Future<TravelPost> tripPostById(String tripId) async {
+    final decoded = await _send('GET', '/trips/$tripId');
+    final body = decoded['trip'] is Map
+        ? Map<String, dynamic>.from(decoded['trip'] as Map)
+        : decoded;
+    if ((body['id']?.toString() ?? '').isEmpty) {
+      throw ApiException('Post ကို ရှာမတွေ့ပါ။');
+    }
+    return TravelPost.fromServerTrip(body);
+  }
+
   Future<void> likeTrip(String tripId) async {
     await _send('POST', '/trips/$tripId/like');
   }

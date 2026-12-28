@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/social/friends_page.dart';
+import 'package:bagan_pilgrimage/screens/social/post_detail_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/post_time.dart';
 
@@ -81,6 +82,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   List<AppNotification> _items = const [];
   bool _loading = true;
   String _error = '';
+  final Set<String> _busyRequests = {};
 
   @override
   void initState() {
@@ -161,6 +163,22 @@ class _NotificationsPageState extends State<NotificationsPage> {
       ).push(MaterialPageRoute(builder: (_) => const FriendsPage()));
       return;
     }
+    // Like/comment (and any trip) notice opens the post itself.
+    if (item.tripId.isNotEmpty) {
+      try {
+        final post = await ApiClient.instance.tripPostById(item.tripId);
+        if (!mounted) return;
+        await Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => PostDetailPage(post: post)));
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ဤ post ကို ဖွင့်၍ မရတော့ပါ။')),
+        );
+      }
+      return;
+    }
     var place = item.place;
     if (place == null && item.placeId.isNotEmpty) {
       try {
@@ -183,6 +201,61 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
   }
 
+
+  void _replace(AppNotification next) {
+    setState(() {
+      _items = [
+        for (final row in _items)
+          if (row.id == next.id) next else row,
+      ];
+    });
+  }
+
+  Future<void> _acceptRequest(AppNotification item) async {
+    if (_busyRequests.contains(item.id)) return;
+    setState(() => _busyRequests.add(item.id));
+    try {
+      await ApiClient.instance.acceptFriendRequest(item.friendRequestId);
+      await _markRead(item);
+      // Facebook style: request actions disappear, notice now reads
+      // "you are now friends".
+      _replace(
+        item.copyWith(isRead: true, friendRequestStatus: 'accepted'),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+      _load();
+    } finally {
+      if (mounted) setState(() => _busyRequests.remove(item.id));
+    }
+  }
+
+  Future<void> _declineRequest(AppNotification item) async {
+    if (_busyRequests.contains(item.id)) return;
+    setState(() => _busyRequests.add(item.id));
+    try {
+      await ApiClient.instance.declineFriendRequest(item.friendRequestId);
+      await _markRead(item);
+      _replace(
+        item.copyWith(isRead: true, friendRequestStatus: 'declined'),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+      _load();
+    } finally {
+      if (mounted) setState(() => _busyRequests.remove(item.id));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -271,8 +344,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                   ),
                           ),
                           title: Text(
-                            item.message.isNotEmpty
-                                ? item.message
+                            item.displayMessage.isNotEmpty
+                                ? item.displayMessage
                                 : placeName.isNotEmpty
                                 ? '“$placeName” နေရာကို မျှဝေထားပါတယ်'
                                 : 'အသိပေးချက်',
@@ -287,6 +360,29 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             children: [
                               if (placeName.isNotEmpty) Text(placeName),
                               PostTimeText(item.createdAt, compact: true),
+                              if (item.showFriendRequestActions)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Row(
+                                    children: [
+                                      FilledButton(
+                                        onPressed:
+                                            _busyRequests.contains(item.id)
+                                            ? null
+                                            : () => _acceptRequest(item),
+                                        child: const Text('လက်ခံမည်'),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      OutlinedButton(
+                                        onPressed:
+                                            _busyRequests.contains(item.id)
+                                            ? null
+                                            : () => _declineRequest(item),
+                                        child: const Text('ငြင်းမည်'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                             ],
                           ),
                           trailing: item.isRead

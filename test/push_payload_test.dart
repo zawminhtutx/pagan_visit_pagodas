@@ -33,10 +33,14 @@ void main() {
       expect(payload.placeId, 'place-9');
     });
 
-    test('trip activity and unknown types land on notifications', () {
+    test('like/comment opens the post, unknown lands on notifications', () {
       expect(
-        PushPayload.fromData({'type': 'TRIP_COMMENT', 'tripId': 't-1'}).route,
-        PushRouteKind.notifications,
+        PushPayload.fromData({'type': 'TRIP_COMMENTED', 'tripId': 't-1'}).route,
+        PushRouteKind.post,
+      );
+      expect(
+        PushPayload.fromData({'type': 'TRIP_LIKED', 'postId': 't-2'}).route,
+        PushRouteKind.post,
       );
       expect(
         PushPayload.fromData({'type': 'SOMETHING_NEW'}).route,

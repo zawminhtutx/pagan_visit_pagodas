@@ -11,6 +11,7 @@ import 'package:bagan_pilgrimage/models/push_payload.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/social/friends_page.dart';
 import 'package:bagan_pilgrimage/screens/social/notifications_page.dart';
+import 'package:bagan_pilgrimage/screens/social/post_detail_page.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
@@ -320,6 +321,17 @@ class PushNotifications {
           );
           await navigator.push(
             MaterialPageRoute(builder: (_) => PlaceDetailPage(place: place)),
+          );
+        } catch (_) {
+          await navigator.push(
+            MaterialPageRoute(builder: (_) => const NotificationsPage()),
+          );
+        }
+      case PushRouteKind.post:
+        try {
+          final post = await ApiClient.instance.tripPostById(payload.tripId);
+          await navigator.push(
+            MaterialPageRoute(builder: (_) => PostDetailPage(post: post)),
           );
         } catch (_) {
           await navigator.push(

@@ -46,11 +46,14 @@ class _ComposePostPageState extends State<ComposePostPage> {
   List<PostPathPoint> _path = const [];
 
   bool get _editing => widget.existing != null;
+  // Posts only come from a finished trip (or editing an existing
+  // post): a caption/media/place alone can no longer be posted.
   bool get _canPost =>
-      _caption.text.trim().isNotEmpty ||
-      _media.isNotEmpty ||
-      _route != null ||
-      _previewPath.isNotEmpty;
+      (_editing || _log != null) &&
+      (_caption.text.trim().isNotEmpty ||
+          _media.isNotEmpty ||
+          _route != null ||
+          _previewPath.isNotEmpty);
 
   @override
   void initState() {
@@ -391,90 +394,6 @@ class _ComposePostPageState extends State<ComposePostPage> {
     cityId: TripSession.city.id,
   );
 
-  List<Pagoda> get _sharePlaces {
-    return Pagoda.mergeUnique([
-      ...widget.data.places,
-      ..._app
-          .journeyFor(TripSession.city.id)
-          .customPlaces
-          .map(Pagoda.fromLocalJson),
-      ..._community,
-      if (_place != null) _place!,
-    ]);
-  }
-
-  Future<void> _pickPlace() async {
-    final places = _sharePlaces;
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.7,
-          child: ListView(
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: Text(
-                  'လည်ပတ်ကောင်းတဲ့ နေရာ ထည့်မည်',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-              ),
-              if (_route != null && _log == null)
-                ListTile(
-                  leading: const Icon(Icons.close),
-                  title: const Text('နေရာ ဖြုတ်မည်'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    setState(() {
-                      _log = null;
-                      _place = null;
-                      _route = null;
-                      _path = const [];
-                    });
-                  },
-                ),
-              if (places.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    'ဤမြို့တွင် နေရာမရှိသေးပါ။ လေ့လာရန်တွင် နေရာထည့်ပြီးမှ မျှဝေပါ။',
-                    textAlign: TextAlign.center,
-                  ),
-                )
-              else
-                for (final place in places)
-                  ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: place.kind.color.withValues(alpha: 0.18),
-                      child: Icon(place.kind.icon, color: place.kind.color),
-                    ),
-                    title: Text(place.mmName),
-                    subtitle: Text(
-                      [
-                        place.kind.label,
-                        place.engName,
-                      ].where((text) => text.isNotEmpty).join('  •  '),
-                    ),
-                    selected: _route?.placeIds.contains(place.id) ?? false,
-                    onTap: () {
-                      Navigator.pop(context);
-                      setState(() {
-                        _log = null;
-                        _place = place;
-                        _route = _routeFromPlace(place);
-                        _path = _pathFromPlace(place);
-                      });
-                    },
-                  ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   /// Tapping Trip opens the recommended trip/route picker: all
   /// catalog routes across cities plus the user's finished trips,
   /// with search by name/city (many routes possible).
@@ -545,12 +464,6 @@ class _ComposePostPageState extends State<ComposePostPage> {
                   Wrap(
                     spacing: 8,
                     children: [
-                      ChoiceChip(
-                        avatar: const Icon(Icons.edit_outlined, size: 18),
-                        label: const Text('Post'),
-                        selected: true,
-                        onSelected: (_) {},
-                      ),
                       ChoiceChip(
                         avatar: const Icon(Icons.videocam_outlined, size: 18),
                         label: const Text('Video'),
@@ -638,7 +551,7 @@ class _ComposePostPageState extends State<ComposePostPage> {
                   textCapitalization: TextCapitalization.sentences,
                   style: const TextStyle(fontSize: 20, height: 1.35),
                   decoration: InputDecoration(
-                    hintText: 'ဒီနေရာ ဘာကြောင့် သွားသင့်လဲ၊ $name?',
+                    hintText: 'ဒီခရီးအကြောင်း ရေးပါ၊ $name?',
                     hintStyle: const TextStyle(
                       fontSize: 20,
                       color: Color(0xFF8A8D91),
@@ -698,12 +611,6 @@ class _ComposePostPageState extends State<ComposePostPage> {
                       color: const Color(0xFFF02849),
                       onPressed: _busy ? null : _addVideo,
                       icon: const Icon(Icons.videocam_outlined),
-                    ),
-                    IconButton(
-                      tooltip: 'နေရာ',
-                      color: const Color(0xFF1A73E8),
-                      onPressed: _busy || _editing ? null : _pickPlace,
-                      icon: const Icon(Icons.place_outlined),
                     ),
                     IconButton(
                       tooltip: 'ခရီးစဉ်',

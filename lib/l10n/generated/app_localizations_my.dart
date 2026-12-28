@@ -127,7 +127,8 @@ class AppLocalizationsMy extends AppLocalizations {
   String get offlineSavedPosts => 'Offline  •  သိမ်းထားသော ပို့စ်များကို ပြနေသည်';
 
   @override
-  String get emptyFeed => 'လည်ပတ်ကောင်းတဲ့ နေရာတွေကို မျှဝေပါ။\nဘုရား၊ စားသောက်ဆိုင်၊ ရှုခင်း၊ ကစားကွင်း စသဖြင့် မြို့တွင်း နေရာများကို အားလုံး သို့မဟုတ် သူငယ်ချင်းများနှင့် မျှဝေနိုင်သည်။';
+  String get emptyFeed => 'ခရီးစဉ် ပြီးဆုံးရင် ပို့စ် ဒီမှာ ပေါ်လာမယ်။
+ခရီးစဉ် စတင်ပြီး finish လုပ်လိုက်ပါ။';
 
   @override
   String get post => 'ပို့စ်';
@@ -408,7 +409,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get travelPosts => 'ခရီးပို့စ်';
 
   @override
-  String get emptySocialFeed => 'လည်ပတ်ကောင်းတဲ့ နေရာတွေကို မျှဝေပါ။ ဘုရား၊ စားသောက်ဆိုင်၊ ရှုခင်း၊ ကစားကွင်း စသဖြင့် အားလုံး သို့မဟုတ် သူငယ်ချင်းများနှင့် မျှဝေနိုင်သည်။';
+  String get emptySocialFeed => 'ခရီးစဉ် ပြီးဆုံးရင် ပို့စ် ဒီမှာ ပေါ်လာမယ်။';
 
   @override
   String get pickTravelCountry => 'ခရီးသွားနိုင်ငံ ရွေးရန်';

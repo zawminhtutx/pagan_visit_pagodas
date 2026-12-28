@@ -180,18 +180,6 @@ class _SocialHubPageState extends State<SocialHubPage> {
                       },
                     ),
             ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final created = await Navigator.of(context).push<TravelPost>(
-            MaterialPageRoute(
-              builder: (_) => ComposePostPage(data: widget.data),
-            ),
-          );
-          if (created != null && mounted) _refresh();
-        },
-        icon: const Icon(Icons.edit_outlined),
-        label: Text(context.l10n.post),
-      ),
     );
   }
 }

@@ -71,7 +71,8 @@
   "commentServerOnly": "Only server posts can be commented on.",
   "deletePostTitle": "Delete this post?",
   "offlineSavedPosts": "Offline  •  Showing saved posts",
-  "emptyFeed": "Share great places to visit.\nShare places around the city — pagodas, restaurants, viewpoints, playgrounds and more — with everyone or with friends.",
+  "emptyFeed": "Trip posts will appear here.
+Start a trip and finish it to share your journey.",
   "post": "Post",
   "shareGreatPlace": "Share a great place to visit",
   "searchByPlaceName": "Search by place name",
@@ -221,7 +222,7 @@
   "logOutConfirmMessage": "This account will be removed from this phone. You can sign in again anytime.",
   "logOutAllConfirmMessage": "All saved accounts will be removed from this phone. You can sign in again anytime.",
   "travelPosts": "Travel posts",
-  "emptySocialFeed": "Share great places to visit. Share pagodas, restaurants, viewpoints, playgrounds and more with everyone or with friends.",
+  "emptySocialFeed": "Trip posts will appear here once a trip is finished.",
   "pickTravelCountry": "Pick a travel country",
   "cityCount": "{count} cities",
   "@cityCount": {

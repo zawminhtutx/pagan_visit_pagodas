@@ -11,6 +11,7 @@ import 'package:bagan_pilgrimage/models/country_catalog.dart';
 import 'package:bagan_pilgrimage/models/trip_city.dart';
 import 'package:bagan_pilgrimage/models/ybs.dart';
 import 'package:bagan_pilgrimage/models/recommended_place.dart';
+import 'package:bagan_pilgrimage/models/community.dart';
 import 'package:bagan_pilgrimage/models/place_duplicate.dart';
 import 'package:bagan_pilgrimage/models/place_review.dart';
 import 'package:bagan_pilgrimage/models/place_state.dart';
@@ -566,6 +567,119 @@ class ApiClient {
     final place = RecommendedPlace.fromResponse(raw);
     if (place == null) throw ApiException('Recommended place not found');
     return place;
+  // Community corrections / ratings / comments / recommendations.
+  // Login required (any logged-in user). Callers fail soft with empty
+  // states while the backend endpoints roll out.
+  String _communityQuery(String targetType, String targetId) =>
+      'targetType=${Uri.encodeQueryComponent(targetType)}'
+      '&targetId=${Uri.encodeQueryComponent(targetId)}';
+
+  Future<RatingSummary> communityRating(
+    String targetType,
+    String targetId,
+  ) async {
+    final decoded = await _send(
+      'GET',
+      '/ratings?${_communityQuery(targetType, targetId)}',
+    );
+    return RatingSummary.fromJson(decoded);
+  }
+
+  Future<RatingSummary> rateCommunityTarget(
+    String targetType,
+    String targetId,
+    int stars,
+  ) async {
+    final decoded = await _send(
+      'PUT',
+      '/ratings',
+      body: {'targetType': targetType, 'targetId': targetId, 'stars': stars},
+    );
+    return RatingSummary.fromJson(decoded);
+  }
+
+  Future<List<CommunityComment>> communityComments(
+    String targetType,
+    String targetId,
+  ) async {
+    final raw = await _request(
+      'GET',
+      '/comments?${_communityQuery(targetType, targetId)}',
+    );
+    return [
+      for (final item in communityListFrom(raw, const ['comments']))
+        CommunityComment.fromJson(item, myUserId: _settings.authUserId),
+    ];
+  }
+
+  Future<CommunityComment> addCommunityComment(
+    String targetType,
+    String targetId,
+    String text,
+  ) async {
+    final decoded = await _send(
+      'POST',
+      '/comments',
+      body: {'targetType': targetType, 'targetId': targetId, 'text': text},
+    );
+    final body = decoded['comment'] is Map
+        ? Map<String, dynamic>.from(decoded['comment'] as Map)
+        : decoded;
+    return CommunityComment.fromJson(body, myUserId: _settings.authUserId);
+  }
+
+  Future<void> deleteCommunityComment(String commentId) async {
+    await _send(
+      'DELETE',
+      '/comments/${Uri.encodeComponent(commentId)}',
+    );
+  }
+
+  Future<List<UserRecommendation>> communityRecommendations(
+    String targetType,
+    String targetId,
+  ) async {
+    final raw = await _request(
+      'GET',
+      '/recommendations?${_communityQuery(targetType, targetId)}',
+    );
+    return [
+      for (final item in communityListFrom(raw, const ['recommendations']))
+        UserRecommendation.fromJson(item),
+    ];
+  }
+
+  /// Propose a correction to a recommended place/city or a YBS route.
+  /// The admin approves it on the backend; only then does it become
+  /// the official data.
+  Future<CorrectionProposal> proposeCorrection({
+    required String targetType,
+    required String targetId,
+    required Map<String, dynamic> changes,
+    required String reason,
+  }) async {
+    final decoded = await _send(
+      'POST',
+      '/corrections',
+      body: {
+        'targetType': targetType,
+        'targetId': targetId,
+        'changes': changes,
+        'reason': reason,
+      },
+    );
+    final body = decoded['correction'] is Map
+        ? Map<String, dynamic>.from(decoded['correction'] as Map)
+        : decoded;
+    return CorrectionProposal.fromJson(body);
+  }
+
+  Future<List<CorrectionProposal>> myCorrections() async {
+    final raw = await _request('GET', '/me/corrections');
+    return [
+      for (final item in communityListFrom(raw, const ['corrections']))
+        CorrectionProposal.fromJson(item),
+    ];
   }
 
   Future<List<TravelPost>> publicFeed() async {

@@ -23,3 +23,4 @@ export 'place_state.dart';
 export 'place_duplicate.dart';
 export 'ybs.dart';
 export 'recommended_place.dart';
+export 'community.dart';

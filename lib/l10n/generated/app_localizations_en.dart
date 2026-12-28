@@ -907,4 +907,114 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storyTrimFailed => 'Could not trim this video. Adjust the range and tap Share to try again.';
+  String get communityTitle => 'Community';
+
+  @override
+  String get communityLoginHint => 'Log in to rate, comment and suggest corrections.';
+
+  @override
+  String get communityRatingTitle => 'Rating';
+
+  @override
+  String get communityNoRatings => 'No ratings yet. Be the first to rate.';
+
+  @override
+  String communityRatingCount(String count) {
+    return '$count ratings';
+  }
+
+  @override
+  String get communityTapToRate => 'Tap a star to rate.';
+
+  @override
+  String communityMyRating(String stars) {
+    return 'Your rating: $stars stars';
+  }
+
+  @override
+  String get communityRecommendationsTitle => 'User recommendations';
+
+  @override
+  String get communityNoRecommendations => 'No user recommendations yet.';
+
+  @override
+  String get communityCommentsTitle => 'Comments';
+
+  @override
+  String get communityNoComments => 'No comments yet. Write the first one.';
+
+  @override
+  String get communityCommentHint => 'Write a comment…';
+
+  @override
+  String get communityUnavailable => 'Not available yet. Please try again later.';
+
+  @override
+  String get communitySuggestCorrection => 'Suggest a correction';
+
+  @override
+  String get communitySuggestCityCorrection => 'Suggest a city correction';
+
+  @override
+  String get communityCorrectionHint => 'An admin reviews every suggestion. It becomes official only after approval.';
+
+  @override
+  String get communityFieldName => 'Name';
+
+  @override
+  String get communityFieldEngName => 'English name';
+
+  @override
+  String get communityFieldDescription => 'Description';
+
+  @override
+  String get communityFieldLocationNote => 'Location note';
+
+  @override
+  String get communityFieldFrom => 'From';
+
+  @override
+  String get communityFieldTo => 'To';
+
+  @override
+  String get communityFieldStopsNote => 'Stops note';
+
+  @override
+  String get communityFieldReason => 'Reason for the correction';
+
+  @override
+  String get communityCorrectionNeedChange => 'Change at least one field and give a reason.';
+
+  @override
+  String get communityCorrectionSent => 'Suggestion sent. Thank you — an admin will review it.';
+
+  @override
+  String get communityMyProposals => 'My correction suggestions';
+
+  @override
+  String get communityMyProposalsSubtitle => 'Suggestions you sent to the admin';
+
+  @override
+  String get communityNoProposals => 'You have not suggested any corrections yet.';
+
+  @override
+  String get communityStatusPending => 'Pending review';
+
+  @override
+  String get communityStatusApproved => 'Approved';
+
+  @override
+  String get communityStatusRejected => 'Rejected';
+
+  @override
+  String get communityTargetPlace => 'Place';
+
+  @override
+  String get communityTargetCity => 'City';
+
+  @override
+  String get communityTargetYbsRoute => 'YBS route';
+
+  @override
+  String get communityDeleteCommentTitle => 'Delete this comment?';
 }

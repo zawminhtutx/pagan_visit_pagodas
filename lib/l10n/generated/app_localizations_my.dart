@@ -907,4 +907,114 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get storyTrimFailed => 'ဗီဒီယို ဖြတ်မရပါ။ အပိုင်းကို ပြန်ညှိပြီး Share နှိပ်ကာ ထပ်စမ်းပါ။';
+  String get communityTitle => 'အသိုင်းအဝိုင်း';
+
+  @override
+  String get communityLoginHint => 'အဆင့်သတ်မှတ်ရန်၊ မှတ်ချက်ပေးရန်နှင့် အမှားပြင်ရန် အကြံပြုရန် Login ဝင်ပါ။';
+
+  @override
+  String get communityRatingTitle => 'အဆင့်သတ်မှတ်ချက်';
+
+  @override
+  String get communityNoRatings => 'အဆင့်သတ်မှတ်ချက် မရှိသေးပါ။ ပထမဆုံး သတ်မှတ်ပေးပါ။';
+
+  @override
+  String communityRatingCount(String count) {
+    return 'အဆင့်သတ်မှတ်ချက် $count ခု';
+  }
+
+  @override
+  String get communityTapToRate => 'အဆင့်သတ်မှတ်ရန် ကြယ်ကို နှိပ်ပါ။';
+
+  @override
+  String communityMyRating(String stars) {
+    return 'သင့်အဆင့်: ကြယ် $stars လုံး';
+  }
+
+  @override
+  String get communityRecommendationsTitle => 'အသုံးပြုသူများ၏ အကြံပြုချက်များ';
+
+  @override
+  String get communityNoRecommendations => 'အသုံးပြုသူအကြံပြုချက် မရှိသေးပါ။';
+
+  @override
+  String get communityCommentsTitle => 'မှတ်ချက်များ';
+
+  @override
+  String get communityNoComments => 'မှတ်ချက် မရှိသေးပါ။ ပထမဆုံး ရေးပေးပါ။';
+
+  @override
+  String get communityCommentHint => 'မှတ်ချက် ရေးပါ…';
+
+  @override
+  String get communityUnavailable => 'မရသေးပါ။ နောက်မှ ပြန်ကြိုးစားပါ။';
+
+  @override
+  String get communitySuggestCorrection => 'အမှားပြင်ရန် အကြံပြုမည်';
+
+  @override
+  String get communitySuggestCityCorrection => 'မြို့အချက်အလက် ပြင်ရန် အကြံပြုမည်';
+
+  @override
+  String get communityCorrectionHint => 'အကြံပြုချက်တိုင်းကို Admin က စစ်ဆေးပါသည်။ အတည်ပြုပြီးမှသာ တရားဝင် ဖြစ်လာပါမည်။';
+
+  @override
+  String get communityFieldName => 'အမည်';
+
+  @override
+  String get communityFieldEngName => 'အင်္ဂလိပ်အမည်';
+
+  @override
+  String get communityFieldDescription => 'ဖော်ပြချက်';
+
+  @override
+  String get communityFieldLocationNote => 'တည်နေရာမှတ်ချက်';
+
+  @override
+  String get communityFieldFrom => 'မှ';
+
+  @override
+  String get communityFieldTo => 'သို့';
+
+  @override
+  String get communityFieldStopsNote => 'မှတ်တိုင်မှတ်ချက်';
+
+  @override
+  String get communityFieldReason => 'ပြင်ဆင်ရန် အကြောင်းရင်း';
+
+  @override
+  String get communityCorrectionNeedChange => 'အနည်းဆုံး တစ်ခု ပြင်ပြီး အကြောင်းရင်း ရေးပါ။';
+
+  @override
+  String get communityCorrectionSent => 'အကြံပြုချက် ပို့ပြီးပါပြီ။ ကျေးဇူးတင်ပါသည် — Admin က စစ်ဆေးပါမည်။';
+
+  @override
+  String get communityMyProposals => 'ကျွန်ုပ်၏ ပြင်ဆင်အကြံပြုချက်များ';
+
+  @override
+  String get communityMyProposalsSubtitle => 'Admin ထံ ပို့ထားသော အကြံပြုချက်များ';
+
+  @override
+  String get communityNoProposals => 'ပြင်ဆင်အကြံပြုချက် မပို့ရသေးပါ။';
+
+  @override
+  String get communityStatusPending => 'စစ်ဆေးဆဲ';
+
+  @override
+  String get communityStatusApproved => 'အတည်ပြုပြီး';
+
+  @override
+  String get communityStatusRejected => 'ငြင်းပယ်ပြီး';
+
+  @override
+  String get communityTargetPlace => 'နေရာ';
+
+  @override
+  String get communityTargetCity => 'မြို့';
+
+  @override
+  String get communityTargetYbsRoute => 'YBS ယာဉ်လိုင်း';
+
+  @override
+  String get communityDeleteCommentTitle => 'ဤမှတ်ချက်ကို ဖျက်မလား?';
 }

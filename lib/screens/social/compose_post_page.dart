@@ -61,6 +61,12 @@ class _ComposePostPageState extends State<ComposePostPage> {
       _path = _pathFromPlace(widget.place);
     }
     final existing = widget.existing;
+    if (existing == null) {
+      // Account-settings default visibility for new posts/trips.
+      _visibility = PostVisibilityUi.fromRaw(
+        AppSettings.instance.defaultPostVisibility,
+      );
+    }
     if (existing != null) {
       _caption.text = _statusFrom(existing);
       _visibility = existing.visibility;

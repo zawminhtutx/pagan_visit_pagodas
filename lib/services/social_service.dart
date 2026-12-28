@@ -17,41 +17,77 @@ class SocialService {
   final _settings = AppSettings.instance;
 
   /// Merge the server profile with this account's cached one. The server
-  /// wins for every field; a locally picked photo file is only preferred
-  /// when the server profile actually belongs to an established account.
-  /// A brand-new account has an empty server profile, and carrying the
-  /// cached photo over then is exactly how a different email's sign-up
-  /// ended up showing the previous account's profile picture.
+  /// wins for every field, photos included: when the server has a
+  /// profile/cover photo it is shown, so switching Gmail accounts shows
+  /// that account's photos. A locally picked photo is only kept when
+  /// the server has none yet (picked offline, not uploaded) AND the
+  /// file belongs to this account ([userId] per-account filename).
+  /// Legacy shared files and other accounts' files never carry over —
+  /// preferring any existing local file over the server photo is how a
+  /// switched account kept showing the previous account's pictures,
+  /// and a name-only server profile (Google sign-up) is not "empty",
+  /// so the old empty-profile guard did not stop it.
   static UserProfileData mergeRemoteProfile({
     required UserProfileData local,
     required UserProfileData remote,
+    String userId = '',
   }) {
-    if (remote.isEmpty) return remote;
+    String photo(String localUrl, String remoteUrl, {required bool cover}) {
+      if (remoteUrl.isNotEmpty) return remoteUrl;
+      if (ProfilePhoto.isOwnedBy(localUrl, userId, cover: cover)) {
+        return ProfilePhoto.preferLocalFile(localUrl, remoteUrl);
+      }
+      return '';
+    }
+
     return remote.copyWith(
-      avatarUrl: ProfilePhoto.preferLocalFile(
-        local.avatarUrl,
-        remote.avatarUrl,
-      ),
-      coverUrl: ProfilePhoto.preferLocalFile(local.coverUrl, remote.coverUrl),
+      avatarUrl: photo(local.avatarUrl, remote.avatarUrl, cover: false),
+      coverUrl: photo(local.coverUrl, remote.coverUrl, cover: true),
     );
   }
 
   Future<UserProfileData> loadProfile() async {
+    final accountKey = _settings.accountKey;
     final local = (await JourneyStore.loadApp()).profile;
     if (!_settings.isLoggedIn) return local;
     try {
       final remote = await _api.getProfile();
-      final merged = mergeRemoteProfile(local: local, remote: remote);
-      await JourneyStore.saveProfile(merged);
-      if (merged.displayName.trim().isNotEmpty) {
-        await _settings.setSession(
-          token: _settings.authToken,
-          email: _settings.authEmail,
-          name: merged.displayName,
-        );
+      // Account switched while the fetch was in flight: this profile
+      // belongs to the previous account. Never save it into (or show
+      // it for) the new account; return the new account's cache and
+      // let its own load refetch from the server.
+      if (_settings.accountKey != accountKey) {
+        return (await JourneyStore.loadApp()).profile;
       }
+      final merged = mergeRemoteProfile(
+        local: local,
+        remote: remote,
+        userId: accountKey,
+      );
+      await JourneyStore.saveProfile(merged);
+      // Drop cached images for photos that changed with the account.
+      if (merged.avatarUrl != local.avatarUrl) {
+        await ProfilePhoto.evict(local.avatarUrl);
+      }
+      if (merged.coverUrl != local.coverUrl) {
+        await ProfilePhoto.evict(local.coverUrl);
+      }
+      await _settings.setSession(
+        token: _settings.authToken,
+        email: _settings.authEmail,
+        name: merged.displayName.trim().isNotEmpty
+            ? merged.displayName
+            : _settings.authName,
+        avatarUrl: merged.avatarUrl,
+        replaceAvatar: true,
+      );
       return merged;
     } catch (_) {
+      // Offline: this account's own cache only. If the account changed
+      // mid-fetch, the cache above is the previous account's.
+      if (_settings.accountKey != accountKey) {
+        return (await JourneyStore.loadApp()).profile;
+      }
       return local;
     }
   }

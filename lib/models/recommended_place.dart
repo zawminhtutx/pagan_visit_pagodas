@@ -489,21 +489,27 @@ String resolveRecommendedCityId(
 
 /// Local city + text filter over the full recommended dataset, so city
 /// chips and the Explore search box respond instantly and keep working
-/// offline from cache. An empty [cityId] (All) spans every country —
-/// Myanmar, Thailand and Czechia; a city id (dataset `city-bangkok` or
-/// catalog `bangkok`) keeps only that city's places. Text matches
+/// offline from cache. A non-empty [countryId] scopes everything to
+/// that country: changing country in Explore shows only that
+/// country's places, and All (empty [cityId]) means all cities of
+/// that country — never unrelated countries. A city id (dataset
+/// `city-bangkok` or catalog `bangkok`) keeps only that city's
+/// places. Text matches
 /// names, city/region/country names, kind and the descriptive fields
 /// in both languages.
 List<RecommendedPlace> filterRecommendedPlaces(
   List<RecommendedPlace> places, {
   String cityId = '',
+  String countryId = '',
   String query = '',
   Map<String, RecommendedCity> citiesById = const {},
 }) {
   final normalized = query.trim().toLowerCase();
+  final country = countryId.trim().toLowerCase();
   return [
     for (final place in places)
-      if ((cityId.isEmpty ||
+      if ((country.isEmpty || place.countryId == country) &&
+          (cityId.isEmpty ||
               place.cityId == cityId ||
               place.cityId == 'city-$cityId' ||
               place.catalogCityId == cityId ||

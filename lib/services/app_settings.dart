@@ -157,6 +157,18 @@ class AppSettings extends ChangeNotifier {
 
   bool get isLoggedIn => authToken.isNotEmpty;
 
+  /// Stable per-account key for on-device data/photos. The server user
+  /// id is preferred; when a session has no id (older/Google sessions
+  /// whose token carries none), the email keys the data instead of
+  /// falling back to the shared guest bucket — that fallback made every
+  /// such account share one profile file and one photo file, so
+  /// switching Gmail kept showing the previous account's photos.
+  String get accountKey {
+    if (!isLoggedIn) return '';
+    if (authUserId.isNotEmpty) return authUserId;
+    return authEmail.trim().toLowerCase();
+  }
+
   String get authProvider => _prefs?.getString(_providerKey) ?? '';
 
   /// Who last wrote the on-device journey/profile data: a user id, '' for
@@ -281,6 +293,7 @@ class AppSettings extends ChangeNotifier {
     String? provider,
     String? userId,
     String avatarUrl = '',
+    bool replaceAvatar = false,
   }) async {
     // A different token/email means a different account is signing in
     // (sign-up, sign-in or account switch). The previous account's user
@@ -309,7 +322,7 @@ class AppSettings extends ChangeNotifier {
         await _prefs?.remove(_userIdKey);
       }
     }
-    await _rememberCurrent(avatarUrl: avatarUrl);
+    await _rememberCurrent(avatarUrl: avatarUrl, replaceAvatar: replaceAvatar);
     notifyListeners();
   }
 
@@ -329,8 +342,10 @@ class AppSettings extends ChangeNotifier {
     );
   }
 
-  Future<void> rememberAccount({String avatarUrl = ''}) =>
-      _rememberCurrent(avatarUrl: avatarUrl);
+  Future<void> rememberAccount({
+    String avatarUrl = '',
+    bool replaceAvatar = false,
+  }) => _rememberCurrent(avatarUrl: avatarUrl, replaceAvatar: replaceAvatar);
 
   Future<void> clearSession({bool forgetCurrent = false}) async {
     if (forgetCurrent) {
@@ -355,12 +370,18 @@ class AppSettings extends ChangeNotifier {
     await clearSession();
   }
 
-  Future<void> _rememberCurrent({String avatarUrl = ''}) async {
+  Future<void> _rememberCurrent({
+    String avatarUrl = '',
+    bool replaceAvatar = false,
+  }) async {
     if (authToken.isEmpty) return;
     final id = authUserId;
     final email = authEmail;
     var photo = avatarUrl;
-    if (photo.isEmpty) {
+    // replaceAvatar: the caller refetched the profile from the server,
+    // so an empty avatar really means this account has none — do not
+    // resurrect the stale saved photo in the account switcher.
+    if (photo.isEmpty && !replaceAvatar) {
       for (final account in savedAccounts) {
         if (_sameAccount(account, userId: id, email: email)) {
           photo = account.avatarUrl;

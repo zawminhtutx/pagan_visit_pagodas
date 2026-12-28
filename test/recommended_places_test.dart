@@ -461,7 +461,26 @@ void main() {
         filterRecommendedPlaces(allPlaces, cityId: 'city-yangon').single.id,
         'p1',
       );
-      // All (no city): every country.
+      // All (no city) within a selected country: only that country.
+      expect(
+        filterRecommendedPlaces(allPlaces, countryId: 'thailand')
+            .map((p) => p.id),
+        ['th1'],
+      );
+      expect(
+        filterRecommendedPlaces(allPlaces, countryId: 'myanmar')
+            .map((p) => p.id),
+        ['p1'],
+      );
+      expect(
+        filterRecommendedPlaces(
+          allPlaces,
+          countryId: 'thailand',
+          cityId: 'city-yangon',
+        ),
+        isEmpty,
+      );
+      // No country selected: every country.
       expect(filterRecommendedPlaces(allPlaces), hasLength(3));
       expect(
         filterRecommendedPlaces(allPlaces).map((p) => p.countryId),

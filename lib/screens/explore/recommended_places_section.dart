@@ -21,11 +21,11 @@ import 'package:bagan_pilgrimage/theme/brand.dart';
 /// want-to-go / visited marks keep working).
 ///
 /// The recommended-city select box defaults to the app's selected city
-/// ([selectedCityId]): a selected city shows only its places, and only
-/// with no city selected (or All picked in the select box) are all
-/// places shown — across Myanmar, Thailand and Czechia. Non-Myanmar
-/// cities carry their country in the select-box label, and the
-/// selected city's country ([selectedCountryId]) lists first. Search
+/// ([selectedCityId]): a selected city shows only its places. The
+/// whole section is scoped to the selected country
+/// ([selectedCountryId]): changing country shows only that country's
+/// cities in the select box and only its places, and All means all
+/// cities of that country — unrelated countries never appear. Search
 /// text, the visit-state tab and the kind filter from Explore apply
 /// on top.
 ///
@@ -56,10 +56,8 @@ class RecommendedPlacesSection extends StatefulWidget {
   final String selectedCityId;
   final String selectedCityLabel;
 
-  /// Country of the app's selected city (`myanmar` / `thailand` /
-  /// `czechia`, '' when none). Only orders the select-box options and
-  /// disambiguates city resolution — All still shows every country,
-  /// and a Myanmar selection keeps the previous behaviour.
+  /// Selected country (`myanmar` / `thailand` / `czechia`, '' when
+  /// none). Scopes the select box and the cards to this country only.
   final String selectedCountryId;
 
   /// Catalog + custom + community places for the selected city,
@@ -117,7 +115,8 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
     super.didUpdateWidget(oldWidget);
     // Selected city changed: the filter follows it, so a selected city
     // shows only its places and clearing the selection shows all.
-    if (oldWidget.selectedCityId != widget.selectedCityId) {
+    if (oldWidget.selectedCityId != widget.selectedCityId ||
+        oldWidget.selectedCountryId != widget.selectedCountryId) {
       _cityId = _data == null
           ? widget.selectedCityId
           : resolveRecommendedCityId(
@@ -125,8 +124,35 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
               widget.selectedCityId,
               countryId: widget.selectedCountryId,
             );
+      // Country changed: a city from the previous country must not
+      // keep filtering (or showing) here — fall back to All cities of
+      // the new country.
+      if (!_cityInSelectedCountry(_cityId)) _cityId = '';
     }
     _reconcileAuth();
+  }
+
+  String get _countryId => widget.selectedCountryId.trim().toLowerCase();
+
+  /// Whether [cityId] belongs to the selected country. Unknown ids
+  /// (selected city with no recommended dataset entry) are kept only
+  /// when they are the app's selected city, so its empty state shows
+  /// instead of unrelated places; Bagan local cards are Myanmar.
+  bool _cityInSelectedCountry(String cityId) {
+    final country = _countryId;
+    if (country.isEmpty || cityId.isEmpty) return true;
+    final data = _data;
+    if (data != null) {
+      for (final city in data.cities) {
+        if (city.id == cityId || city.catalogCityId == cityId) {
+          return city.countryId == country;
+        }
+      }
+    }
+    if (cityId == 'bagan' || cityId == 'city-bagan') {
+      return country == 'myanmar';
+    }
+    return cityId == widget.selectedCityId;
   }
 
   /// Logout / account switch can happen on another route while Explore
@@ -168,6 +194,7 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
           _cityId,
           countryId: widget.selectedCountryId,
         );
+        if (!_cityInSelectedCountry(_cityId)) _cityId = '';
       });
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -238,6 +265,7 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
       for (final place in filterRecommendedPlaces(
         data.places,
         cityId: _cityId,
+        countryId: _countryId,
         query: widget.query,
         citiesById: data.citiesById,
       )) {
@@ -248,6 +276,9 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
     }
     for (final local in widget.localPlaces) {
       if (!_localMatchesCity(local) || !_localMatchesQuery(local)) continue;
+      // Local catalog cards follow the country scope too (BaganMap
+      // pagodas are Myanmar and must not appear under Thailand).
+      if (!_cityInSelectedCountry(local.cityId)) continue;
       // A local copy of a recommended place merges into its card,
       // keeping the catalog identity for journey marks.
       var merged = false;
@@ -297,37 +328,17 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
       (id: '', label: _isMy ? 'မြို့အားလုံး' : 'All cities'),
     ];
     if (data != null) {
-      // Selected country's cities first (Myanmar by default), then
-      // Myanmar, Thailand, Czechia, then any other country; server
-      // order is kept within a country.
-      int countryRank(String countryId) {
-        final selected = widget.selectedCountryId.trim().toLowerCase();
-        if (selected.isNotEmpty && countryId == selected) return 0;
-        return switch (countryId) {
-          'myanmar' => 1,
-          'thailand' => 2,
-          'czechia' => 3,
-          _ => 4,
-        };
-      }
-
+      // Only the selected country's cities. Listing every country
+      // (selected first) is what made unrelated countries' cities
+      // appear after changing country.
       final cities = [
         for (final city in data.cities)
-          if (city.placeCount > 0 ||
-              data.places.any((place) => place.cityId == city.id))
+          if ((_countryId.isEmpty || city.countryId == _countryId) &&
+              (city.placeCount > 0 ||
+                  data.places.any((place) => place.cityId == city.id)))
             city,
       ];
-      // Stable sort by country rank only.
-      final indexed = [
-        for (var i = 0; i < cities.length; i++) (index: i, city: cities[i]),
-      ]..sort((a, b) {
-          final byCountry = countryRank(
-            a.city.countryId,
-          ).compareTo(countryRank(b.city.countryId));
-          return byCountry != 0 ? byCountry : a.index.compareTo(b.index);
-        });
-      for (final entry in indexed) {
-        final city = entry.city;
+      for (final city in cities) {
         final count = city.placeCount > 0 ? ' (${city.placeCount})' : '';
         // Country context for non-Myanmar cities, e.g.
         // "Bangkok • Thailand (12)" / "ဘန်ကောက် • ထိုင်းနိုင်ငံ (12)".
@@ -344,12 +355,15 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
       (place) => place.cityId == 'bagan',
     );
     if (hasBaganLocal &&
+        (_countryId.isEmpty || _countryId == 'myanmar') &&
         !options.any(
           (option) => option.id == 'bagan' || option.id == 'city-bagan',
         )) {
       options.add((id: 'bagan', label: _isMy ? 'ပုဂံ' : 'Bagan'));
     }
-    if (_cityId.isNotEmpty && !options.any((option) => option.id == _cityId)) {
+    if (_cityId.isNotEmpty &&
+        _cityInSelectedCountry(_cityId) &&
+        !options.any((option) => option.id == _cityId)) {
       final selectedCountry = widget.selectedCountryId.trim().toLowerCase();
       final country =
           selectedCountry.isEmpty || selectedCountry == 'myanmar'
@@ -422,7 +436,11 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
           ),
           const SizedBox(height: 10),
           _CitySelectBox(
-            value: _cityId,
+            // Never hand the dropdown a value outside its options
+            // (e.g. previous country's city before data loads).
+            value: _cityOptions.any((option) => option.id == _cityId)
+                ? _cityId
+                : '',
             options: _cityOptions,
             label: _isMy ? 'အကြံပြုမြို့' : 'Recommended city',
             onChanged: (value) => setState(() => _cityId = value ?? ''),

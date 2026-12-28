@@ -282,20 +282,26 @@ class _ExplorePageState extends State<ExplorePage> {
         Expanded(
           child: RecommendedPlacesSection(
             query: widget.query,
-            // Default the recommended filter to the selected city; no
-            // city selected means all recommended places show.
-            selectedCityId: TripSession.hasCity ? TripSession.city.id : '',
-            selectedCityLabel: TripSession.hasCity
+            // Scope to the selected country always: changing country
+            // shows only that country's recommended cities/places.
+            // The selected city only defaults the filter when it is in
+            // that country; a stale city from the previous country
+            // falls back to All cities of the new country.
+            selectedCityId:
+                TripSession.hasCity &&
+                    TripSession.city.countryId ==
+                        AppSettings.instance.selectedCountryId
+                ? TripSession.city.id
+                : '',
+            selectedCityLabel:
+                TripSession.hasCity &&
+                    TripSession.city.countryId ==
+                        AppSettings.instance.selectedCountryId
                 ? (_isMy
                       ? TripSession.city.mmName
                       : TripSession.city.engName)
                 : '',
-            // Thailand/Czechia selections resolve to their recommended
-            // city and list that country's cities first; All still
-            // shows every country.
-            selectedCountryId: TripSession.hasCity
-                ? TripSession.city.countryId
-                : '',
+            selectedCountryId: AppSettings.instance.selectedCountryId,
             localPlaces: _localPlaces(),
             journey: _journey,
             stateFilter: _stateFilter,

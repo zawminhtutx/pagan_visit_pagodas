@@ -770,4 +770,29 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get shareCardFailed => 'Share card ဖန်တီး၍ မရပါ။ ထပ်ကြိုးစားပါ။';
+  String get recommendedPlacesTitle => 'အကြံပြုထားသော နေရာများ';
+
+  @override
+  String get recommendedPlacesSubtitle => 'မြန်မာနိုင်ငံတစ်ဝန်း ရွေးချယ်ထားသော နေရာများ';
+
+  @override
+  String get recommendedLoginPrompt => 'မြန်မာနိုင်ငံတစ်ဝန်း အကြံပြုနေရာများ ကြည့်ရန် Login ဝင်ပါ။';
+
+  @override
+  String get recommendedEmpty => 'ကိုက်ညီသော အကြံပြုနေရာ မရှိပါ။ အခြားမြို့ သို့မဟုတ် ရှာဖွေမှုကို စမ်းကြည့်ပါ။';
+
+  @override
+  String get recommendedOffline => 'Offline';
+
+  @override
+  String get recommendedLoadError => 'အကြံပြုနေရာများ မရသေးပါ။ အင်တာနက်ကို စစ်ပြီး ထပ်စမ်းကြည့်ပါ။';
+
+  @override
+  String get whyVisit => 'ဘာကြောင့် သွားသင့်သလဲ';
+
+  @override
+  String get beautyDescription => 'အလှအပ';
+
+  @override
+  String get aboutThisPlace => 'ဤနေရာအကြောင်း';
 }

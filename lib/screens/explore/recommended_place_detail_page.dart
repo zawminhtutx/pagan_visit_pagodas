@@ -1,0 +1,309 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
+import 'package:bagan_pilgrimage/models/recommended_place.dart';
+import 'package:bagan_pilgrimage/screens/routes/navigation_route_page.dart';
+import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/theme/brand.dart';
+import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
+
+/// "Recommended" badge shown on recommended cards and the detail header.
+/// Command/badge labels stay English in both locales.
+class RecommendedBadge extends StatelessWidget {
+  const RecommendedBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Brand.gold,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.star, size: 13, color: Brand.terracotta),
+          SizedBox(width: 4),
+          Text(
+            'Recommended',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Brand.terracotta,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Detail for one recommended place: names, city/region, map pin,
+/// why-visit / beauty / about sections (Burmese source text), and the
+/// same location + directions action as the existing place detail.
+///
+/// The place passed in (from the list or the offline cache) renders
+/// immediately; when logged in, `GET /recommended-places/:id` refreshes
+/// it in the background and any failure keeps the passed-in copy.
+class RecommendedPlaceDetailPage extends StatefulWidget {
+  const RecommendedPlaceDetailPage({
+    super.key,
+    required this.place,
+    this.city,
+  });
+
+  final RecommendedPlace place;
+  final RecommendedCity? city;
+
+  @override
+  State<RecommendedPlaceDetailPage> createState() =>
+      _RecommendedPlaceDetailPageState();
+}
+
+class _RecommendedPlaceDetailPageState
+    extends State<RecommendedPlaceDetailPage> {
+  late RecommendedPlace _place = widget.place;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    if (!ApiClient.instance.isLoggedIn) return;
+    try {
+      final fresh = await ApiClient.instance.recommendedPlace(_place.id);
+      if (mounted && fresh.id == _place.id) {
+        setState(() => _place = fresh);
+      }
+    } catch (_) {
+      // Offline or old backend: the list/cache copy stays on screen.
+    }
+  }
+
+  bool get _isMy => Localizations.localeOf(context).languageCode == 'my';
+
+  @override
+  Widget build(BuildContext context) {
+    final place = _place;
+    final city = widget.city;
+    final cityLine = [
+      if (city != null) city.displayName(isMy: _isMy),
+      if (city != null) city.regionName(isMy: _isMy),
+    ].where((text) => text.isNotEmpty).join('  •  ');
+    return Scaffold(
+      appBar: AppBar(title: Text(place.displayName(isMy: _isMy))),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Brand.terracotta, Color(0xFFC25E33)],
+              ),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const RecommendedBadge(),
+                const SizedBox(height: 14),
+                Text(
+                  place.displayName(isMy: _isMy),
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (place.secondaryName(isMy: _isMy).isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    place.secondaryName(isMy: _isMy),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: Brand.cream,
+                    ),
+                  ),
+                ],
+                if (cityLine.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.location_city_outlined,
+                        size: 18,
+                        color: Brand.gold,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          cityLine,
+                          style: const TextStyle(color: Brand.cream),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (place.hasLocation) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(
+                height: 220,
+                child: Stack(
+                  children: [
+                    FlutterMap(
+                      options: MapOptions(
+                        initialCenter: place.point!,
+                        initialZoom: 13,
+                      ),
+                      children: [
+                        MapBasemap.layer(satellite: false),
+                        MarkerLayer(
+                          markers: [
+                            Marker(
+                              point: place.point!,
+                              width: 44,
+                              height: 44,
+                              child: const Icon(
+                                Icons.location_on,
+                                size: 40,
+                                color: Brand.terracotta,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const Positioned(
+                      right: 6,
+                      bottom: 6,
+                      child: MapAttribution(satellite: false),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          Card(
+            child: ListTile(
+              leading: Icon(
+                place.hasLocation
+                    ? Icons.location_on_outlined
+                    : Icons.location_off_outlined,
+                color: Brand.terracotta,
+              ),
+              title: Text(context.l10n.location),
+              subtitle: Text(
+                place.hasLocation
+                    ? '${place.latitude!.toStringAsFixed(5)}, '
+                          '${place.longitude!.toStringAsFixed(5)}'
+                    : context.l10n.noLocationYet,
+              ),
+              trailing: place.hasLocation
+                  ? const Icon(Icons.directions, color: Brand.terracotta)
+                  : null,
+              onTap: place.hasLocation
+                  ? () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => NavigationRoutePage(
+                          destination: place.toPagoda(),
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+          ),
+          if (place.hasLocation) ...[
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      NavigationRoutePage(destination: place.toPagoda()),
+                ),
+              ),
+              icon: const Icon(Icons.directions_outlined),
+              label: const Text('Directions'),
+            ),
+          ],
+          if (place.whyVisit.isNotEmpty)
+            _Section(
+              icon: Icons.favorite_outline,
+              title: context.l10n.whyVisit,
+              body: place.whyVisit,
+            ),
+          if (place.beautyDescription.isNotEmpty)
+            _Section(
+              icon: Icons.auto_awesome_outlined,
+              title: context.l10n.beautyDescription,
+              body: place.beautyDescription,
+            ),
+          if (place.description.isNotEmpty)
+            _Section(
+              icon: Icons.menu_book_outlined,
+              title: context.l10n.aboutThisPlace,
+              body: place.description,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: Brand.terracotta.withValues(alpha: 0.14),
+                child: Icon(icon, size: 18, color: Brand.terracotta),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                title,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: Brand.terracotta,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            body,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(height: 1.55),
+          ),
+        ],
+      ),
+    );
+  }
+}

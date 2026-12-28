@@ -25,3 +25,4 @@ export 'trip_replay.dart';
 export 'trip_moment_sync.dart';
 export 'clips_signal.dart';
 export 'trip_summary.dart';
+export 'recommended_places.dart';

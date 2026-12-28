@@ -98,6 +98,11 @@ class GoogleAuth {
   }
 
   static Future<void> signOut({bool all = false}) async {
+    // Unregister push while the auth token still works, so this
+    // device stops receiving the signed-out account's notifications.
+    try {
+      await ApiClient.instance.unregisterDeviceToken();
+    } catch (_) {}
     try {
       await GoogleSignIn(
         serverClientId: kIsWeb ? null : webClientId,

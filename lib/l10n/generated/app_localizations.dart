@@ -1760,6 +1760,35 @@ Use “Add a city” below to add one yourself.'**
   /// In en, this message translates to:
   /// **'Search results'**
   String get friendsSearchResults;
+  /// No description provided for @{storyTrimTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Trim video'**
+  String get storyTrimTitle;
+
+  /// No description provided for @{storyTrimHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Stories can be up to 1 minute. Drag the handles to choose the part to post.'**
+  String get storyTrimHint;
+
+  /// No description provided for @{storyTrimSelected}.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} – {end} • {seconds}s selected'**
+  String storyTrimSelected(String start, String end, int seconds);
+
+  /// No description provided for @{storyTrimming}.
+  ///
+  /// In en, this message translates to:
+  /// **'Trimming…'**
+  String get storyTrimming;
+
+  /// No description provided for @{storyTrimFailed}.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not trim this video. Adjust the range and tap Share to try again.'**
+  String get storyTrimFailed;
 }
 
 
@@ -1796,4 +1825,5 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
     'that was used.',
   );
 }
+
 

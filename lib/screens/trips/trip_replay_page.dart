@@ -54,6 +54,12 @@ class _TripReplayPageState extends State<TripReplayPage> {
 
   TripMedia? _activeMoment;
   final List<TripMedia> _momentQueue = [];
+
+  /// Route position to resume from after the active/queued moments.
+  /// When one tick crosses several moments the route pauses at the
+  /// first, but must resume past the furthest queued one (the tick's
+  /// end), or the queued moments would be crossed and shown again.
+  double _resumeProgress = 0;
   Duration _momentRemaining = Duration.zero;
 
   @override
@@ -88,7 +94,8 @@ class _TripReplayPageState extends State<TripReplayPage> {
       // others crossed in the same tick queue behind it.
       setState(() {
         _progress = _timeline.progressForMoment(crossed.first);
-        _armedFrom = _progress;
+        _resumeProgress = next;
+        _armedFrom = next;
         _momentQueue.addAll(crossed.skip(1));
       });
       _showMoment(crossed.first);
@@ -122,11 +129,13 @@ class _TripReplayPageState extends State<TripReplayPage> {
     setState(() {
       _activeMoment = null;
       _momentRemaining = Duration.zero;
+      if (_resumeProgress > _progress) _progress = _resumeProgress;
       if (_progress >= 1) {
         _playing = false;
         _finished = true;
       }
     });
+    _moveCameraToMarker();
   }
 
   void _togglePlay() {
@@ -140,6 +149,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
   void _restart() {
     setState(() {
       _progress = 0;
+      _resumeProgress = 0;
       _armedFrom = -1;
       _activeMoment = null;
       _momentQueue.clear();
@@ -156,6 +166,7 @@ class _TripReplayPageState extends State<TripReplayPage> {
       // it are re-armed, so scrubbing back and playing shows them
       // again.
       _armedFrom = _progress;
+      _resumeProgress = _progress;
       _activeMoment = null;
       _momentQueue.clear();
       _finished = false;

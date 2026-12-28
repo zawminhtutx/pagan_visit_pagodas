@@ -23,3 +23,4 @@ export 'trip_media_store.dart';
 export 'video_trim.dart';
 export 'trip_replay.dart';
 export 'trip_moment_sync.dart';
+export 'clips_signal.dart';

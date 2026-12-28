@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:bagan_pilgrimage/models/transport_mode.dart';
 import 'package:bagan_pilgrimage/models/trip_log.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/clips_signal.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/live_trip_tracker.dart';
@@ -162,6 +163,9 @@ class FreeTripService {
       endLongitude: endPoint?.longitude,
       endPlaceName: endPlaceName.isEmpty ? done.endPlaceName : endPlaceName,
       syncState: _terminalSyncState(done, TripSyncState.pendingFinish),
+      // The track (with timestamps) uploads with the finish sync so
+      // the auto-clip replay works off-device; queued until it lands.
+      trackSyncPending: done.track.length >= 2,
     );
     await store.upsertTripLog(next);
     await tracker.applySyncedLog(next);
@@ -235,20 +239,41 @@ class FreeTripService {
     if (!log.isFromHere || !ApiClient.instance.isLoggedIn) return log;
     try {
       final serverId = await _ensureServerTrip(log, store);
-      await ApiClient.instance.finishTripFromHere(
-        serverId,
-        endedAt: log.endedAt ?? DateTime.now(),
-        endLat: log.endLatitude,
-        endLng: log.endLongitude,
-        endPlaceName: log.endPlaceName,
-      );
-      return _storeSyncResult(
+      // A synced trip reaching here only owes its track upload;
+      // do not finish it a second time.
+      if (log.syncState != TripSyncState.synced) {
+        await ApiClient.instance.finishTripFromHere(
+          serverId,
+          endedAt: log.endedAt ?? DateTime.now(),
+          endLat: log.endLatitude,
+          endLng: log.endLongitude,
+          endPlaceName: log.endPlaceName,
+        );
+      }
+      // Backend auto-creates the trip-replay Clip on finish,
+      // mirroring the trip visibility. Upload the timestamped track
+      // now so that clip replays with its route everywhere; a failed
+      // upload stays queued (trackSyncPending) without un-finishing
+      // the trip, and retryPending sends it later.
+      var trackPending = log.trackSyncPending || log.track.length >= 2;
+      if (trackPending && log.track.length >= 2) {
+        try {
+          await ApiClient.instance.uploadTrackPoints(serverId, log.track);
+          trackPending = false;
+        } catch (_) {}
+      } else {
+        trackPending = false;
+      }
+      final stored = await _storeSyncResult(
         store,
         log.id,
         serverTripId: serverId,
         state: TripSyncState.synced,
         forceState: true,
+        trackSyncPending: trackPending,
       );
+      ClipsSignal.notifyChanged();
+      return stored;
     } catch (_) {
       return _storeSyncResult(
         store,
@@ -311,12 +336,16 @@ class FreeTripService {
         final store = JourneyStore(entry.key);
         for (final log in entry.value.tripLogs) {
           if (!log.isFromHere) continue;
-          if (log.syncState == TripSyncState.synced) continue;
+          if (log.syncState == TripSyncState.synced &&
+              !log.trackSyncPending) {
+            continue;
+          }
           if (log.isOpen) {
             await syncStart(log, store);
           } else if (log.isCancelled) {
             await syncCancel(log, store);
           } else {
+            // Also covers synced trips whose track upload is queued.
             await syncFinish(log, store);
           }
         }
@@ -435,6 +464,7 @@ class FreeTripService {
     String? serverTripId,
     TripSyncState? state,
     bool forceState = false,
+    bool? trackSyncPending,
   }) async {
     final journey = await store.load();
     TripLog? latest;
@@ -465,12 +495,17 @@ class FreeTripService {
           ? latest.serverTripId
           : serverTripId,
       syncState: nextState,
+      trackSyncPending: trackSyncPending ?? latest.trackSyncPending,
     );
     if (next.serverTripId == latest.serverTripId &&
-        next.syncState == latest.syncState) {
+        next.syncState == latest.syncState &&
+        next.trackSyncPending == latest.trackSyncPending) {
       return latest;
     }
-    await store.upsertTripLog(next);
+    await store.upsertTripLog(
+      next,
+      trackSyncAuthoritative: trackSyncPending != null,
+    );
     await LiveTripTracker.instance.applySyncedLog(next);
     return next;
   }

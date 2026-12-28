@@ -587,7 +587,10 @@ class JourneyStore {
     );
   }
 
-  Future<UserJourney> upsertTripLog(TripLog log) async {
+  Future<UserJourney> upsertTripLog(
+    TripLog log, {
+    bool trackSyncAuthoritative = false,
+  }) async {
     final latest = await load();
     TripLog? existing;
     for (final item in latest.tripLogs) {
@@ -595,7 +598,12 @@ class JourneyStore {
     }
     // A stale copy (e.g. from the keep-alive isolate) must not wipe the
     // server id / queued sync state stored by the main isolate.
-    final merged = existing == null ? log : log.preserveSyncFieldsFrom(existing);
+    final merged = existing == null
+        ? log
+        : log.preserveSyncFieldsFrom(
+            existing,
+            trackSyncAuthoritative: trackSyncAuthoritative,
+          );
     return _save(
       latest.copyWith(
         tripLogs: existing != null

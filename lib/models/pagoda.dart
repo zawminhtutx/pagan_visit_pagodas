@@ -130,6 +130,14 @@ class Pagoda {
   /// keeps the same id as its clientId, so check both.
   bool get isAutoRouteWaypoint =>
       id.startsWith('local-from-') || clientId.startsWith('local-from-');
+
+  /// Snapshot of a backend recommended place, stored in customPlaces
+  /// only so a personal trip that picked it can resolve its stops
+  /// offline / after restart. The user never added it as their own
+  /// place, so saved-places lists and counts must skip it (same
+  /// treatment as [isAutoRouteWaypoint]).
+  bool get isRecommendedSnapshot =>
+      id.startsWith('recommended-') || clientId.startsWith('recommended-');
   bool get isShared => authorId.isNotEmpty && !isCustom;
   bool ownedBy(String userId) =>
       isCustom || (userId.isNotEmpty && authorId == userId);

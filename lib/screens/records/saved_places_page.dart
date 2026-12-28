@@ -83,7 +83,8 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
       // the user explicitly marked them).
       final userCustomPlaces = [
         for (final place in customPlaces)
-          if (!place.isAutoRouteWaypoint) place,
+          if (!place.isAutoRouteWaypoint && !place.isRecommendedSnapshot)
+            place,
       ];
       return Scaffold(
         appBar: AppBar(title: const Text('မှတ်ထားသော နေရာများ')),

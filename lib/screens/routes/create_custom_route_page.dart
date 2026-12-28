@@ -22,6 +22,10 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
   final _name = TextEditingController();
   final _query = TextEditingController();
   final _selected = <String>{};
+  List<RecommendedPlace> _recommended = const [];
+  Map<String, RecommendedCity> _citiesById = const {};
+  bool _loadingRecommended = false;
+  bool _needsLogin = false;
 
   @override
   void initState() {
@@ -30,6 +34,35 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
     if (existing != null) {
       _name.text = existing.name;
       _selected.addAll(existing.placeIds);
+    }
+    _loadRecommended();
+  }
+
+  /// Recommended places for the selected city/country. The catalog
+  /// payload only has places for Bagan, so without this the picker
+  /// was empty for every other city. Server places are login-only:
+  /// guests keep the catalog/custom list and see a login hint.
+  Future<void> _loadRecommended() async {
+    if (!ApiClient.instance.isLoggedIn) {
+      setState(() => _needsLogin = true);
+      return;
+    }
+    setState(() => _loadingRecommended = true);
+    try {
+      final data = await RecommendedPlacesLoader().load();
+      if (!mounted) return;
+      setState(() {
+        _recommended = data.places;
+        _citiesById = data.citiesById;
+      });
+    } on ApiException catch (error) {
+      if (mounted && error.statusCode == 401) {
+        setState(() => _needsLogin = true);
+      }
+    } catch (_) {
+      // Offline / old backend: catalog and custom places still work.
+    } finally {
+      if (mounted) setState(() => _loadingRecommended = false);
     }
   }
 
@@ -40,12 +73,20 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
     super.dispose();
   }
 
+  List<Pagoda> get _allPlaces => tripPickerPlaces(
+    catalog: widget.data.places,
+    extra: widget.extraPlaces,
+    recommended: _recommended,
+    cityId: TripSession.hasCity ? TripSession.city.id : '',
+    countryId: TripSession.hasCity
+        ? TripSession.city.countryId
+        : AppSettings.instance.selectedCountryId,
+    isMy: AppSettings.instance.localeCode != 'en',
+    citiesById: _citiesById,
+  );
+
   List<Pagoda> get _places {
-    final seen = <String>{};
-    final all = [
-      for (final place in [...widget.data.places, ...widget.extraPlaces])
-        if (seen.add(place.id)) place,
-    ];
+    final all = _allPlaces;
     final query = _query.text.trim().toLowerCase();
     if (query.isEmpty) return all;
     return [
@@ -66,12 +107,12 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
     }
     if (_selected.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ဘုရားအနည်းဆုံး တစ်ဆူ ရွေးပါ။')),
+        const SnackBar(content: Text('နေရာအနည်းဆုံး တစ်ခု ရွေးပါ။')),
       );
       return;
     }
     final selected = [
-      for (final place in [...widget.data.places, ...widget.extraPlaces])
+      for (final place in _allPlaces)
         if (_selected.contains(place.id)) place,
     ];
     final origin = await const LocationService().currentOrNull();
@@ -84,6 +125,13 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
       'description':
           widget.existing?.description ?? 'ကိုယ်တိုင်ဖန်တီးထားသော ခရီးစဉ်',
       'placeIds': [for (final place in ordered) place.id],
+      // Snapshots of picked recommended places, so the saved trip can
+      // resolve its stops offline / after restart (JourneyStore keeps
+      // them in customPlaces, out of saved-places lists).
+      'places': [
+        for (final place in ordered)
+          if (place.isRecommendedSnapshot) place.toLocalJson(),
+      ],
     });
   }
 
@@ -117,7 +165,7 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: 'ဘုရားရှာရန်',
+                hintText: 'နေရာရှာရန်',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -129,6 +177,19 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
               child: Text('ရွေးထားသောနေရာ ${_selected.length} ခု'),
             ),
           ),
+          if (_loadingRecommended)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: LinearProgressIndicator(),
+            )
+          else if (_needsLogin)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('အကြံပြုနေရာများ ကြည့်ရန် login ဝင်ပါ။'),
+              ),
+            ),
           Expanded(
             child: ListView.builder(
               itemCount: places.length,
@@ -140,6 +201,7 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
                   title: Text(place.mmName),
                   subtitle: Text(
                     [
+                      if (place.isRecommendedSnapshot) 'အကြံပြု',
                       place.kind.label,
                       if (place.engName.isNotEmpty) place.engName,
                     ].join('  •  '),

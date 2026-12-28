@@ -618,4 +618,90 @@ void main() {
       );
     });
   });
+
+  group('tripPickerPlaces (personal trip picker)', () {
+    RecommendedPlace rec({
+      required String id,
+      required String cityId,
+      String countryId = 'myanmar',
+      String catalogCityId = '',
+      double latitude = 16.8,
+      double longitude = 96.15,
+    }) => RecommendedPlace(
+      id: id,
+      cityId: cityId,
+      mmName: 'နေရာ $id',
+      engName: 'Place $id',
+      latitude: latitude,
+      longitude: longitude,
+      catalogCityId: catalogCityId,
+      countryId: countryId,
+    );
+
+    test('recommended places show for a city with no catalog places', () {
+      final places = tripPickerPlaces(
+        catalog: const [],
+        extra: const [],
+        recommended: [
+          rec(id: 'y1', cityId: 'city-yangon', catalogCityId: 'yangon'),
+          rec(id: 'm1', cityId: 'city-mandalay', catalogCityId: 'mandalay'),
+        ],
+        cityId: 'yangon',
+        countryId: 'myanmar',
+      );
+      expect(places.map((place) => place.id), ['recommended-y1']);
+      expect(places.single.isRecommendedSnapshot, isTrue);
+    });
+
+    test('Thailand city shows only Thailand places', () {
+      final places = tripPickerPlaces(
+        catalog: const [],
+        extra: const [],
+        recommended: [
+          rec(
+            id: 'b1',
+            cityId: 'city-bangkok',
+            countryId: 'thailand',
+            catalogCityId: 'bangkok',
+          ),
+          rec(
+            id: 'p1',
+            cityId: 'city-prague',
+            countryId: 'czechia',
+            catalogCityId: 'prague',
+          ),
+          rec(id: 'y1', cityId: 'city-yangon', catalogCityId: 'yangon'),
+        ],
+        cityId: 'bangkok',
+        countryId: 'thailand',
+      );
+      expect(places.map((place) => place.id), ['recommended-b1']);
+    });
+
+    test('Bagan catalog duplicate is offered once, as catalog place', () {
+      const catalogPlace = Pagoda(
+        id: 'ananda',
+        mmName: 'အာနန္ဒာ',
+        engName: 'Ananda',
+        latitude: 21.17,
+        longitude: 94.87,
+      );
+      final places = tripPickerPlaces(
+        catalog: const [catalogPlace],
+        extra: const [],
+        recommended: [
+          rec(
+            id: 'ananda-rec',
+            cityId: 'city-bagan',
+            catalogCityId: 'bagan',
+            latitude: 21.1701,
+            longitude: 94.8701,
+          ),
+        ],
+        cityId: 'bagan',
+        countryId: 'myanmar',
+      );
+      expect(places.map((place) => place.id), ['ananda']);
+    });
+  });
 }

@@ -134,7 +134,11 @@ class _MyJourneyPageState extends State<MyJourneyPage> {
                 count: {
                   ...visited.map((place) => place.id),
                   ...customPlaces
-                      .where((place) => !place.isAutoRouteWaypoint)
+                      .where(
+                        (place) =>
+                            !place.isAutoRouteWaypoint &&
+                            !place.isRecommendedSnapshot,
+                      )
                       .map((place) => place.id),
                   ...favorites.map((place) => place.id),
                 }.length,

@@ -182,7 +182,6 @@ void main() {
       );
       expect(built.media.single.capturedAt.isAfter(built.startedAt), isTrue);
     });
-  });
 
     test('untimestamped server track spreads across the trip', () {
       final epoch = DateTime.fromMillisecondsSinceEpoch(0);

@@ -21,3 +21,5 @@ export 'trip_engine.dart';
 export 'free_trip_service.dart';
 export 'trip_media_store.dart';
 export 'video_trim.dart';
+export 'trip_replay.dart';
+export 'trip_moment_sync.dart';

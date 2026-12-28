@@ -165,7 +165,20 @@ class LiveTripTracker extends ChangeNotifier {
   Future<void> applySyncedLog(TripLog next) async {
     final current = log;
     if (current == null || current.id != next.id) return;
+    // Moment sync flags merge by id too, so persisting this copy
+    // cannot re-queue moments the main isolate already uploaded.
+    final syncedById = {for (final item in next.media) item.id: item};
+    final mergedMedia = <TripMedia>[];
+    for (final item in current.media) {
+      final synced = syncedById[item.id];
+      mergedMedia.add(
+        synced != null && synced.isSynced && !item.isSynced
+            ? item.mergedWithServer(synced)
+            : item,
+      );
+    }
     log = current.copyWith(
+      media: mergedMedia,
       serverTripId: next.serverTripId.isEmpty
           ? current.serverTripId
           : next.serverTripId,

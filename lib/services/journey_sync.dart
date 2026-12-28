@@ -9,6 +9,7 @@ import 'package:bagan_pilgrimage/services/free_trip_service.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/social_service.dart';
+import 'package:bagan_pilgrimage/services/trip_moment_sync.dart';
 
 class JourneySync extends ChangeNotifier with WidgetsBindingObserver {
   JourneySync._();
@@ -143,6 +144,8 @@ class JourneySync extends ChangeNotifier with WidgetsBindingObserver {
         // then import a server active trip this device does not know.
         await FreeTripService.retryPending();
         await FreeTripService.reconcileActive();
+        // Photo/video moments queued while offline / logged out.
+        await TripMomentSync.retryPending();
       } catch (_) {}
       await SocialService.instance.syncPosts();
       await SocialService.instance.loadProfile();

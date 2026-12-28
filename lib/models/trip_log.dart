@@ -14,6 +14,15 @@ enum TripSyncState { local, pendingStart, synced, pendingFinish, pendingCancel }
 
 enum TripMediaKind { photo, video }
 
+/// One photo/video moment captured during a trip.
+///
+/// Local-first: [relativePath] points into TripMediaStore on this device
+/// and is what replay plays. When the trip has a server id and the user
+/// is logged in, the moment also syncs to
+/// `POST/GET/DELETE /trips/:id/media` (see TripMomentSync); the server
+/// copy is described by [serverId] + [remoteUrl]. Moments that only
+/// exist on the server (another phone, reinstall) have an empty
+/// [relativePath] and replay from [remoteUrl].
 class TripMedia {
   const TripMedia({
     required this.id,
@@ -22,30 +31,127 @@ class TripMedia {
     required this.capturedAt,
     this.latitude,
     this.longitude,
+    this.caption = '',
+    this.durationSec,
+    this.remoteUrl = '',
+    this.serverId = '',
+    this.syncPending = true,
   });
 
   factory TripMedia.fromJson(Map<String, dynamic> json) => TripMedia(
     id: json['id']?.toString() ?? '',
-    kind: json['kind'] == 'video' ? TripMediaKind.video : TripMediaKind.photo,
+    kind: _kindFrom(json['kind'] ?? json['type']),
     relativePath: json['relativePath']?.toString() ?? '',
     capturedAt:
         DateTime.tryParse(json['capturedAt']?.toString() ?? '')?.toLocal() ??
         DateTime.fromMillisecondsSinceEpoch(0),
-    latitude: (json['latitude'] as num?)?.toDouble(),
-    longitude: (json['longitude'] as num?)?.toDouble(),
+    latitude: (json['latitude'] as num? ?? json['lat'] as num?)?.toDouble(),
+    longitude: (json['longitude'] as num? ?? json['lng'] as num?)?.toDouble(),
+    caption: json['caption']?.toString() ?? '',
+    durationSec: (json['durationSec'] as num?)?.toInt(),
+    remoteUrl: json['remoteUrl']?.toString() ?? json['url']?.toString() ?? '',
+    serverId: json['serverId']?.toString() ?? '',
+    // Media saved before moment sync existed has no flag; treat it as
+    // queued so it uploads once its trip has a server id.
+    syncPending: json['syncPending'] != false,
   );
 
+  /// Server moment shape: `{id, clientId, type: photo|video, url,
+  /// capturedAt, lat, lng, caption, durationSec}`. The local [id] stays
+  /// the clientId so a moment keeps one identity across devices; the
+  /// server row id goes in [serverId] (used for DELETE).
+  factory TripMedia.fromServerJson(Map<String, dynamic> json) {
+    final clientId = json['clientId']?.toString() ?? '';
+    final serverId = json['id']?.toString() ?? '';
+    return TripMedia(
+      id: clientId.isNotEmpty ? clientId : serverId,
+      kind: _kindFrom(json['type'] ?? json['kind']),
+      relativePath: '',
+      capturedAt:
+          DateTime.tryParse(json['capturedAt']?.toString() ?? '')?.toLocal() ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+      latitude: (json['lat'] as num? ?? json['latitude'] as num?)?.toDouble(),
+      longitude: (json['lng'] as num? ?? json['longitude'] as num?)
+          ?.toDouble(),
+      caption: json['caption']?.toString() ?? '',
+      durationSec: (json['durationSec'] as num?)?.toInt(),
+      remoteUrl: json['url']?.toString() ?? '',
+      serverId: serverId,
+      syncPending: false,
+    );
+  }
+
+  static TripMediaKind _kindFrom(Object? raw) =>
+      raw?.toString().toLowerCase() == 'video'
+      ? TripMediaKind.video
+      : TripMediaKind.photo;
+
+  /// Local id, sent to the server as `clientId` so re-uploading after a
+  /// lost response does not duplicate the moment.
   final String id;
   final TripMediaKind kind;
+
+  /// Path relative to TripMediaStore root, '' for server-only moments.
   final String relativePath;
   final DateTime capturedAt;
   final double? latitude;
   final double? longitude;
+  final String caption;
+
+  /// Video length in seconds when known (probed at capture); null for
+  /// photos and for videos captured before this field existed.
+  final int? durationSec;
+
+  /// Server URL of the uploaded file, '' until synced.
+  final String remoteUrl;
+
+  /// Server row id, '' until synced.
+  final String serverId;
+
+  /// True while this moment still needs uploading. Only meaningful when
+  /// the trip has a server id; route trips stay local-only.
+  final bool syncPending;
 
   bool get hasLocation =>
       latitude != null && longitude != null && latitude != 0 && longitude != 0;
   LatLng? get point => hasLocation ? LatLng(latitude!, longitude!) : null;
   bool get isVideo => kind == TripMediaKind.video;
+  bool get isSynced => serverId.isNotEmpty || remoteUrl.isNotEmpty;
+
+  TripMedia copyWith({
+    String? relativePath,
+    double? latitude,
+    double? longitude,
+    String? caption,
+    int? durationSec,
+    String? remoteUrl,
+    String? serverId,
+    bool? syncPending,
+  }) => TripMedia(
+    id: id,
+    kind: kind,
+    relativePath: relativePath ?? this.relativePath,
+    capturedAt: capturedAt,
+    latitude: latitude ?? this.latitude,
+    longitude: longitude ?? this.longitude,
+    caption: caption ?? this.caption,
+    durationSec: durationSec ?? this.durationSec,
+    remoteUrl: remoteUrl ?? this.remoteUrl,
+    serverId: serverId ?? this.serverId,
+    syncPending: syncPending ?? this.syncPending,
+  );
+
+  /// Fills server-known fields from [server] without losing the local
+  /// file or a locally known duration/caption.
+  TripMedia mergedWithServer(TripMedia server) => copyWith(
+    latitude: latitude ?? server.latitude,
+    longitude: longitude ?? server.longitude,
+    caption: caption.isNotEmpty ? caption : server.caption,
+    durationSec: durationSec ?? server.durationSec,
+    remoteUrl: server.remoteUrl.isNotEmpty ? server.remoteUrl : remoteUrl,
+    serverId: server.serverId.isNotEmpty ? server.serverId : serverId,
+    syncPending: false,
+  );
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -54,6 +160,23 @@ class TripMedia {
     'capturedAt': capturedAt.toUtc().toIso8601String(),
     'latitude': latitude,
     'longitude': longitude,
+    'caption': caption,
+    'durationSec': durationSec,
+    'remoteUrl': remoteUrl,
+    'serverId': serverId,
+    'syncPending': syncPending,
+  };
+
+  /// Metadata fields for `POST /trips/:id/media` (sent as multipart
+  /// form fields alongside the file; see ApiClient.uploadTripMoment).
+  Map<String, String> toServerFields() => {
+    'clientId': id,
+    'type': isVideo ? 'video' : 'photo',
+    'capturedAt': capturedAt.toUtc().toIso8601String(),
+    if (latitude != null) 'lat': latitude.toString(),
+    if (longitude != null) 'lng': longitude.toString(),
+    'caption': caption,
+    if (durationSec != null) 'durationSec': durationSec.toString(),
   };
 }
 
@@ -343,6 +466,26 @@ class TripLog {
         endLongitude: existing.endLongitude,
         endPlaceName: existing.endPlaceName,
       );
+    }
+    // Moment sync metadata stored by the main isolate must survive a
+    // stale copy (keep-alive isolate / tracker) persisting its older
+    // media list, or already-uploaded moments would queue again.
+    // Moments missing from this copy are not resurrected: a delete in
+    // trip detail stays deleted.
+    if (existing.media.isNotEmpty && next.media.isNotEmpty) {
+      final storedById = {for (final item in existing.media) item.id: item};
+      var changed = false;
+      final mergedMedia = <TripMedia>[];
+      for (final item in next.media) {
+        final stored = storedById[item.id];
+        if (stored != null && stored.isSynced && !item.isSynced) {
+          changed = true;
+          mergedMedia.add(item.mergedWithServer(stored));
+        } else {
+          mergedMedia.add(item);
+        }
+      }
+      if (changed) next = next.copyWith(media: mergedMedia);
     }
     final existingPendingTerminal =
         existing.syncState == TripSyncState.pendingFinish ||

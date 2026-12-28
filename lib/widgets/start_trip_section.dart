@@ -148,7 +148,8 @@ class _StartTripSectionState extends State<StartTripSection> {
     final done = await FreeTripService.finishHere(
       log: ongoing.log,
       store: JourneyStore(ongoing.cityId),
-      visibility: (share ?? PostVisibility.private).apiValue,
+      visibility: (share?.visibility ?? PostVisibility.private).apiValue,
+      caption: share?.caption,
     );
     if (!mounted) return;
     setState(() => _busy = false);

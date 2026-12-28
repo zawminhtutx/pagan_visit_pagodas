@@ -1,50 +1,86 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
-import 'package:bagan_pilgrimage/models/recommended_place.dart';
+import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
+import 'package:bagan_pilgrimage/screens/explore/place_filter.dart';
 import 'package:bagan_pilgrimage/screens/explore/recommended_place_detail_page.dart';
+import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/location_service.dart';
 import 'package:bagan_pilgrimage/services/recommended_places.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 
-/// "Recommended places" section at the top of Explore: city filter
-/// chips from the server cities plus horizontal place cards with a
-/// Recommended badge. The Explore search text ([query]) filters the
-/// cards too, so there is one search box for the whole screen.
+/// Explore's place cards: server recommended places merged with the
+/// local catalog / custom / community places ([localPlaces]) into one
+/// card list — there is no separate plain list any more. Every
+/// BaganMap.json pagoda is part of Recommended Bagan, so Bagan catalog
+/// places carry the Recommended badge and duplicates of a recommended
+/// place collapse into a single card (keeping the catalog identity so
+/// want-to-go / visited marks keep working).
 ///
-/// The filter defaults to the app's selected city ([selectedCityId]):
-/// when a city is selected only that city's recommended places show,
-/// and only with no city selected (or after tapping the All chip to
-/// clear the filter) are all recommended places shown.
+/// The recommended-city select box defaults to the app's selected city
+/// ([selectedCityId]): a selected city shows only its places, and only
+/// with no city selected (or All picked in the select box) are all
+/// places shown. Search text, the visit-state tab and the kind filter
+/// from Explore apply on top.
 ///
-/// Login required: guests (and an expired session answering 401) see a
-/// login prompt card and no request is made for them. After login the
-/// last successful dataset is cached locally, so the section keeps
-/// working offline with a stale/offline note.
-///
-/// [onVisiblePlacesChanged] reports the cards currently visible (after
-/// city + search filtering) so Explore can hide the duplicate plain
-/// rows for the same places from its catalog/community list below.
+/// Server recommended places need login: guests see a login prompt and
+/// no request is made for them, but local catalog cards still show.
+/// After login the dataset is cached, so cards keep working offline.
 class RecommendedPlacesSection extends StatefulWidget {
   const RecommendedPlacesSection({
     super.key,
     required this.query,
     this.selectedCityId = '',
-    this.onVisiblePlacesChanged,
+    this.selectedCityLabel = '',
+    this.localPlaces = const [],
+    this.journey,
+    this.stateFilter = PlaceStateFilter.notVisited,
+    this.kindFilter,
+    this.nearbyOrigin,
+    this.onPlaceReturned,
+    this.onClearKind,
   });
 
   final String query;
 
   /// The app's currently selected catalog city id ('' = no city
-  /// selected, show all). The city filter follows this until the user
-  /// picks another chip or clears it with the All chip.
+  /// selected, show all). The city select box follows this until the
+  /// user picks another city or All.
   final String selectedCityId;
-  final ValueChanged<List<RecommendedPlace>>? onVisiblePlacesChanged;
+  final String selectedCityLabel;
+
+  /// Catalog + custom + community places for the selected city,
+  /// merged into the cards (Bagan catalog pagodas become part of
+  /// Recommended Bagan).
+  final List<Pagoda> localPlaces;
+  final UserJourney? journey;
+  final PlaceStateFilter stateFilter;
+  final PlaceKind? kindFilter;
+  final LatLng? nearbyOrigin;
+
+  /// Called after returning from a place detail, so Explore can
+  /// refresh journey marks / community places.
+  final VoidCallback? onPlaceReturned;
+  final VoidCallback? onClearKind;
 
   @override
   State<RecommendedPlacesSection> createState() =>
       _RecommendedPlacesSectionState();
+}
+
+/// One card: a place, plus its recommended record when it has one.
+class _CardItem {
+  _CardItem({required this.place, this.recommended});
+
+  Pagoda place;
+  final RecommendedPlace? recommended;
+
+  bool get isRecommended =>
+      recommended != null ||
+      (place.cityId == 'bagan' && !place.isCustom && !place.isShared);
 }
 
 class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
@@ -54,7 +90,6 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
   bool _loading = false;
   bool _needsLogin = false;
   Object? _error;
-  String _reportedVisibleKey = '';
 
   @override
   void initState() {
@@ -70,39 +105,32 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
   @override
   void didUpdateWidget(RecommendedPlacesSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Search text changed: the visible set may have changed even though
-    // no reload happens, so re-report it for the dedupe below.
-    if (oldWidget.query != widget.query) _reportVisible();
-    // Selected city changed: the recommended filter follows it, so a
-    // selected city shows only its places and clearing the selection
-    // shows all again.
+    // Selected city changed: the filter follows it, so a selected city
+    // shows only its places and clearing the selection shows all.
     if (oldWidget.selectedCityId != widget.selectedCityId) {
       _cityId = _data == null
           ? widget.selectedCityId
           : resolveRecommendedCityId(_data!.cities, widget.selectedCityId);
-      _reportVisible();
     }
     _reconcileAuth();
   }
 
   /// Logout / account switch can happen on another route while Explore
-  /// stays mounted (Codex P2 on #28): never keep showing the previous
-  /// session's recommended places to a logged-out user.
+  /// stays mounted: never keep showing the previous session's
+  /// recommended places to a logged-out user.
   void _reconcileAuth() {
     if (!ApiClient.instance.isLoggedIn && !_needsLogin) {
       setState(() {
         _needsLogin = true;
         _data = null;
       });
-      _reportVisible();
     } else if (ApiClient.instance.isLoggedIn && _needsLogin) {
       setState(() => _needsLogin = false);
       _load();
     }
   }
 
-  bool get _showLogin =>
-      _needsLogin || !ApiClient.instance.isLoggedIn;
+  bool get _showLogin => _needsLogin || !ApiClient.instance.isLoggedIn;
 
   Future<void> _load({bool forceRefresh = false}) async {
     if (_loading) return;
@@ -118,13 +146,11 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
         _needsLogin = false;
         _loading = false;
         // Resolve the selected catalog city id (e.g. `yangon`) to this
-        // dataset's city id (e.g. `city-yangon`) so its chip lights up.
-        // A selected city with no recommended places keeps filtering
-        // (empty state + All chip to clear) instead of silently
-        // showing every city.
+        // dataset's city id (e.g. `city-yangon`). A selected city with
+        // no recommended places keeps filtering (empty state, All in
+        // the select box clears) instead of showing every city.
         _cityId = resolveRecommendedCityId(data.cities, _cityId);
       });
-      _reportVisible();
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -136,14 +162,12 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
           _error = error;
         }
       });
-      _reportVisible();
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _loading = false;
         _error = error;
       });
-      _reportVisible();
     }
   }
 
@@ -158,37 +182,139 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
     }
   }
 
-  List<RecommendedPlace> get _visible {
-    final data = _data;
-    if (data == null || _needsLogin) return const [];
-    return filterRecommendedPlaces(
-      data.places,
-      cityId: _cityId,
-      query: widget.query,
-      citiesById: data.citiesById,
-    );
-  }
-
-  /// Report the visible cards after the frame, only when they changed,
-  /// so Explore can dedupe its list without a rebuild loop.
-  void _reportVisible() {
-    final callback = widget.onVisiblePlacesChanged;
-    if (callback == null) return;
-    final visible = _visible;
-    final key = visible.map((place) => place.id).join(',');
-    if (key == _reportedVisibleKey) return;
-    _reportedVisibleKey = key;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) callback(visible);
-    });
-  }
-
   bool get _isMy => Localizations.localeOf(context).languageCode == 'my';
+
+  /// Catalog city id behind the current select-box value, for matching
+  /// local places (`city-yangon` -> `yangon`).
+  String get _catalogCityId {
+    final data = _data;
+    if (data != null) {
+      for (final city in data.cities) {
+        if (city.id == _cityId && city.catalogCityId.isNotEmpty) {
+          return city.catalogCityId;
+        }
+      }
+    }
+    return _cityId.startsWith('city-') ? _cityId.substring(5) : _cityId;
+  }
+
+  bool _localMatchesCity(Pagoda place) =>
+      _cityId.isEmpty ||
+      place.cityId == _cityId ||
+      place.cityId == _catalogCityId ||
+      'city-${place.cityId}' == _cityId;
+
+  bool _localMatchesQuery(Pagoda place) {
+    final normalized = widget.query.trim().toLowerCase();
+    if (normalized.isEmpty) return true;
+    return place.mmName.toLowerCase().contains(normalized) ||
+        place.engName.toLowerCase().contains(normalized) ||
+        place.kind.label.toLowerCase().contains(normalized) ||
+        place.authorName.toLowerCase().contains(normalized);
+  }
+
+  List<_CardItem> get _items {
+    final data = _data;
+    final items = <_CardItem>[];
+    if (data != null && !_needsLogin) {
+      for (final place in filterRecommendedPlaces(
+        data.places,
+        cityId: _cityId,
+        query: widget.query,
+        citiesById: data.citiesById,
+      )) {
+        items.add(_CardItem(place: place.toPagoda(), recommended: place));
+      }
+    }
+    for (final local in widget.localPlaces) {
+      if (!_localMatchesCity(local) || !_localMatchesQuery(local)) continue;
+      // A local copy of a recommended place merges into its card,
+      // keeping the catalog identity for journey marks.
+      var merged = false;
+      for (final item in items) {
+        final recommended = item.recommended;
+        if (recommended != null &&
+            recommendedMatchesPagoda(recommended, local)) {
+          item.place = local;
+          merged = true;
+          break;
+        }
+      }
+      if (merged) continue;
+      if (items.any((item) => item.place.id == local.id)) continue;
+      items.add(_CardItem(place: local));
+    }
+    final filtered = [
+      for (final item in items)
+        if (placeMatchesFilters(
+          item.place,
+          journey: widget.journey,
+          state: widget.stateFilter,
+          kind: widget.kindFilter,
+        ))
+          item,
+    ];
+    final origin = widget.nearbyOrigin;
+    if (origin != null) {
+      double distance(_CardItem item) {
+        final point = item.place.point;
+        return point == null
+            ? double.infinity
+            : LocationService.metersBetween(origin, point);
+      }
+
+      filtered.sort((a, b) => distance(a).compareTo(distance(b)));
+    }
+    return filtered;
+  }
+
+  /// Select-box options: All, then server cities with places, plus
+  /// Bagan when local BaganMap pagodas exist but the server list has
+  /// no Bagan entry, plus the current value so it always resolves.
+  List<({String id, String label})> get _cityOptions {
+    final data = _data;
+    final options = <({String id, String label})>[
+      (id: '', label: _isMy ? 'မြို့အားလုံး' : 'All cities'),
+    ];
+    if (data != null) {
+      for (final city in data.cities) {
+        if (city.placeCount > 0 ||
+            data.places.any((place) => place.cityId == city.id)) {
+          final count = city.placeCount > 0
+              ? ' (${city.placeCount})'
+              : '';
+          options.add((
+            id: city.id,
+            label: '${city.displayName(isMy: _isMy)}$count',
+          ));
+        }
+      }
+    }
+    final hasBaganLocal = widget.localPlaces.any(
+      (place) => place.cityId == 'bagan',
+    );
+    if (hasBaganLocal &&
+        !options.any(
+          (option) => option.id == 'bagan' || option.id == 'city-bagan',
+        )) {
+      options.add((id: 'bagan', label: _isMy ? 'ပုဂံ' : 'Bagan'));
+    }
+    if (_cityId.isNotEmpty && !options.any((option) => option.id == _cityId)) {
+      options.add((
+        id: _cityId,
+        label: widget.selectedCityLabel.isNotEmpty
+            ? widget.selectedCityLabel
+            : _cityId,
+      ));
+    }
+    return options;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final items = _items;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -240,214 +366,354 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
             ],
           ),
           const SizedBox(height: 10),
-          if (_showLogin)
-            _LoginPrompt(onLogIn: _logIn)
-          else if (_data == null && _loading)
-            const SizedBox(
-              height: 72,
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_data == null)
+          _CitySelectBox(
+            value: _cityId,
+            options: _cityOptions,
+            label: _isMy ? 'အကြံပြုမြို့' : 'Recommended city',
+            onChanged: (value) => setState(() => _cityId = value ?? ''),
+          ),
+          const SizedBox(height: 10),
+          if (_showLogin) ...[
+            _LoginPrompt(onLogIn: _logIn),
+            const SizedBox(height: 10),
+          ] else if (_data == null && _error != null && items.isNotEmpty) ...[
             _ErrorCard(
               message: context.l10n.recommendedLoadError,
               onRetry: () => _load(forceRefresh: true),
-            )
-          else
-            _buildCards(context),
+            ),
+            const SizedBox(height: 10),
+          ],
+          Expanded(child: _buildCards(items)),
         ],
       ),
     );
   }
 
-  Widget _buildCards(BuildContext context) {
-    final data = _data!;
-    final visible = _visible;
-    // Cities that actually have recommended places, server order kept.
-    final cities = [
-      for (final city in data.cities)
-        if (city.placeCount > 0 ||
-            data.places.any((place) => place.cityId == city.id))
-          city,
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 40,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
+  Widget _buildCards(List<_CardItem> items) {
+    if (items.isEmpty) {
+      if (_data == null && _loading) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (_data == null && _error != null && !_showLogin) {
+        return _ErrorCard(
+          message: context.l10n.recommendedLoadError,
+          onRetry: () => _load(forceRefresh: true),
+        );
+      }
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  label: Text(context.l10n.all),
-                  selected: _cityId.isEmpty,
-                  onSelected: (_) {
-                    setState(() => _cityId = '');
-                    _reportVisible();
-                  },
-                ),
+              const Icon(
+                Icons.travel_explore_outlined,
+                size: 40,
+                color: Brand.terracotta,
               ),
-              for (final city in cities)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    avatar: const Icon(
-                      Icons.location_city_outlined,
-                      size: 18,
-                    ),
-                    label: Text(
-                      city.placeCount > 0
-                          ? '${city.displayName(isMy: _isMy)} (${city.placeCount})'
-                          : city.displayName(isMy: _isMy),
-                    ),
-                    selected: _cityId == city.id,
-                    onSelected: (_) {
-                      setState(
-                        () => _cityId = _cityId == city.id ? '' : city.id,
-                      );
-                      _reportVisible();
-                    },
-                  ),
+              const SizedBox(height: 12),
+              Text(
+                context.l10n.recommendedEmpty,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              if (widget.kindFilter != null) ...[
+                const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  onPressed: widget.onClearKind,
+                  icon: const Icon(Icons.filter_alt_off),
+                  label: const Text('Clear kind'),
                 ),
+              ],
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        if (visible.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              context.l10n.recommendedEmpty,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          )
-        else
-          SizedBox(
-            height: 176,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: visible.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (context, index) {
-                final place = visible[index];
-                return _RecommendedCard(
-                  place: place,
-                  city: data.citiesById[place.cityId],
-                  isMy: _isMy,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => RecommendedPlaceDetailPage(
-                        place: place,
-                        city: data.citiesById[place.cityId],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 16),
+      itemCount: items.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final item = items[index];
+        final origin = widget.nearbyOrigin;
+        final point = item.place.point;
+        final distance = origin != null && point != null
+            ? LocationService.formatDistance(
+                LocationService.metersBetween(origin, point),
+              )
+            : null;
+        return _PlaceCard(
+          item: item,
+          city: item.recommended == null
+              ? null
+              : _data?.citiesById[item.recommended!.cityId],
+          isMy: _isMy,
+          wantToGo: placeMatchesState(
+            item.place,
+            widget.journey,
+            PlaceStateFilter.wantToGo,
           ),
-      ],
+          visited: placeMatchesState(
+            item.place,
+            widget.journey,
+            PlaceStateFilter.visited,
+          ),
+          distance: distance,
+          onTap: () async {
+            final recommended = item.recommended;
+            if (recommended != null && item.place.id.startsWith('recommended-')) {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => RecommendedPlaceDetailPage(
+                    place: recommended,
+                    city: _data?.citiesById[recommended.cityId],
+                  ),
+                ),
+              );
+            } else {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PlaceDetailPage(place: item.place),
+                ),
+              );
+            }
+            widget.onPlaceReturned?.call();
+          },
+        );
+      },
     );
   }
 }
 
-class _RecommendedCard extends StatelessWidget {
-  const _RecommendedCard({
-    required this.place,
+/// Recommended-city select box: cream field, terracotta border, city
+/// icon — matching the kind select box on Explore.
+class _CitySelectBox extends StatelessWidget {
+  const _CitySelectBox({
+    required this.value,
+    required this.options,
+    required this.label,
+    required this.onChanged,
+  });
+
+  final String value;
+  final List<({String id, String label})> options;
+  final String label;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButtonFormField<String>(
+      key: ValueKey('recommended-city-$value-${options.length}'),
+      initialValue: value,
+      isExpanded: true,
+      icon: const Icon(Icons.expand_more, color: Brand.terracotta),
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: const Icon(
+          Icons.location_city_outlined,
+          color: Brand.terracotta,
+        ),
+        filled: true,
+        fillColor: Brand.cream,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(
+            color: Brand.terracotta.withValues(alpha: 0.45),
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(
+            color: Brand.terracotta.withValues(alpha: 0.45),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Brand.terracotta, width: 1.6),
+        ),
+      ),
+      items: [
+        for (final option in options)
+          DropdownMenuItem(
+            value: option.id,
+            child: Row(
+              children: [
+                Icon(
+                  option.id.isEmpty
+                      ? Icons.public_outlined
+                      : Icons.location_city_outlined,
+                  size: 18,
+                  color: Brand.terracotta,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(option.label, overflow: TextOverflow.ellipsis),
+                ),
+              ],
+            ),
+          ),
+      ],
+      onChanged: onChanged,
+    );
+  }
+}
+
+/// Wide place card in the recommended-card style: terracotta/gold
+/// header strip, cream body, Recommended badge when applicable.
+class _PlaceCard extends StatelessWidget {
+  const _PlaceCard({
+    required this.item,
     required this.city,
     required this.isMy,
+    required this.wantToGo,
+    required this.visited,
+    required this.distance,
     required this.onTap,
   });
 
-  final RecommendedPlace place;
+  final _CardItem item;
   final RecommendedCity? city;
   final bool isMy;
+  final bool wantToGo;
+  final bool visited;
+  final String? distance;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final cityLine = [
-      if (city != null) city!.displayName(isMy: isMy),
-      place.secondaryName(isMy: isMy),
-    ].where((text) => text.isNotEmpty).join('  •  ');
-    return SizedBox(
-      width: 248,
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: Brand.terracotta.withValues(alpha: 0.25),
-          ),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Brand.terracotta, Color(0xFFC25E33)],
-                  ),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(
-                      Icons.place_outlined,
-                      size: 20,
-                      color: Brand.cream,
-                    ),
-                    Spacer(),
-                    RecommendedBadge(),
-                  ],
+    final place = item.place;
+    final recommended = item.recommended;
+    final title = isMy
+        ? (place.mmName.isNotEmpty ? place.mmName : place.engName)
+        : (place.engName.isNotEmpty ? place.engName : place.mmName);
+    final secondary = isMy ? place.engName : place.mmName;
+    final localCity = cityById(place.cityId);
+    final cityName =
+        city?.displayName(isMy: isMy) ??
+        (localCity == null
+            ? ''
+            : (isMy ? localCity.mmName : localCity.engName));
+    final snippet = recommended?.snippet.isNotEmpty == true
+        ? recommended!.snippet
+        : (place.description ?? '');
+    final meta = [
+      if (cityName.isNotEmpty) cityName,
+      place.kind.label,
+      if (place.isShared && place.authorName.isNotEmpty) place.authorName,
+      if (distance != null && distance!.isNotEmpty) distance!,
+    ].join('  •  ');
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      elevation: 2,
+      color: Brand.cream,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: Brand.terracotta.withValues(alpha: 0.28)),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Brand.terracotta, Color(0xFFC25E33)],
                 ),
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        place.displayName(isMy: isMy),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
+              child: Row(
+                children: [
+                  Icon(
+                    place.hasLocation
+                        ? place.kind.icon
+                        : Icons.location_off_outlined,
+                    size: 19,
+                    color: Brand.gold,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Brand.cream,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
-                      if (cityLine.isNotEmpty) ...[
-                        const SizedBox(height: 2),
+                    ),
+                  ),
+                  if (item.isRecommended) const RecommendedBadge(),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          cityLine,
+                          title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: Brand.terracotta),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
-                      ],
-                      if (place.snippet.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Expanded(
-                          child: Text(
-                            place.snippet,
-                            maxLines: 3,
+                        if (secondary.isNotEmpty && secondary != title) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            secondary,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: Brand.terracotta),
+                          ),
+                        ],
+                        if (snippet.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            snippet,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(height: 1.4),
                           ),
-                        ),
+                        ],
                       ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    children: [
+                      if (wantToGo)
+                        const Icon(
+                          Icons.bookmark,
+                          size: 19,
+                          color: Color(0xFFD9A441),
+                        ),
+                      if (visited)
+                        const Icon(
+                          Icons.check_circle,
+                          size: 19,
+                          color: Color(0xFF4C7A45),
+                        ),
+                      const Icon(
+                        Icons.chevron_right,
+                        color: Brand.terracotta,
+                      ),
                     ],
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -468,12 +734,12 @@ class _LoginPrompt extends StatelessWidget {
         side: BorderSide(color: Brand.terracotta.withValues(alpha: 0.3)),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Row(
           children: [
             const Icon(
               Icons.lock_outline,
-              size: 28,
+              size: 26,
               color: Brand.terracotta,
             ),
             const SizedBox(width: 12),
@@ -503,7 +769,7 @@ class _ErrorCard extends StatelessWidget {
     return Card(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Row(
           children: [
             const Icon(Icons.cloud_off_outlined, color: Brand.terracotta),

@@ -321,39 +321,6 @@ class AppLocalizationsMy extends AppLocalizations {
   String get lastTransport => 'နောက်ဆုံးရွေးထားသော ယာဉ်';
 
   @override
-  String get backup => 'Backup';
-
-  @override
-  String get exportBackup => 'Backup ထုတ်ရန်';
-
-  @override
-  String get importBackup => 'ပြန်သွင်းရန်';
-
-  @override
-  String get backupCopied => 'Backup ကို clipboard သို့ ကူးယူပြီးပါပြီ။';
-
-  @override
-  String get importBackupTitle => 'Backup ပြန်သွင်းရန်';
-
-  @override
-  String get importBackupHint => 'bagan_user_data.json အကြောင်းအရာကို ကူးထည့်ပါ';
-
-  @override
-  String get importAction => 'သွင်းမည်';
-
-  @override
-  String get importBackupConfirmTitle => 'Backup ပြန်သွင်းမည်လား';
-
-  @override
-  String get importBackupConfirmMessage => 'လက်ရှိ မှတ်တမ်းများကို ဤ backup ဖြင့် အစားထိုးမည်။';
-
-  @override
-  String get backupImported => 'Backup ပြန်သွင်းပြီးပါပြီ။';
-
-  @override
-  String get backupInvalidJson => 'Backup JSON ပုံစံမမှန်ပါ။';
-
-  @override
   String get syncOffline => 'Offline ဖြစ်နေသည်။ ဖုန်းထဲတွင် ဆက်သုံးနိုင်သည်။';
 
   @override

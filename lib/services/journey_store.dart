@@ -659,27 +659,6 @@ class JourneyStore {
     return saved;
   }
 
-  Future<String> exportRaw() async {
-    final file = await _dataFile();
-    if (!await file.exists()) {
-      return const JsonEncoder.withIndent('  ').convert(
-        const AppUserData.empty().toJson(),
-      );
-    }
-    return file.readAsString();
-  }
-
-  Future<UserJourney> importRaw(String raw) async {
-    final decoded = jsonDecode(raw);
-    if (decoded is! Map) {
-      throw const FormatException('Backup JSON ပုံစံမမှန်ပါ။');
-    }
-    final imported = AppUserData.fromJson(Map<String, dynamic>.from(decoded));
-    await _writeApp(await _dataFile(), imported);
-    _hydrate(imported);
-    return imported.journeyFor(cityId);
-  }
-
   Future<UserJourney> _toggle(
     UserJourney current,
     String placeId, {

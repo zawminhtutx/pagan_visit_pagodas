@@ -316,13 +316,6 @@ class _ProfilePageState extends State<ProfilePage> {
     if (created == true && mounted) _load();
   }
 
-  Future<void> _compose() async {
-    final created = await Navigator.of(context).push<TravelPost>(
-      MaterialPageRoute(builder: (_) => ComposePostPage(data: _data)),
-    );
-    if (created != null && mounted) _load();
-  }
-
   void _replace(TravelPost next) {
     setState(() {
       _posts = [
@@ -737,44 +730,6 @@ class _ProfilePageState extends State<ProfilePage> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: Material(
-            color: Colors.white,
-            elevation: 0.4,
-            borderRadius: BorderRadius.circular(8),
-            child: InkWell(
-              onTap: _compose,
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundImage: ProfilePhoto.provider(_profile.avatarUrl),
-                      child: ProfilePhoto.provider(_profile.avatarUrl) == null
-                          ? Text(_profile.shortName.characters.first)
-                          : null,
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text(
-                        'လည်ပတ်ကောင်းတဲ့ နေရာ မျှဝေမည်',
-                        style: TextStyle(color: _muted, fontSize: 16),
-                      ),
-                    ),
-                    IconButton(
-                      color: const Color(0xFF45BD62),
-                      onPressed: _compose,
-                      icon: const Icon(Icons.photo_library_outlined),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
         const StoryPublishBanner(),
         StoryStrip(stories: _stories, onChanged: _load),
         Padding(
@@ -837,7 +792,7 @@ class _ProfilePageState extends State<ProfilePage> {
             padding: EdgeInsets.all(32),
             child: Center(
               child: Text(
-                'လည်ပတ်ကောင်းတဲ့ နေရာကို မျှဝေပါ။',
+                'ခရီးစဉ် ပြီးဆုံးရင် ပို့စ် ဒီမှာ ပေါ်လာမယ်။',
                 textAlign: TextAlign.center,
               ),
             ),

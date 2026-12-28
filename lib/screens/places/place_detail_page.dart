@@ -8,8 +8,6 @@ import 'package:bagan_pilgrimage/screens/places/place_report_sheet.dart';
 import 'package:bagan_pilgrimage/screens/places/place_reviews_section.dart';
 import 'package:bagan_pilgrimage/screens/community/community_section.dart';
 import 'package:bagan_pilgrimage/screens/routes/navigation_route_page.dart';
-import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
-import 'package:bagan_pilgrimage/screens/social/compose_post_page.dart';
 
 class PlaceDetailPage extends StatefulWidget {
   const PlaceDetailPage({super.key, required this.place});
@@ -22,99 +20,6 @@ class PlaceDetailPage extends StatefulWidget {
 class _PlaceDetailPageState extends State<PlaceDetailPage> {
   final _store = JourneyStore();
   late Pagoda _place = widget.place;
-
-  Future<void> _share() async {
-    if (!AppSettings.instance.isLoggedIn) {
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const SignupPage()),
-      );
-      if (!mounted || !AppSettings.instance.isLoggedIn) return;
-    }
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Text(
-                context.l10n.shareWithWhom,
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-            ),
-            for (final item in [
-              PostVisibility.public,
-              PostVisibility.friends,
-            ])
-              ListTile(
-                leading: Icon(item.icon),
-                title: Text(item.label),
-                subtitle: Text(item.hint),
-                onTap: () => Navigator.pop(context, item.apiValue),
-              ),
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: Text(context.l10n.writeAsPost),
-              onTap: () => Navigator.pop(context, 'POST'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted || choice == null) return;
-    if (choice == 'POST') {
-      final data = await BaganRepository.loadLocal();
-      if (!mounted) return;
-      await Navigator.of(context).push<TravelPost>(
-        MaterialPageRoute(
-          builder: (_) => ComposePostPage(data: data, place: _place),
-        ),
-      );
-      return;
-    }
-    try {
-      final saved = await ApiClient.instance.publishSharedPlace({
-        ..._place.toLocalJson(),
-        'visibility': choice,
-      });
-      if (!mounted) return;
-      setState(() => _place = Pagoda.fromSharedJson({
-        ...saved,
-        'clientId': _place.clientId.isEmpty ? _place.id : _place.clientId,
-      }));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            choice == 'FRIENDS'
-                ? context.l10n.sharedToFriends(_place.mmName)
-                : context.l10n.sharedToEveryone(_place.mmName),
-          ),
-        ),
-      );
-      // POST /places may warn about possible duplicates (warning only —
-      // the place is already published).
-      final possible = PlaceDuplicate.listFrom(saved['possibleDuplicates']);
-      if (possible.isNotEmpty && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _isMy
-                  ? 'ဆင်တူသော နေရာ ရှိနိုင်သည်: ${possible.first.displayName}'
-                  : 'A similar place may exist: ${possible.first.displayName}',
-            ),
-          ),
-        );
-      }
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
-      );
-    }
-  }
-
 
   bool get _isMy => Localizations.localeOf(context).languageCode == 'my';
 
@@ -180,11 +85,6 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
       appBar: AppBar(
         title: Text(place.mmName),
         actions: [
-          IconButton(
-            tooltip: context.l10n.share,
-            onPressed: _share,
-            icon: const Icon(Icons.share_outlined),
-          ),
           if (place.ownedBy(AppSettings.instance.authUserId))
             IconButton(
               tooltip: context.l10n.edit,
@@ -219,12 +119,6 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
           ],
           const SizedBox(height: 24),
           LocationCard(place: place),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: _share,
-            icon: const Icon(Icons.share_outlined),
-            label: Text(context.l10n.shareToEveryoneOrFriends),
-          ),
           const SizedBox(height: 12),
           PlaceActions(place: place),
           FriendPlaceStates(

@@ -6,6 +6,8 @@ import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/screens/social/comments_sheet.dart';
 import 'package:bagan_pilgrimage/screens/social/compose_post_page.dart';
+import 'package:bagan_pilgrimage/screens/social/compose_story_page.dart';
+import 'package:bagan_pilgrimage/screens/video/create_video_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/friend_search_section.dart';
@@ -23,8 +25,6 @@ class WelcomeHomePage extends StatefulWidget {
 }
 
 class _WelcomeHomePageState extends State<WelcomeHomePage> {
-  static const _muted = Color(0xFF65676B);
-
   List<TravelPost> _posts = const [];
   List<StoryItem> _stories = const [];
   String _avatarUrl = '';
@@ -126,15 +126,6 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
       _avatarUrl = app.profile.avatarUrl;
       _name = app.profile.shortName;
     });
-  }
-
-  Future<void> _compose() async {
-    final created = await Navigator.of(context).push<TravelPost>(
-      MaterialPageRoute(
-        builder: (_) => ComposePostPage(data: widget.data),
-      ),
-    );
-    if (created != null && mounted) _refresh();
   }
 
   Future<void> _loadStories() async {
@@ -264,7 +255,7 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
                     ),
                   ),
                   const SliverToBoxAdapter(child: FriendSearchSection()),
-                  SliverToBoxAdapter(child: _shareBar()),
+                  SliverToBoxAdapter(child: _createBar()),
                   if (_posts.isEmpty)
                     SliverFillRemaining(
                       hasScrollBody: false,
@@ -312,52 +303,41 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
                 ],
               ),
             ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _compose,
-        icon: const Icon(Icons.edit_outlined),
-        label: Text(context.l10n.post),
-      ),
     );
   }
 
-  Widget _shareBar() {
-    final avatar = ProfilePhoto.provider(_avatarUrl);
+  /// Posts only come from a finished trip, so there is no standalone
+  /// post / share-a-place entry here. Video and Story stay reachable.
+  Widget _createBar() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-      child: Material(
-        color: Colors.white,
-        elevation: 0.4,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          onTap: _compose,
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundImage: avatar,
-                  child: avatar == null
-                      ? Text(_name.characters.first)
-                      : null,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    context.l10n.shareGreatPlace,
-                    style: TextStyle(color: _muted, fontSize: 16),
-                  ),
-                ),
-                IconButton(
-                  color: const Color(0xFF45BD62),
-                  onPressed: _compose,
-                  icon: const Icon(Icons.photo_library_outlined),
-                ),
-              ],
+      child: Row(
+        children: [
+          Expanded(
+            child: FilledButton.tonalIcon(
+              onPressed: () => Navigator.of(context).push<bool>(
+                MaterialPageRoute(builder: (_) => const CreateVideoPage()),
+              ),
+              icon: const Icon(Icons.videocam_outlined),
+              label: const Text('Video'),
             ),
           ),
-        ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: FilledButton.tonalIcon(
+              onPressed: () async {
+                final created = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => const ComposeStoryPage(),
+                  ),
+                );
+                if (created == true && mounted) _loadStories();
+              },
+              icon: const Icon(Icons.auto_stories_outlined),
+              label: const Text('Story'),
+            ),
+          ),
+        ],
       ),
     );
   }

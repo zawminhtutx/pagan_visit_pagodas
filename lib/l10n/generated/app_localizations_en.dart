@@ -127,7 +127,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offlineSavedPosts => 'Offline  •  Showing saved posts';
 
   @override
-  String get emptyFeed => 'Share great places to visit.\nShare places around the city — pagodas, restaurants, viewpoints, playgrounds and more — with everyone or with friends.';
+  String get emptyFeed => 'Trip posts will appear here.
+Start a trip and finish it to share your journey.';
 
   @override
   String get post => 'Post';
@@ -408,7 +409,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get travelPosts => 'Travel posts';
 
   @override
-  String get emptySocialFeed => 'Share great places to visit. Share pagodas, restaurants, viewpoints, playgrounds and more with everyone or with friends.';
+  String get emptySocialFeed => 'Trip posts will appear here once a trip is finished.';
 
   @override
   String get pickTravelCountry => 'Pick a travel country';

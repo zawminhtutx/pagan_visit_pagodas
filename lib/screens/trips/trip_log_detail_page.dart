@@ -11,9 +11,16 @@ import 'package:bagan_pilgrimage/screens/social/compose_post_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_media_viewer_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_replay_page.dart';
 import 'package:bagan_pilgrimage/screens/video/create_video_page.dart';
+import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
+import 'package:bagan_pilgrimage/widgets/trip_share_card.dart';
 
+/// One polished trip detail screen: route map with polyline and
+/// moment/place pins, terracotta summary card (distance, duration,
+/// places, moments), places visited, photo/video moments, replay
+/// entry and share-card preview. Descriptive text is localized
+/// my/en; command labels (Replay, Share, Trim) stay English.
 class TripLogDetailPage extends StatefulWidget {
   const TripLogDetailPage({
     super.key,
@@ -101,6 +108,24 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
     ];
   }
 
+  /// Catalog places that could count as visited: the route's places
+  /// when the route is known, otherwise the whole city catalog (the
+  /// 500 m track test in TripSummary decides). No catalog (opened
+  /// without data) falls back to the recorded start/end names.
+  List<Pagoda> get _candidates {
+    final places = widget.data?.places ?? const <Pagoda>[];
+    if (widget.route.placeIds.isEmpty) return places;
+    final ids = widget.route.placeIds.toSet();
+    final onRoute = [
+      for (final place in places)
+        if (ids.contains(place.id)) place,
+    ];
+    return onRoute.isEmpty ? places : onRoute;
+  }
+
+  List<TripVisitedPlace> get _places =>
+      TripSummary.visitedPlaces(_log, candidates: _candidates);
+
   Future<void> _applyTrim() async {
     if (_track.length < 2) return;
     final range = _range;
@@ -111,7 +136,7 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
       context,
       title: 'လမ်းကြောင်း trim လုပ်မည်လား',
       message: 'ရွေးထားသော အပိုင်းကိုသာ ကျန်စေမည်။',
-      confirmLabel: 'Trim မည်',
+      confirmLabel: 'Trim',
     );
     if (!ok || !mounted) return;
     var next = TripEngine.trimTrack(_log, from, to);
@@ -164,19 +189,48 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
     setState(() => _log = next);
   }
 
+  void _openMoment(List<TripMedia> timeline, int index) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            TripMediaViewerPage(media: timeline, initialIndex: index),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final timeline = _log.timeline;
+    final places = _places;
     final ended = _log.endedAt ?? DateTime.now();
     final visible = _visibleTrack;
+    final mapPoints = <LatLng>[
+      ...visible,
+      for (final place in places)
+        if (place.point != null) place.point!,
+      for (final item in timeline)
+        if (item.point != null) item.point!,
+    ];
+    final canReplay = _track.length >= 2 || timeline.isNotEmpty;
     return Scaffold(
       appBar: AppBar(
         title: Text(_log.routeName),
         actions: [
           if (!_log.isOpen)
             IconButton(
-              tooltip: 'ဗီဒီယို',
+              tooltip: 'Share',
+              icon: const Icon(Icons.ios_share),
+              onPressed: () => showTripSharePreview(
+                context,
+                log: _log,
+                places: places,
+              ),
+            ),
+          if (!_log.isOpen)
+            IconButton(
+              tooltip: 'Video',
               icon: const Icon(Icons.movie_creation_outlined),
               onPressed: () {
                 Navigator.of(context).push(
@@ -193,8 +247,8 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
             ),
           if (!_log.isOpen)
             IconButton(
-              tooltip: 'ပို့စ်တင်မည်',
-              icon: const Icon(Icons.ios_share),
+              tooltip: 'Post',
+              icon: const Icon(Icons.post_add_outlined),
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
@@ -211,15 +265,16 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
         ],
       ),
       body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
         children: [
-          if (visible.isNotEmpty)
+          if (mapPoints.isNotEmpty)
             SizedBox(
-              height: 220,
+              height: 260,
               child: FlutterMap(
                 options: MapOptions(
                   initialCameraFit: CameraFit.coordinates(
-                    coordinates: visible,
-                    padding: const EdgeInsets.all(28),
+                    coordinates: mapPoints,
+                    padding: const EdgeInsets.all(32),
                     maxZoom: 16,
                   ),
                   interactionOptions: const InteractionOptions(
@@ -233,27 +288,70 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
                       polylines: [
                         Polyline(
                           points: visible,
-                          strokeWidth: 4,
-                          color: theme.colorScheme.primary,
+                          strokeWidth: 8,
+                          color: Brand.gold.withValues(alpha: 0.55),
+                        ),
+                        Polyline(
+                          points: visible,
+                          strokeWidth: 4.5,
+                          color: Brand.terracotta,
                         ),
                       ],
                     ),
                   MarkerLayer(
                     markers: [
+                      for (final place in places)
+                        if (place.point != null)
+                          Marker(
+                            point: place.point!,
+                            width: 30,
+                            height: 30,
+                            child: const CircleAvatar(
+                              radius: 14,
+                              backgroundColor: Brand.gold,
+                              child: Icon(
+                                Icons.temple_buddhist,
+                                size: 16,
+                                color: Brand.terracotta,
+                              ),
+                            ),
+                          ),
                       for (var i = 0; i < timeline.length; i++)
                         if (timeline[i].point != null)
                           Marker(
                             point: timeline[i].point!,
-                            width: 28,
-                            height: 28,
-                            child: CircleAvatar(
-                              radius: 12,
-                              child: Text(
-                                '${i + 1}',
-                                style: const TextStyle(fontSize: 11),
+                            width: 30,
+                            height: 30,
+                            child: GestureDetector(
+                              onTap: () => _openMoment(timeline, i),
+                              child: CircleAvatar(
+                                radius: 13,
+                                backgroundColor: Brand.terracotta,
+                                child: Text(
+                                  '${i + 1}',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Brand.cream,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
+                      if (visible.isNotEmpty)
+                        Marker(
+                          point: visible.first,
+                          width: 18,
+                          height: 18,
+                          child: const _RouteDot(color: Brand.gold),
+                        ),
+                      if (visible.length > 1)
+                        Marker(
+                          point: visible.last,
+                          width: 18,
+                          height: 18,
+                          child: const _RouteDot(color: Brand.terracotta),
+                        ),
                     ],
                   ),
                 ],
@@ -261,152 +359,481 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Card(
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            context.l10n.replayTitle,
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _track.length < 2 && timeline.isEmpty
-                                ? context.l10n.replayEmpty
-                                : timeline.isEmpty
-                                ? context.l10n.replayNoMedia
-                                : context.l10n.replayHint,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                          if (timeline.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              context.l10n.replayMomentCount(timeline.length),
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    FilledButton.icon(
-                      onPressed: _track.length < 2 && timeline.isEmpty
-                          ? null
-                          : () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => TripReplayPage(log: _log),
-                              ),
-                            ),
-                      icon: const Icon(Icons.play_arrow),
-                      // Command label stays in English.
-                      label: const Text('Replay'),
-                    ),
-                  ],
+            child: _SummaryCard(
+              log: _log,
+              places: places,
+              momentCount: timeline.length,
+              ended: ended,
+              canReplay: canReplay,
+              replayHint: !canReplay
+                  ? l10n.replayEmpty
+                  : timeline.isEmpty
+                  ? l10n.replayNoMedia
+                  : l10n.replayHint,
+              onReplay: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => TripReplayPage(log: _log),
+                ),
+              ),
+              onShare: () =>
+                  showTripSharePreview(context, log: _log, places: places),
+            ),
+          ),
+          if (_track.length > 2) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+              child: Text(
+                l10n.tripDetailRouteTrim,
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: RangeSlider(
+                values: _range,
+                min: 0,
+                max: (_track.length - 1).toDouble(),
+                divisions: _track.length - 1,
+                labels: RangeLabels(
+                  '${_range.start.round() + 1}',
+                  '${_range.end.round() + 1}',
+                ),
+                onChanged: (value) => setState(() => _trim = value),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.tonal(
+                  onPressed: _applyTrim,
+                  // Command label stays in English.
+                  child: const Text('Save Trim'),
                 ),
               ),
             ),
+          ],
+          _SectionTitle(
+            icon: Icons.place_rounded,
+            title: l10n.tripDetailPlacesVisited,
+            trailing: places.isEmpty ? null : '${places.length}',
           ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(_log.mode.icon),
-                    const SizedBox(width: 8),
-                    Text(_log.mode.label, style: theme.textTheme.titleMedium),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'ကြာချိန် ${TripLog.formatClock(_log.isFromHere ? _log.elapsedDurationAt(ended) : _log.movingDurationAt(ended))}  •  အကွာအဝေး ${TripLog.formatKm(_log.distanceMeters)}',
-                ),
-                if (_log.startPlaceName.isNotEmpty ||
-                    _log.endPlaceName.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    [
-                      if (_log.startPlaceName.isNotEmpty) _log.startPlaceName,
-                      if (_log.endPlaceName.isNotEmpty &&
-                          _log.endPlaceName != _log.startPlaceName)
-                        _log.endPlaceName,
-                    ].join('  →  '),
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                ],
-                if (_log.isCancelled) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    context.l10n.tripCancelledLabel,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 4),
-                Text(
-                  'ရပ်နား ${TripLog.formatClock(_log.pausedDurationAt(ended))}',
-                  style: theme.textTheme.bodyMedium,
-                ),
-                if (_track.length > 2) ...[
-                  const SizedBox(height: 16),
-                  Text('လမ်းကြောင်း trim', style: theme.textTheme.titleMedium),
-                  RangeSlider(
-                    values: _range,
-                    min: 0,
-                    max: (_track.length - 1).toDouble(),
-                    divisions: _track.length - 1,
-                    labels: RangeLabels(
-                      '${_range.start.round() + 1}',
-                      '${_range.end.round() + 1}',
-                    ),
-                    onChanged: (value) => setState(() => _trim = value),
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: FilledButton.tonal(
-                      onPressed: _applyTrim,
-                      child: const Text('Trim သိမ်းမည်'),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text('လမ်းမှတ်တမ်း', style: theme.textTheme.titleLarge),
-          ),
-          if (timeline.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('ဤခရီးတွင် ဓာတ်ပုံ သို့မဟုတ် ဗီဒီယို မရှိသေးပါ။'),
+          if (places.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(l10n.tripDetailNoPlaces),
             )
           else
+            for (var i = 0; i < places.length; i++)
+              ListTile(
+                dense: true,
+                leading: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: Brand.gold,
+                  child: Text(
+                    '${i + 1}',
+                    style: const TextStyle(
+                      color: Brand.terracotta,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                title: Text(
+                  places[i].nameFor(
+                    Localizations.localeOf(context).languageCode,
+                  ),
+                ),
+              ),
+          _SectionTitle(
+            icon: Icons.photo_library_rounded,
+            title: l10n.tripDetailMoments,
+            trailing: timeline.isEmpty ? null : '${timeline.length}',
+          ),
+          if (timeline.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(l10n.tripDetailNoMoments),
+            )
+          else ...[
+            SizedBox(
+              height: 104,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: timeline.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (context, i) => GestureDetector(
+                  onTap: () => _openMoment(timeline, i),
+                  child: Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: _MomentThumb(
+                          item: timeline[i],
+                          width: 104,
+                          height: 104,
+                        ),
+                      ),
+                      if (timeline[i].isVideo)
+                        const Positioned.fill(
+                          child: Center(
+                            child: CircleAvatar(
+                              radius: 18,
+                              backgroundColor: Colors.black54,
+                              child: Icon(
+                                Icons.play_arrow,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
             for (var i = 0; i < timeline.length; i++)
               _TimelineTile(
                 item: timeline[i],
                 index: i + 1,
                 showSyncPending: _log.serverTripId.isNotEmpty,
-                onOpen: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => TripMediaViewerPage(
-                      media: timeline,
-                      initialIndex: i,
-                    ),
-                  ),
-                ),
+                onOpen: () => _openMoment(timeline, i),
                 onDelete: () => _deleteMedia(timeline[i]),
               ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+class _RouteDot extends StatelessWidget {
+  const _RouteDot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color,
+        border: Border.all(color: Colors.white, width: 2.5),
+      ),
+    );
+  }
+}
+
+/// Terracotta/gold/cream summary card matching the PR #18 start card
+/// and the travel-stats card: date/mode, start → end, the four
+/// headline stats, then Replay / Share commands.
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    required this.log,
+    required this.places,
+    required this.momentCount,
+    required this.ended,
+    required this.canReplay,
+    required this.replayHint,
+    required this.onReplay,
+    required this.onShare,
+  });
+
+  final TripLog log;
+  final List<TripVisitedPlace> places;
+  final int momentCount;
+  final DateTime ended;
+  final bool canReplay;
+  final String replayHint;
+  final VoidCallback onReplay;
+  final VoidCallback onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final startEnd = [
+      if (log.startPlaceName.isNotEmpty) log.startPlaceName,
+      if (log.endPlaceName.isNotEmpty &&
+          log.endPlaceName != log.startPlaceName)
+        log.endPlaceName,
+    ].join('  →  ');
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFB8542F), Brand.terracotta, Color(0xFF7A2E18)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Brand.terracotta.withValues(alpha: 0.35),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -24,
+              top: -24,
+              child: Icon(
+                Icons.temple_buddhist,
+                size: 140,
+                color: Brand.gold.withValues(alpha: 0.16),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Brand.gold,
+                        ),
+                        child: Icon(
+                          log.mode.icon,
+                          color: Brand.terracotta,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${log.mode.label}  •  ${TripSummary.dateLabel(log)}',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: Brand.cream,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                            if (startEnd.isNotEmpty)
+                              Text(
+                                startEnd,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Brand.cream.withValues(alpha: 0.85),
+                                ),
+                              ),
+                            if (log.isCancelled)
+                              Text(
+                                l10n.tripCancelledLabel,
+                                style: const TextStyle(color: Brand.gold),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      _Stat(
+                        icon: Icons.route_rounded,
+                        value: TripLog.formatKm(log.distanceMeters),
+                        label: l10n.tripDetailDistance,
+                      ),
+                      _Stat(
+                        icon: Icons.schedule_rounded,
+                        value: TripLog.formatClock(
+                          TripSummary.durationOf(log),
+                        ),
+                        label: l10n.tripDetailDuration,
+                      ),
+                      _Stat(
+                        icon: Icons.place_rounded,
+                        value: '${places.length}',
+                        label: l10n.tripDetailPlacesVisited,
+                      ),
+                      _Stat(
+                        icon: Icons.photo_library_rounded,
+                        value: '$momentCount',
+                        label: l10n.tripDetailMoments,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '${l10n.tripDetailPaused} ${TripLog.formatClock(log.pausedDurationAt(ended))}',
+                    style: TextStyle(
+                      color: Brand.cream.withValues(alpha: 0.8),
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    replayHint,
+                    style: TextStyle(
+                      color: Brand.cream.withValues(alpha: 0.9),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: canReplay ? onReplay : null,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Brand.gold,
+                            foregroundColor: Brand.terracotta,
+                          ),
+                          icon: const Icon(Icons.play_arrow),
+                          // Command label stays in English.
+                          label: const Text('Replay'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: log.isOpen ? null : onShare,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Brand.cream,
+                            side: const BorderSide(color: Brand.cream),
+                          ),
+                          icon: const Icon(Icons.ios_share),
+                          // Command label stays in English.
+                          label: const Text('Share'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.icon, required this.value, required this.label});
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: Brand.gold),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Brand.cream,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Brand.cream.withValues(alpha: 0.8),
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.icon, required this.title, this.trailing});
+
+  final IconData icon;
+  final String title;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
+      child: Row(
+        children: [
+          Icon(icon, color: Brand.terracotta),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              title,
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+          if (trailing != null)
+            Text(trailing!, style: Theme.of(context).textTheme.titleMedium),
+        ],
+      ),
+    );
+  }
+}
+
+class _MomentThumb extends StatelessWidget {
+  const _MomentThumb({
+    required this.item,
+    required this.width,
+    required this.height,
+  });
+
+  final TripMedia item;
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Container(
+      width: width,
+      height: height,
+      color: Brand.cream,
+      child: Icon(
+        item.isVideo ? Icons.videocam : Icons.photo_camera,
+        color: Brand.terracotta,
+      ),
+    );
+    if (item.isVideo) return fallback;
+    return FutureBuilder<File>(
+      future: TripMediaStore.resolve(item.relativePath),
+      builder: (context, snapshot) {
+        final file = snapshot.data;
+        if (file != null && file.existsSync()) {
+          return Image.file(file, width: width, height: height, fit: BoxFit.cover);
+        }
+        if (item.remoteUrl.startsWith('http')) {
+          return Image.network(
+            item.remoteUrl,
+            width: width,
+            height: height,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => fallback,
+          );
+        }
+        return fallback;
+      },
     );
   }
 }
@@ -432,51 +859,25 @@ class _TimelineTile extends StatelessWidget {
         '${item.capturedAt.hour.toString().padLeft(2, '0')}:${item.capturedAt.minute.toString().padLeft(2, '0')}';
     final coord = item.hasLocation
         ? '${item.latitude!.toStringAsFixed(5)}, ${item.longitude!.toStringAsFixed(5)}'
-        : 'တည်နေရာ မရရှိပါ';
+        : null;
+    final subtitle = [
+      if (coord != null) coord,
+      if (showSyncPending && item.syncPending && item.relativePath.isNotEmpty)
+        context.l10n.tripSyncPending,
+    ].join('  •  ');
     return ListTile(
-      leading: FutureBuilder<File>(
-        future: TripMediaStore.resolve(item.relativePath),
-        builder: (context, snapshot) {
-          final file = snapshot.data;
-          if (!item.isVideo && file != null && file.existsSync()) {
-            return ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.file(file, width: 56, height: 56, fit: BoxFit.cover),
-            );
-          }
-          if (!item.isVideo && item.remoteUrl.startsWith('http')) {
-            return ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.network(
-                item.remoteUrl,
-                width: 56,
-                height: 56,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => CircleAvatar(
-                  child: Icon(
-                    item.isVideo ? Icons.videocam : Icons.photo_camera,
-                  ),
-                ),
-              ),
-            );
-          }
-          return CircleAvatar(
-            child: Icon(item.isVideo ? Icons.videocam : Icons.photo_camera),
-          );
-        },
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: _MomentThumb(item: item, width: 56, height: 56),
       ),
       title: Text(
         item.caption.trim().isNotEmpty
             ? '$index. ${item.caption.trim()}  •  $time'
             : '$index. ${item.isVideo ? context.l10n.replayVideo : context.l10n.replayPhoto}  •  $time',
       ),
-      subtitle: Text(
-        showSyncPending && item.syncPending && item.relativePath.isNotEmpty
-            ? '$coord  •  ${context.l10n.tripSyncPending}'
-            : coord,
-      ),
+      subtitle: subtitle.isEmpty ? null : Text(subtitle),
       trailing: IconButton(
-        tooltip: 'ဖျက်ရန်',
+        tooltip: 'Delete',
         icon: const Icon(Icons.delete_outline),
         onPressed: onDelete,
       ),

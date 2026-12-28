@@ -758,6 +758,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get friendSearchTitle => 'Find friends';
 
   @override
+  String get liveMapYou => 'You';
+
+  @override
   String get clipPostedNotice => 'Posted to Clips';
 
   @override

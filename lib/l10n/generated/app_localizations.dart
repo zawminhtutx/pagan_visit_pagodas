@@ -1494,6 +1494,12 @@ Use “Add a city” below to add one yourself.'**
   /// **'Find friends'**
   String get friendSearchTitle;
 
+  /// No description provided for @{liveMapYou}.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get liveMapYou;
+
   /// No description provided for @{clipPostedNotice}.
   ///
   /// In en, this message translates to:

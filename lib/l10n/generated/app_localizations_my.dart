@@ -758,6 +758,9 @@ class AppLocalizationsMy extends AppLocalizations {
   String get friendSearchTitle => 'သူငယ်ချင်း ရှာမည်';
 
   @override
+  String get liveMapYou => 'သင်';
+
+  @override
   String get clipPostedNotice => 'Clips မှာ တင်ထားပြီ';
 
   @override

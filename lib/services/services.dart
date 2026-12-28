@@ -27,3 +27,4 @@ export 'trip_tracking_policy.dart';
 export 'clips_signal.dart';
 export 'trip_summary.dart';
 export 'recommended_places.dart';
+export 'contact_suggestions.dart';

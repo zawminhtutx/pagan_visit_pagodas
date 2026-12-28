@@ -1160,6 +1160,62 @@ class ApiClient {
     await _send('POST', '/friends/requests/$requestId/decline');
   }
 
+  /// Requests I sent and can still cancel.
+  Future<List<FriendRequest>> sentFriendRequests() async {
+    final items = await _sendList('GET', '/friends/requests/sent');
+    return [for (final item in items) FriendRequest.fromJson(item)];
+  }
+
+  Future<void> cancelFriendRequest(String requestId) async {
+    await _send('DELETE', '/friends/requests/$requestId');
+  }
+
+  /// Incoming pending count for the friends badge. Best-effort: an
+  /// older backend without the endpoint just shows no badge.
+  Future<int> friendRequestCount() async {
+    try {
+      final decoded = await _send('GET', '/friends/requests/count');
+      final count = decoded['incoming'] ?? decoded['pendingCount'];
+      return count is num ? count.toInt() : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Contact suggestions. Only SHA-256 hashes (computed on-device)
+  /// are sent; see contact_suggestions.dart for the privacy model.
+  Future<List<SocialUser>> contactMatches({
+    required List<String> emailHashes,
+    required List<String> phoneHashes,
+  }) async {
+    final items = await _sendList(
+      'POST',
+      '/friends/contact-matches',
+      body: {'emailHashes': emailHashes, 'phoneHashes': phoneHashes},
+    );
+    return [for (final item in items) SocialUser.fromJson(item)];
+  }
+
+  /// Own discovery settings: phone (for contact matching), private
+  /// profile, discoverable-by-contacts opt-out.
+  Future<Map<String, dynamic>> friendDiscoverySettings() =>
+      _send('GET', '/me/profile');
+
+  Future<Map<String, dynamic>> updateFriendDiscoverySettings({
+    String? phone,
+    bool? isPrivate,
+    bool? discoverableByContacts,
+  }) => _send(
+    'PATCH',
+    '/me/profile',
+    body: {
+      if (phone != null) 'phone': phone,
+      if (isPrivate != null) 'isPrivate': isPrivate,
+      if (discoverableByContacts != null)
+        'discoverableByContacts': discoverableByContacts,
+    },
+  );
+
   Future<String> createTrip({
     required String title,
     required String mode,

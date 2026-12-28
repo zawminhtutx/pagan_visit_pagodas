@@ -130,13 +130,7 @@ class _SocialHubPageState extends State<SocialHubPage> {
               MaterialPageRoute(builder: (_) => const LiveMapPage()),
             ),
           ),
-          IconButton(
-            tooltip: context.l10n.friends,
-            icon: const Icon(Icons.group_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const FriendsPage()),
-            ),
-          ),
+          const _FriendsButton(),
         ],
       ),
       body: _loading
@@ -198,6 +192,59 @@ class _SocialHubPageState extends State<SocialHubPage> {
         icon: const Icon(Icons.edit_outlined),
         label: Text(context.l10n.post),
       ),
+    );
+  }
+}
+
+/// Friends entry point with a pending-request badge (best-effort:
+/// hidden when logged out or when the count cannot be loaded).
+class _FriendsButton extends StatefulWidget {
+  const _FriendsButton();
+
+  @override
+  State<_FriendsButton> createState() => _FriendsButtonState();
+}
+
+class _FriendsButtonState extends State<_FriendsButton> {
+  int _pending = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    AppSettings.instance.addListener(_load);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    AppSettings.instance.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (!ApiClient.instance.isLoggedIn) {
+      if (mounted && _pending != 0) setState(() => _pending = 0);
+      return;
+    }
+    final count = await ApiClient.instance.friendRequestCount();
+    if (mounted) setState(() => _pending = count);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: context.l10n.friends,
+      icon: Badge(
+        isLabelVisible: _pending > 0,
+        label: Text(_pending > 99 ? '99+' : '$_pending'),
+        child: const Icon(Icons.group_outlined),
+      ),
+      onPressed: () async {
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const FriendsPage()),
+        );
+        _load();
+      },
     );
   }
 }

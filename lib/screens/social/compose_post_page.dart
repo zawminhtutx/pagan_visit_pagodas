@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/screens/social/compose_story_page.dart';
+import 'package:bagan_pilgrimage/screens/video/create_video_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/post_media_strip.dart';
@@ -256,6 +258,18 @@ class _ComposePostPageState extends State<ComposePostPage> {
         ].take(8).toList();
       }
     });
+  }
+
+  Future<void> _openCreateVideo() async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const CreateVideoPage()),
+    );
+  }
+
+  Future<void> _openCreateStory() async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const ComposeStoryPage()),
+    );
   }
 
   Future<void> _addPhoto() async {
@@ -527,6 +541,32 @@ class _ComposePostPageState extends State<ComposePostPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
               children: [
+                if (!_editing) ...[
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        avatar: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Post'),
+                        selected: true,
+                        onSelected: (_) {},
+                      ),
+                      ChoiceChip(
+                        avatar: const Icon(Icons.videocam_outlined, size: 18),
+                        label: const Text('Video'),
+                        selected: false,
+                        onSelected: _busy ? null : (_) => _openCreateVideo(),
+                      ),
+                      ChoiceChip(
+                        avatar: const Icon(Icons.auto_stories_outlined, size: 18),
+                        label: const Text('Story'),
+                        selected: false,
+                        onSelected: _busy ? null : (_) => _openCreateStory(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

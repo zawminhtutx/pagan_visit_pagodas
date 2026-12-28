@@ -6,6 +6,7 @@
 /// `{type, notificationId, placeId, tripId, userId, requestId}` plus the
 /// usual notification title/body. Unknown types fall back to the
 /// in-app notifications list, which is always a safe landing screen.
+/// Like/comment payloads carry tripId/postId and open the post.
 enum PushRouteKind {
   /// In-app notifications list (default / trip activity: there is no
   /// server-trip detail screen to deep-link to yet).
@@ -17,6 +18,9 @@ enum PushRouteKind {
   /// Friends screen, where incoming requests can be accepted/declined
   /// and the friend list is shown.
   friends,
+
+  /// The trip post itself (like/comment notices, needs tripId).
+  post,
 }
 
 class PushPayload {
@@ -80,9 +84,14 @@ class PushPayload {
             type.contains('SHARED'))) {
       return PushRouteKind.place;
     }
-    // Trip/clip/post/comment/like activity and anything unknown: the
-    // notifications list is the landing screen (trip detail screens
-    // need a local TripLog, not a server trip id).
+    // Like/comment on a post opens that post (Facebook style).
+    if (tripId.isNotEmpty &&
+        (type.contains('LIKE') ||
+            type.contains('COMMENT') ||
+            type.contains('TRIP') ||
+            type.contains('POST'))) {
+      return PushRouteKind.post;
+    }
     return PushRouteKind.notifications;
   }
 }

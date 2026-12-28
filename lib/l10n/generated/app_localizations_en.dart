@@ -658,4 +658,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String deleteTripConfirmMessage(String name) {
     return '$name and its photos/videos will be deleted.';
   }
+
+  @override
+  String get replayTitle => 'Route replay';
+
+  @override
+  String get replayHint => 'Watch the route again; your photos and videos appear where you took them.';
+
+  @override
+  String get replayNoMedia => 'No photos or videos on this trip yet. The route will replay on its own.';
+
+  @override
+  String get replayNoRoute => 'No route track for this trip. Your photos and videos will play in order.';
+
+  @override
+  String get replayEmpty => 'No route or photos/videos to replay yet.';
+
+  @override
+  String replayMomentCount(int count) {
+    return '$count moments';
+  }
+
+  @override
+  String get replayPhoto => 'Photo';
+
+  @override
+  String get replayVideo => 'Video';
+
+  @override
+  String get attachFromGallery => 'Attach from gallery';
+
+  @override
+  String get replayFinished => 'Replay finished';
+
+  @override
+  String get momentAdded => 'Moment added to this trip.';
 }

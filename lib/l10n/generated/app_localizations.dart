@@ -1307,6 +1307,60 @@ Use “Add a city” below to add one yourself.'**
   /// In en, this message translates to:
   /// **'{name} and its photos/videos will be deleted.'**
   String deleteTripConfirmMessage(String name);
+
+  /// No description provided for @{recommendedPlacesTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended places'**
+  String get recommendedPlacesTitle;
+
+  /// No description provided for @{recommendedPlacesSubtitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand-picked places across Myanmar'**
+  String get recommendedPlacesSubtitle;
+
+  /// No description provided for @{recommendedLoginPrompt}.
+  ///
+  /// In en, this message translates to:
+  /// **'Log in to see recommended places across Myanmar.'**
+  String get recommendedLoginPrompt;
+
+  /// No description provided for @{recommendedEmpty}.
+  ///
+  /// In en, this message translates to:
+  /// **'No recommended places match. Try another city or search.'**
+  String get recommendedEmpty;
+
+  /// No description provided for @{recommendedOffline}.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get recommendedOffline;
+
+  /// No description provided for @{recommendedLoadError}.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load recommended places. Check your connection and try again.'**
+  String get recommendedLoadError;
+
+  /// No description provided for @{whyVisit}.
+  ///
+  /// In en, this message translates to:
+  /// **'Why visit'**
+  String get whyVisit;
+
+  /// No description provided for @{beautyDescription}.
+  ///
+  /// In en, this message translates to:
+  /// **'Beauty'**
+  String get beautyDescription;
+
+  /// No description provided for @{aboutThisPlace}.
+  ///
+  /// In en, this message translates to:
+  /// **'About this place'**
+  String get aboutThisPlace;
 }
 
 

@@ -503,5 +503,13 @@
   "feedbackStatusNew": "Received",
   "feedbackStatusInProgress": "In progress",
   "feedbackStatusDone": "Done",
-  "feedbackStatusRejected": "Closed"
+  "feedbackStatusRejected": "Closed",
+  "notificationsSectionTitle": "Notifications",
+  "pushNotificationsTitle": "Push notifications",
+  "pushNotificationsSubtitle": "Get notified about friend requests, shared places and trip activity.",
+  "pushPermissionDenied": "Notifications are turned off for this app. Allow them in your phone Settings, then try again.",
+  "pushUnavailable": "Push notifications are not set up in this build yet.",
+  "pushNotificationTitle": "New notification",
+  "friendsAccepted": "{name} is now your friend.",
+  "@friendsAccepted": {"placeholders": {"name": {"type": "String"}}}
 }

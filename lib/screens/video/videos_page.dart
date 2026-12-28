@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
@@ -167,6 +169,7 @@ class _VideosPageState extends State<VideosPage>
               controller: _tabs,
               children: [
                 _Feed(
+                  active: _tabs.index == 0,
                   posts: _forYou,
                   index: _forYouIndex,
                   onIndex: (value) => setState(() => _forYouIndex = value),
@@ -178,6 +181,7 @@ class _VideosPageState extends State<VideosPage>
                 ),
                 AppSettings.instance.isLoggedIn
                     ? _Feed(
+                        active: _tabs.index == 1,
                         posts: _following,
                         index: _followingIndex,
                         onIndex: (value) =>
@@ -242,6 +246,7 @@ class _VideosPageState extends State<VideosPage>
 
 class _Feed extends StatelessWidget {
   const _Feed({
+    required this.active,
     required this.posts,
     required this.index,
     required this.onIndex,
@@ -252,6 +257,7 @@ class _Feed extends StatelessWidget {
     required this.onDelete,
   });
 
+  final bool active;
   final List<TravelPost> posts;
   final int index;
   final ValueChanged<int> onIndex;
@@ -283,7 +289,7 @@ class _Feed extends StatelessWidget {
         final post = posts[itemIndex];
         return _VideoSlide(
           post: post,
-          playing: itemIndex == index,
+          playing: active && itemIndex == index,
           onLike: () => onLike(post),
           onComment: () => onComment(post),
           own: isOwn(post),
@@ -317,9 +323,23 @@ class _VideoSlide extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Trip-replay clips open the route replay player (route +
-        // moments) instead of playing as a plain video/flyover.
-        if (post.isTripReplayClip)
+        // User videos autoplay muted full-screen (TikTok/Reels
+        // style) while this slide is the visible one and pause
+        // off-screen. Trip-replay clips keep their Replay entry:
+        // the video previews behind the route overlay and tapping
+        // opens the replay player. Clips without video keep the
+        // replay cover / route flyover.
+        if (clipVideoUrl(post) != null)
+          _ClipVideoPreview(
+            key: ValueKey('clip-video-${post.id}-${clipVideoUrl(post)}'),
+            url: clipVideoUrl(post)!,
+            posterUrl: clipPosterUrl(post),
+            playing: playing,
+            onTap: post.isTripReplayClip
+                ? () => openClipReplay(context, post)
+                : null,
+          )
+        else if (post.isTripReplayClip)
           _ClipReplayCover(post: post)
         else
           TripFlyover(
@@ -328,6 +348,23 @@ class _VideoSlide extends StatelessWidget {
             playing: playing,
             loop: true,
           ),
+        if (post.isTripReplayClip && clipVideoUrl(post) != null) ...[
+          const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.black54],
+                ),
+              ),
+            ),
+          ),
+          if (post.displayPath.length >= 2)
+            IgnorePointer(
+              child: CustomPaint(painter: _RoutePainter(post.displayPath)),
+            ),
+        ],
         Positioned(
           right: 10,
           bottom: 24,
@@ -467,6 +504,253 @@ class _VideoSlide extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// First user video attached to a clip post, if any. Empty URLs
+/// (still uploading / local placeholder) never autoplay.
+String? clipVideoUrl(TravelPost post) {
+  for (final item in post.media) {
+    if (item.isVideo && item.url.trim().isNotEmpty) return item.url;
+  }
+  return null;
+}
+
+/// First photo attached to a clip post, shown as the poster while
+/// its video buffers.
+String clipPosterUrl(TravelPost post) {
+  for (final item in post.media) {
+    if (!item.isVideo && item.url.startsWith('http')) return item.url;
+  }
+  return '';
+}
+
+/// Full-screen muted autoplay preview for a user video in Clips,
+/// TikTok/Reels style: plays (looping) only while its slide is the
+/// visible one, pauses off-screen, on other tabs, behind pushed
+/// routes and when the app backgrounds. Tap toggles play/pause
+/// (or runs [onTap], e.g. opening trip replay); the speaker button
+/// unmutes. Neighbouring slides initialise paused, so swiping to
+/// them starts playback without a black flash.
+class _ClipVideoPreview extends StatefulWidget {
+  const _ClipVideoPreview({
+    super.key,
+    required this.url,
+    required this.posterUrl,
+    required this.playing,
+    this.onTap,
+  });
+
+  final String url;
+  final String posterUrl;
+  final bool playing;
+  final VoidCallback? onTap;
+
+  @override
+  State<_ClipVideoPreview> createState() => _ClipVideoPreviewState();
+}
+
+class _ClipVideoPreviewState extends State<_ClipVideoPreview>
+    with WidgetsBindingObserver {
+  VideoPlayerController? _controller;
+  bool _ready = false;
+  bool _failed = false;
+  bool _muted = true;
+  bool _userPaused = false;
+  bool _appActive = true;
+  bool _routeCurrent = true;
+
+  bool get _shouldPlay =>
+      widget.playing && !_userPaused && _appActive && _routeCurrent;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _open();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final current = ModalRoute.of(context)?.isCurrent ?? true;
+    if (current != _routeCurrent) {
+      _routeCurrent = current;
+      _syncPlayback();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appActive = state == AppLifecycleState.resumed;
+    _syncPlayback();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ClipVideoPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _controller?.dispose();
+      _controller = null;
+      _ready = false;
+      _failed = false;
+      _userPaused = false;
+      _open();
+      return;
+    }
+    if (oldWidget.playing != widget.playing) {
+      // A fresh slide starts playing even if the user paused a
+      // previous visit to it.
+      if (widget.playing) _userPaused = false;
+      _syncPlayback();
+    }
+  }
+
+  Future<void> _open() async {
+    final url = widget.url;
+    final controller = url.startsWith('http')
+        ? VideoPlayerController.networkUrl(Uri.parse(url))
+        : VideoPlayerController.file(
+            File(url.startsWith('file:') ? Uri.parse(url).toFilePath() : url),
+          );
+    _controller = controller;
+    try {
+      await controller.initialize();
+      if (!mounted || _controller != controller) return;
+      await controller.setLooping(true);
+      await controller.setVolume(_muted ? 0 : 1);
+      setState(() => _ready = true);
+      _syncPlayback();
+    } catch (_) {
+      if (mounted && _controller == controller) {
+        setState(() => _failed = true);
+      }
+    }
+  }
+
+  void _syncPlayback() {
+    final controller = _controller;
+    if (controller == null || !_ready) return;
+    if (_shouldPlay) {
+      if (!controller.value.isPlaying) controller.play();
+    } else if (controller.value.isPlaying) {
+      controller.pause();
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _tap() {
+    if (widget.onTap != null) {
+      widget.onTap!();
+      return;
+    }
+    _userPaused = !_userPaused;
+    _syncPlayback();
+  }
+
+  Future<void> _toggleMute() async {
+    _muted = !_muted;
+    await _controller?.setVolume(_muted ? 0 : 1);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _tap,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const ColoredBox(color: Colors.black),
+          if (widget.posterUrl.isNotEmpty && !_ready)
+            Image.network(
+              widget.posterUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          if (_ready && controller != null)
+            FittedBox(
+              fit: BoxFit.cover,
+              clipBehavior: Clip.hardEdge,
+              child: SizedBox(
+                width: controller.value.size.width,
+                height: controller.value.size.height,
+                child: VideoPlayer(controller),
+              ),
+            ),
+          if (!_ready && !_failed)
+            const Center(
+              child: CircularProgressIndicator(color: Colors.white70),
+            ),
+          if (_failed)
+            const Center(
+              child: Icon(
+                Icons.videocam_off_outlined,
+                color: Colors.white54,
+                size: 52,
+              ),
+            ),
+          if (_ready && _userPaused && widget.onTap == null)
+            const Center(
+              child: Icon(
+                Icons.play_circle_fill,
+                color: Colors.white70,
+                size: 76,
+              ),
+            ),
+          Positioned(
+            top: 104,
+            right: 12,
+            child: Material(
+              color: Colors.black45,
+              shape: const CircleBorder(),
+              child: IconButton(
+                tooltip: _muted ? 'Sound on' : 'Mute',
+                onPressed: _toggleMute,
+                icon: Icon(
+                  _muted ? Icons.volume_off : Icons.volume_up,
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+            ),
+          ),
+          if (_ready && controller != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: ValueListenableBuilder<VideoPlayerValue>(
+                valueListenable: controller,
+                builder: (context, value, _) {
+                  final total = value.duration.inMilliseconds;
+                  final progress = total <= 0
+                      ? 0.0
+                      : (value.position.inMilliseconds / total).clamp(
+                          0.0,
+                          1.0,
+                        );
+                  return LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 3,
+                    color: Brand.gold,
+                    backgroundColor: Colors.white24,
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -8,6 +8,7 @@ import 'package:bagan_pilgrimage/screens/trips/trip_log_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_tracking_page.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/start_trip_section.dart';
+import 'package:bagan_pilgrimage/widgets/travel_stats_card.dart';
 
 /// Trip history, plus "start a trip from here": a prominent start button
 /// (shown even with zero trips) and, while a trip is ongoing, a card with
@@ -162,6 +163,8 @@ class _TripLogsPageState extends State<TripLogsPage> {
           children: [
             if (widget.routeId == null) ...[
               StartTripSection(data: widget.data, onChanged: _refresh),
+              const SizedBox(height: 16),
+              const TravelStatsCard(),
               const SizedBox(height: 16),
             ],
             if (logs.isEmpty)

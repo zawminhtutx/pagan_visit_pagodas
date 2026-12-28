@@ -18,6 +18,9 @@ import 'package:bagan_pilgrimage/widgets/story_publish_banner.dart';
 import 'package:bagan_pilgrimage/widgets/story_strip.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/travel_post_card.dart';
+import 'package:bagan_pilgrimage/widgets/travel_stats_card.dart';
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
+import 'package:bagan_pilgrimage/widgets/clip_replay_opener.dart';
 
 const _chipGrey = Color(0xFFE4E6EB);
 const _muted = Color(0xFF65676B);
@@ -38,6 +41,7 @@ class _ProfilePageState extends State<ProfilePage> {
   List<Friendship> _friends = const [];
   List<StoryItem> _stories = const [];
   List<TripLog> _events = const [];
+  List<TravelPost> _clips = const [];
   PostVisibility? _postFilter;
   BaganData _data = BaganData(places: const [], routes: const []);
   bool _loading = true;
@@ -79,6 +83,7 @@ class _ProfilePageState extends State<ProfilePage> {
     ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
     var friends = const <Friendship>[];
     var stories = const <StoryItem>[];
+    final clips = await SocialService.instance.myClips();
     if (_settings.isLoggedIn) {
       try {
         friends = await ApiClient.instance.friends();
@@ -100,6 +105,7 @@ class _ProfilePageState extends State<ProfilePage> {
       _friends = friends;
       _stories = stories;
       _events = events;
+      _clips = clips;
       _loading = false;
     });
   }
@@ -361,6 +367,12 @@ class _ProfilePageState extends State<ProfilePage> {
               ],
             ),
             SliverToBoxAdapter(child: _header()),
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+                child: TravelStatsCard(),
+              ),
+            ),
             SliverPersistentHeader(
               pinned: true,
               delegate: _PinnedTabBar(
@@ -374,7 +386,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   tabs: [
                     const Tab(text: 'မှတ်တမ်း'),
                     const Tab(text: 'အကြောင်း'),
-                    Tab(text: 'Clips ${_reels.length}'),
+                    Tab(text: 'Clips ${_clips.length + _reels.length}'),
                     Tab(text: 'ပုံများ ${_stillPhotos.length}'),
                     Tab(text: 'ခရီးထွက် ${_events.length}'),
                     const Tab(text: 'ကိုယ်ရေး'),
@@ -1009,12 +1021,12 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _reelsTab() {
     final reels = _reels;
-    if (reels.isEmpty) {
+    if (_clips.isEmpty && reels.isEmpty) {
       return const Center(child: Text('Clips မရှိသေးပါ။'));
     }
     return GridView.builder(
       padding: const EdgeInsets.all(4),
-      itemCount: reels.length,
+      itemCount: _clips.length + reels.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         mainAxisSpacing: 4,
@@ -1022,7 +1034,80 @@ class _ProfilePageState extends State<ProfilePage> {
         childAspectRatio: 9 / 16,
       ),
       itemBuilder: (context, index) {
-        final item = reels[index];
+        if (index < _clips.length) {
+          final clip = _clips[index];
+          return InkWell(
+            onTap: () => openClipReplay(context, clip),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: ColoredBox(
+                color: Brand.terracotta,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    const Center(
+                      child: Icon(
+                        Icons.route_rounded,
+                        color: Brand.gold,
+                        size: 44,
+                      ),
+                    ),
+                    Positioned(
+                      left: 8,
+                      right: 8,
+                      bottom: 8,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            clip.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              Icon(
+                                clip.effectiveVisibility.icon,
+                                color: Brand.gold,
+                                size: 14,
+                              ),
+                              const SizedBox(width: 4),
+                              const Text(
+                                'Replay',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      child: IconButton(
+                        tooltip: 'Delete',
+                        onPressed: () => _deleteClip(clip),
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        final item = reels[index - _clips.length];
         return InkWell(
           onTap: () => _openPhoto(item),
           child: ClipRRect(
@@ -1043,6 +1128,32 @@ class _ProfilePageState extends State<ProfilePage> {
         );
       },
     );
+  }
+
+  Future<void> _deleteClip(TravelPost clip) async {
+    final l10n = context.l10n;
+    final ok = await confirmAction(
+      context,
+      title: l10n.clipDeleteConfirmTitle,
+      message: l10n.clipDeleteConfirmMessage,
+      confirmLabel: 'Delete',
+    );
+    if (!ok || !mounted) return;
+    try {
+      await SocialService.instance.deleteClip(clip);
+      if (!mounted) return;
+      setState(() {
+        _clips = [for (final item in _clips) if (item.id != clip.id) item];
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.clipDeleted)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.clipDeleteFailed)));
+    }
   }
 
   Widget _eventsTab() {

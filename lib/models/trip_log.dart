@@ -188,12 +188,39 @@ class TripTrackPoint {
   });
 
   factory TripTrackPoint.fromJson(Map<String, dynamic> json) => TripTrackPoint(
-    latitude: (json['lat'] as num?)?.toDouble() ?? 0,
-    longitude: (json['lng'] as num?)?.toDouble() ?? 0,
+    latitude:
+        (json['lat'] as num?)?.toDouble() ??
+        (json['latitude'] as num?)?.toDouble() ??
+        0,
+    longitude:
+        (json['lng'] as num?)?.toDouble() ??
+        (json['longitude'] as num?)?.toDouble() ??
+        0,
     at:
-        DateTime.tryParse(json['at']?.toString() ?? '')?.toLocal() ??
+        DateTime.tryParse(
+          (json['at'] ??
+                  json['recordedAt'] ??
+                  json['timestamp'] ??
+                  json['createdAt'] ??
+                  '')
+              .toString(),
+        )?.toLocal() ??
         DateTime.fromMillisecondsSinceEpoch(0),
   );
+
+  bool get isValid => latitude.abs() > 0.0001 && longitude.abs() > 0.0001;
+
+  /// Server upload shape for `POST /trips/:id/track-points/batch`.
+  /// Both coordinate spellings and both timestamp spellings are sent
+  /// so either backend naming reads the same point.
+  Map<String, dynamic> toServerJson() => {
+    'latitude': latitude,
+    'longitude': longitude,
+    'lat': latitude,
+    'lng': longitude,
+    'recordedAt': at.toUtc().toIso8601String(),
+    'at': at.toUtc().toIso8601String(),
+  };
 
   final double latitude;
   final double longitude;
@@ -239,6 +266,7 @@ class TripLog {
     this.serverTripId = '',
     this.visibility = 'PRIVATE',
     this.syncState = TripSyncState.local,
+    this.trackSyncPending = false,
   });
 
   factory TripLog.start({
@@ -316,6 +344,7 @@ class TripLog {
         ? json['visibility'].toString()
         : 'PRIVATE',
     syncState: _syncStateFrom(json['syncState']?.toString()),
+    trackSyncPending: json['trackSyncPending'] == true,
   );
 
   final String id;
@@ -352,6 +381,12 @@ class TripLog {
   /// Server visibility value: PRIVATE, FRIENDS or PUBLIC.
   final String visibility;
   final TripSyncState syncState;
+
+  /// True while the recorded track (with timestamps) still needs
+  /// uploading to the server trip, so route replay works for trips
+  /// that are not on this device. Set on finish, cleared after a
+  /// successful track-points upload; retried by JourneySync.
+  final bool trackSyncPending;
 
   bool get isFromHere => origin == TripOrigin.here;
   bool get isCancelled => status == TripStatus.cancelled;
@@ -441,13 +476,20 @@ class TripLog {
     'serverTripId': serverTripId,
     'visibility': visibility,
     'syncState': syncState.name,
+    'trackSyncPending': trackSyncPending,
   };
 
   /// Keeps server-sync fields from [existing] when this copy does not have
   /// them yet. The background keep-alive isolate persists its own copy of
   /// the log; without this it could wipe a server id that the main isolate
   /// had just stored, or a pending finish/cancel queued for retry.
-  TripLog preserveSyncFieldsFrom(TripLog existing) {
+  /// [trackSyncAuthoritative] is set only by the sync path that just
+  /// uploaded the track: its cleared flag must win, or the retry
+  /// would re-upload forever. Stale copies keep the queued flag.
+  TripLog preserveSyncFieldsFrom(
+    TripLog existing, {
+    bool trackSyncAuthoritative = false,
+  }) {
     if (existing.id != id) return this;
     var next = this;
     if (next.serverTripId.isEmpty && existing.serverTripId.isNotEmpty) {
@@ -487,6 +529,11 @@ class TripLog {
       }
       if (changed) next = next.copyWith(media: mergedMedia);
     }
+    if (!trackSyncAuthoritative &&
+        existing.trackSyncPending &&
+        !next.trackSyncPending) {
+      next = next.copyWith(trackSyncPending: true);
+    }
     final existingPendingTerminal =
         existing.syncState == TripSyncState.pendingFinish ||
         existing.syncState == TripSyncState.pendingCancel;
@@ -525,6 +572,7 @@ class TripLog {
     String? serverTripId,
     String? visibility,
     TripSyncState? syncState,
+    bool? trackSyncPending,
     bool clearPausedAt = false,
     bool clearRunningSince = false,
     bool clearStillSince = false,
@@ -559,6 +607,7 @@ class TripLog {
     serverTripId: serverTripId ?? this.serverTripId,
     visibility: visibility ?? this.visibility,
     syncState: syncState ?? this.syncState,
+    trackSyncPending: trackSyncPending ?? this.trackSyncPending,
   );
 
   static TripSyncState _syncStateFrom(String? raw) {

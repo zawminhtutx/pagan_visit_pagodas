@@ -49,6 +49,31 @@ class TripMomentSync {
     return merged;
   }
 
+  /// Drops server moments that have a queued local delete, so a
+  /// moment deleted offline is not resurrected by the next GET
+  /// before its tombstone DELETE lands. Pure, for tests.
+  static List<TripMedia> withoutPendingDeletes(
+    List<TripMedia> server,
+    Set<String> pendingServerIds,
+  ) => [
+    for (final item in server)
+      if (!pendingServerIds.contains(item.serverId) &&
+          !pendingServerIds.contains(item.id))
+        item,
+  ];
+
+  static Future<Set<String>> _pendingDeleteIdsFor(
+    String serverTripId,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final queued = prefs.getStringList(_pendingDeletesKey) ?? <String>[];
+    return {
+      for (final entry in queued)
+        if (entry.startsWith('$serverTripId|'))
+          entry.substring(serverTripId.length + 1),
+    };
+  }
+
   static bool _canSync(TripLog log) =>
       ApiClient.instance.isLoggedIn && log.serverTripId.isNotEmpty;
 
@@ -80,14 +105,27 @@ class TripMomentSync {
       }
     }
     try {
-      final server = await ApiClient.instance.tripMoments(
+      // Flush queued deletes first, then keep any still-pending
+      // tombstones out of the merge so deleted moments stay deleted.
+      await _retryDeletes();
+      final pendingDeletes = await _pendingDeleteIdsFor(
         current.serverTripId,
       );
-      if (server.isNotEmpty) {
+      final server = withoutPendingDeletes(
+        await ApiClient.instance.tripMoments(current.serverTripId),
+        pendingDeletes,
+      );
+      final local = [
+        for (final item in current.media)
+          if (!pendingDeletes.contains(item.serverId) &&
+              !pendingDeletes.contains(item.id))
+            item,
+      ];
+      if (server.isNotEmpty || local.length != current.media.length) {
         current = await _storeMedia(
           store,
           current.id,
-          mergeMoments(current.media, server),
+          mergeMoments(local, server),
         );
       }
     } catch (_) {

@@ -82,7 +82,42 @@ class ApiClient {
     if (accessToken != null && accessToken.isNotEmpty) 'accessToken': accessToken,
   });
 
-  Future<void> logout() => _settings.clearSession();
+  Future<void> logout() async {
+    // Unregister push first, while the auth token still works.
+    try {
+      await unregisterDeviceToken();
+    } catch (_) {}
+    await _settings.clearSession();
+  }
+
+  /// Register this device's FCM token for push notifications.
+  Future<void> registerDeviceToken({
+    required String token,
+    required String platform,
+    required String deviceId,
+  }) async {
+    if (token.isEmpty || !isLoggedIn) return;
+    await _send(
+      'POST',
+      '/me/device-tokens',
+      body: {'token': token, 'platform': platform, 'deviceId': deviceId},
+    );
+  }
+
+  /// Remove this device's FCM token (logout / push toggle off).
+  /// Defaults to the stored token; no-op when there is none.
+  Future<void> unregisterDeviceToken([String? token]) async {
+    final value = (token == null || token.isEmpty)
+        ? _settings.pushToken
+        : token;
+    if (value.isEmpty || !isLoggedIn) return;
+    await _send(
+      'DELETE',
+      '/me/device-tokens',
+      body: {'token': value, 'deviceId': _settings.pushDeviceId},
+    );
+  }
+
 
   Future<Map<String, dynamic>> getJourney() async {
     final decoded = await _send('GET', '/me/journey');

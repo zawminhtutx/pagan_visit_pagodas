@@ -64,6 +64,7 @@ class _StoryViewerPageState extends State<StoryViewerPage>
     if (_index >= _ringStories.length) _index = 0;
     final story = _current;
     _markSeen(story);
+    _prefetchNeighbours();
     _progress.stop();
     if (story.isVideo) {
       _progress
@@ -80,6 +81,27 @@ class _StoryViewerPageState extends State<StoryViewerPage>
     if (duration <= Duration.zero) return;
     _progress.duration = duration;
     if (!_paused && !_advancing) _progress.forward(from: 0);
+  }
+
+  /// Prefetch the next stories' images while this one shows, so
+  /// advancing (and first opening, via the strip's prefetch) does
+  /// not stall on a download.
+  void _prefetchNeighbours() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final upcoming = <StoryItem>[
+        if (_index + 1 < _ringStories.length) _ringStories[_index + 1],
+        if (_index + 2 < _ringStories.length) _ringStories[_index + 2],
+        if (_ring + 1 < widget.rings.length &&
+            widget.rings[_ring + 1].isNotEmpty)
+          widget.rings[_ring + 1].first,
+      ];
+      for (final item in upcoming) {
+        if (item.isVideo) continue;
+        final image = ProfilePhoto.provider(item.mediaUrl);
+        if (image != null) precacheImage(image, context);
+      }
+    });
   }
 
   Future<void> _markSeen(StoryItem story) async {

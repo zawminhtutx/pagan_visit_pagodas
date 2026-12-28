@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
@@ -6,6 +8,7 @@ import 'package:bagan_pilgrimage/screens/social/compose_story_page.dart';
 import 'package:bagan_pilgrimage/screens/social/story_viewer_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
+import 'package:bagan_pilgrimage/widgets/post_media_strip.dart';
 
 const _cardW = 112.0;
 const _cardH = 188.0;
@@ -93,6 +96,21 @@ class StoryStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rings = _rings;
+    // Prefetch covers/avatars at card size so opening a story and
+    // the animated previews paint instantly instead of waiting on
+    // full-resolution downloads.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!context.mounted) return;
+      for (final ring in rings.take(8)) {
+        for (final item in ring.items.take(2)) {
+          if (item.isVideo) continue;
+          final image = ProfilePhoto.provider(item.mediaUrl, cacheWidth: 336);
+          if (image != null) precacheImage(image, context);
+        }
+        final avatar = ProfilePhoto.provider(ring.user.avatarUrl, cacheWidth: 96);
+        if (avatar != null) precacheImage(avatar, context);
+      }
+    });
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -234,22 +252,99 @@ class _CreateStoryCardState extends State<_CreateStoryCard> {
   }
 }
 
-class _StoryPhotoCard extends StatelessWidget {
+class _StoryPhotoCard extends StatefulWidget {
   const _StoryPhotoCard({required this.ring, required this.onTap});
   final StoryRing ring;
   final VoidCallback onTap;
 
   @override
+  State<_StoryPhotoCard> createState() => _StoryPhotoCardState();
+}
+
+/// Animated story preview, social-media style: the cover slowly
+/// zooms/pans (Ken Burns), cycles through the ring's stories with a
+/// crossfade, and video covers autoplay muted in a loop instead of
+/// sitting as a static thumbnail.
+class _StoryPhotoCardState extends State<_StoryPhotoCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _zoom;
+  Timer? _cycle;
+  int _index = 0;
+  int _videoLoop = 0;
+
+  StoryRing get ring => widget.ring;
+
+  StoryItem get _cover {
+    final items = ring.items;
+    if (items.isEmpty) return ring.cover;
+    return items[_index % items.length];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _zoom = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 6),
+    )..repeat(reverse: true);
+    if (ring.items.length > 1) {
+      _cycle = Timer.periodic(const Duration(milliseconds: 2800), (_) {
+        if (mounted) setState(() => _index += 1);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _cycle?.cancel();
+    _zoom.dispose();
+    super.dispose();
+  }
+
+  Widget _animatedCover(StoryItem cover) {
+    if (cover.isVideo) {
+      return MediaFill(
+        key: ValueKey('story-preview-${cover.id}-$_videoLoop'),
+        url: cover.mediaUrl,
+        isVideo: true,
+        autoplay: true,
+        muted: true,
+        onEnded: () {
+          if (mounted) setState(() => _videoLoop += 1);
+        },
+      );
+    }
+    final image = ProfilePhoto.provider(cover.mediaUrl, cacheWidth: 336);
+    if (image == null) return _VideoFallback(isVideo: cover.isVideo);
+    return AnimatedBuilder(
+      animation: _zoom,
+      builder: (context, child) {
+        final t = Curves.easeInOut.transform(_zoom.value);
+        return Transform.scale(
+          scale: 1 + 0.14 * t,
+          alignment: Alignment(-0.4 + 0.8 * t, -0.3 + 0.6 * t),
+          child: child,
+        );
+      },
+      child: Image(
+        image: image,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) =>
+            _VideoFallback(isVideo: cover.isVideo),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final cover = ring.cover;
-    final image = ProfilePhoto.provider(cover.mediaUrl);
-    final avatar = ProfilePhoto.provider(ring.user.avatarUrl);
+    final cover = _cover;
+    final avatar = ProfilePhoto.provider(ring.user.avatarUrl, cacheWidth: 96);
     return Padding(
       padding: const EdgeInsets.only(right: 10),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: onTap,
+          onTap: widget.onTap,
           borderRadius: BorderRadius.circular(12),
           child: Ink(
             width: _cardW,
@@ -263,17 +358,13 @@ class _StoryPhotoCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (image != null)
-                    Image(
-                      image: image,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          _VideoFallback(
-                        isVideo: cover.isVideo,
-                      ),
-                    )
-                  else
-                    _VideoFallback(isVideo: cover.isVideo),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 600),
+                    child: KeyedSubtree(
+                      key: ValueKey(cover.id),
+                      child: _animatedCover(cover),
+                    ),
+                  ),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(

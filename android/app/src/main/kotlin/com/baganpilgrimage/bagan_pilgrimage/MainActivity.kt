@@ -3,6 +3,10 @@ package com.baganpilgrimage.bagan_pilgrimage
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.provider.OpenableColumns
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -95,10 +99,67 @@ class MainActivity : FlutterActivity() {
             name.endsWith(".3gp") ||
             name.endsWith(".mkv")
         val dest = File(cacheDir, "story_pick_${System.currentTimeMillis()}${if (isVideo) ".mp4" else ".jpg"}")
-        contentResolver.openInputStream(uri)?.use { input ->
-            dest.outputStream().use { output -> input.copyTo(output) }
-        } ?: error("Gallery file ဖတ်မရပါ")
+        if (isVideo) {
+            contentResolver.openInputStream(uri)?.use { input ->
+                dest.outputStream().use { output -> input.copyTo(output) }
+            } ?: error("Gallery file ဖတ်မရပါ")
+        } else {
+            // Compress/resize client-side before upload: the gallery
+            // picker used to copy the full-size original, so story
+            // uploads (and friends opening them) were slow. Max
+            // 1600px long edge, JPEG 80, EXIF rotation applied.
+            compressImage(uri, dest)
+        }
         return mapOf("path" to dest.absolutePath, "isVideo" to isVideo)
+    }
+
+    private fun compressImage(uri: Uri, dest: File) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        } ?: error("Gallery file ဖတ်မရပါ")
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 1600 ||
+            bounds.outHeight / (sample * 2) >= 1600
+        ) {
+            sample *= 2
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        var bitmap = contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, options)
+        } ?: error("Gallery file ဖတ်မရပါ")
+        val longEdge = maxOf(bitmap.width, bitmap.height)
+        if (longEdge > 1600) {
+            val scale = 1600f / longEdge
+            bitmap = Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * scale).toInt().coerceAtLeast(1),
+                (bitmap.height * scale).toInt().coerceAtLeast(1),
+                true,
+            )
+        }
+        val rotation = try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                when (ExifInterface(input).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL,
+                )) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+            } ?: 0f
+        } catch (error: Exception) {
+            0f
+        }
+        if (rotation != 0f) {
+            val matrix = Matrix().apply { postRotate(rotation) }
+            bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        }
+        dest.outputStream().use { output ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 80, output)
+        }
     }
 
     private fun displayName(uri: Uri): String {

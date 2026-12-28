@@ -65,11 +65,43 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
 
   void _onPublish() {
     if (!mounted) return;
+    // Rebuild so the optimistic pending story appears/disappears
+    // in the strip immediately.
+    setState(() {});
     final queue = StoryPublishQueue.instance;
     final message = queue.lastMessage;
     if (message == null || message == _shownPublishMessage) return;
     _shownPublishMessage = message;
     if (!queue.isBusy && !queue.lastFailed) _loadStories();
+  }
+
+  /// Optimistic UI: a story being uploaded shows in the strip
+  /// right away from its local file, instead of only appearing
+  /// after the upload + refetch finish.
+  List<StoryItem> _storiesWithPending() {
+    final pending = [
+      for (final job in StoryPublishQueue.instance.jobs)
+        if (job.isActive)
+          StoryItem(
+            id: 'pending-${job.id}',
+            user: SocialUser(
+              id: AppSettings.instance.authUserId.isEmpty
+                  ? 'me'
+                  : AppSettings.instance.authUserId,
+              name: _name,
+              avatarUrl: _avatarUrl,
+            ),
+            mediaUrl: 'file:${job.filePath}',
+            caption: job.caption,
+            isVideo: job.isVideo,
+            seen: true,
+            mine: true,
+            createdAt: job.createdAt,
+            expiresAt: job.createdAt.add(const Duration(hours: 24)),
+          ),
+    ];
+    if (pending.isEmpty) return _stories;
+    return [...pending, ..._stories];
   }
 
   Future<void> _loadPosts() async {
@@ -227,7 +259,7 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
                   const SliverToBoxAdapter(child: StoryPublishBanner()),
                   SliverToBoxAdapter(
                     child: StoryStrip(
-                      stories: _stories,
+                      stories: _storiesWithPending(),
                       onChanged: _loadStories,
                     ),
                   ),

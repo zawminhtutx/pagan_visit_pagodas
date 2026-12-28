@@ -89,6 +89,7 @@ class MediaFill extends StatelessWidget {
     this.onEnded,
     this.onReady,
     this.onTap,
+    this.muted = false,
   });
 
   final String url;
@@ -101,6 +102,7 @@ class MediaFill extends StatelessWidget {
   /// When set, tapping the video calls this instead of play/pause
   /// (post cards open the post detail).
   final VoidCallback? onTap;
+  final bool muted;
 
   @override
   Widget build(BuildContext context) {
@@ -112,6 +114,7 @@ class MediaFill extends StatelessWidget {
         onEnded: onEnded,
         onReady: onReady,
         onTap: onTap,
+        muted: muted,
       );
     }
     return _ImageFill(url: url);
@@ -133,6 +136,20 @@ class _ImageFill extends StatelessWidget {
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
+      // Progressive: fade in over the placeholder instead of
+      // popping in when the download finishes.
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded || frame != null) {
+          return AnimatedOpacity(
+            opacity: 1,
+            duration: const Duration(milliseconds: 250),
+            child: child,
+          );
+        }
+        return const Center(
+          child: CircularProgressIndicator(color: Colors.white54),
+        );
+      },
       errorBuilder: (context, error, stackTrace) => const Center(
         child: Icon(Icons.broken_image, color: Colors.white54, size: 48),
       ),
@@ -148,6 +165,7 @@ class _VideoFill extends StatefulWidget {
     this.onEnded,
     this.onReady,
     this.onTap,
+    this.muted = false,
   });
 
   final String url;
@@ -156,6 +174,7 @@ class _VideoFill extends StatefulWidget {
   final VoidCallback? onEnded;
   final ValueChanged<Duration>? onReady;
   final VoidCallback? onTap;
+  final bool muted;
 
   @override
   State<_VideoFill> createState() => _VideoFillState();
@@ -201,6 +220,7 @@ class _VideoFillState extends State<_VideoFill> {
     _controller!.addListener(_onTick);
     _controller!.initialize().then((_) {
       if (!mounted) return;
+      if (widget.muted) _controller!.setVolume(0);
       widget.onReady?.call(_controller!.value.duration);
       if (widget.autoplay && !widget.paused) {
         _controller!.play();

@@ -28,9 +28,25 @@ class ProfilePhoto {
   static String coverFileNameFor(String userId) =>
       'profile_cover_${_ownerSuffix(userId)}.jpg';
 
-  static String get _currentUserId {
-    final settings = AppSettings.instance;
-    return settings.isLoggedIn ? settings.authUserId : '';
+  static String get _currentUserId => AppSettings.instance.accountKey;
+
+  /// True when [url] is a local photo file belonging to [userId]
+  /// (per-account filename). Legacy shared files
+  /// (`profile_avatar.jpg`) and other accounts' files are not owned:
+  /// carrying them into a switched/new account is how the previous
+  /// account's profile/cover photo kept showing.
+  static bool isOwnedBy(String url, String userId, {required bool cover}) {
+    if (userId.isEmpty) return false;
+    final path = url.startsWith('file:') ? url.substring(5) : url;
+    final name = path.split(RegExp(r'[/\\]')).last;
+    return name ==
+        (cover ? coverFileNameFor(userId) : avatarFileNameFor(userId));
+  }
+
+  static Future<void> evict(String url) async {
+    try {
+      await provider(url)?.evict();
+    } catch (_) {}
   }
 
   static Future<String> pickCompressedDataUrl() async {

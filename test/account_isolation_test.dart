@@ -169,6 +169,105 @@ void main() {
     expect(merged.avatarUrl, 'https://example.com/b.jpg');
   });
 
+  test('name-only server profile does not inherit previous photos', () {
+    // Google sign-up/switch: server profile has a display name but no
+    // photos yet, so it is not "empty". The cached local files are the
+    // previous account's (legacy shared names) and must not carry over.
+    const local = UserProfileData(
+      displayName: 'Account A',
+      avatarUrl: 'file:/photos/profile_avatar.jpg',
+      coverUrl: 'file:/photos/profile_cover_user-a.jpg',
+    );
+    const remote = UserProfileData(displayName: 'Account B');
+    final merged = SocialService.mergeRemoteProfile(
+      local: local,
+      remote: remote,
+      userId: 'user-b',
+    );
+    expect(merged.displayName, 'Account B');
+    expect(merged.avatarUrl, isEmpty);
+    expect(merged.coverUrl, isEmpty);
+  });
+
+  test('server photos win over stale local photo files on switch', () {
+    const local = UserProfileData(
+      displayName: 'Account A',
+      avatarUrl: 'file:/photos/profile_avatar_user-b.jpg',
+      coverUrl: 'file:/photos/profile_cover_user-b.jpg',
+    );
+    const remote = UserProfileData(
+      displayName: 'Account B',
+      avatarUrl: 'data:image/jpeg;base64,BBBB',
+      coverUrl: 'https://example.com/b-cover.jpg',
+    );
+    final merged = SocialService.mergeRemoteProfile(
+      local: local,
+      remote: remote,
+      userId: 'user-b',
+    );
+    expect(merged.avatarUrl, 'data:image/jpeg;base64,BBBB');
+    expect(merged.coverUrl, 'https://example.com/b-cover.jpg');
+  });
+
+  test('own locally picked photo kept only when server has none', () {
+    const local = UserProfileData(
+      avatarUrl: 'file:/photos/profile_avatar_user-b.jpg',
+    );
+    final merged = SocialService.mergeRemoteProfile(
+      local: local,
+      remote: const UserProfileData(displayName: 'Account B'),
+      userId: 'user-b',
+    );
+    // File does not exist in the test environment, so preferLocalFile
+    // falls back to empty rather than a broken path.
+    expect(merged.avatarUrl, isEmpty);
+    expect(
+      ProfilePhoto.isOwnedBy(
+        'file:/photos/profile_avatar_user-b.jpg',
+        'user-b',
+        cover: false,
+      ),
+      isTrue,
+    );
+    expect(
+      ProfilePhoto.isOwnedBy(
+        'file:/photos/profile_avatar_user-a.jpg',
+        'user-b',
+        cover: false,
+      ),
+      isFalse,
+    );
+    expect(
+      ProfilePhoto.isOwnedBy(
+        'file:/photos/profile_avatar.jpg',
+        'user-b',
+        cover: false,
+      ),
+      isFalse,
+    );
+  });
+
+  test('accountKey falls back to email, never shared guest bucket', () async {
+    final settings = AppSettings.instance;
+    await settings.setSession(
+      token: 'opaque-token-a',
+      email: 'A@Example.com',
+      name: 'Account A',
+    );
+    expect(settings.authUserId, isEmpty);
+    expect(settings.accountKey, 'a@example.com');
+    await settings.setSession(
+      token: 'opaque-token-b',
+      email: 'b@example.com',
+      name: 'Account B',
+    );
+    expect(settings.accountKey, 'b@example.com');
+    expect(
+      JourneyStore.dataFileNameFor(settings.accountKey),
+      isNot(JourneyStore.dataFileNameFor('a@example.com')),
+    );
+  });
+
   test('profile photos are stored per account', () {
     expect(
       ProfilePhoto.avatarFileNameFor('user-a'),

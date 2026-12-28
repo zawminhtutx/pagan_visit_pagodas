@@ -872,7 +872,7 @@ class JourneyStore {
   static Future<File> _dataFile() async {
     final directory = await getApplicationDocumentsDirectory();
     final settings = AppSettings.instance;
-    final userId = settings.isLoggedIn ? settings.authUserId : '';
+    final userId = settings.accountKey;
     File named(String name) =>
         File('${directory.path}${Platform.pathSeparator}$name');
     final target = named(dataFileNameFor(userId));
@@ -883,7 +883,23 @@ class JourneyStore {
       // One-time migration. When signed out but saved accounts exist the
       // legacy data belongs to one of them, so leave it for that account
       // to claim on sign-in instead of showing it to a guest/new account.
-      if (userId.isNotEmpty || settings.savedAccounts.isEmpty) {
+      // Only claim the legacy file when it cannot belong to another
+      // account: the recorded last writer is this account/guest, or
+      // there is no other saved account it could belong to. Otherwise
+      // leave it — renaming it into a switched account hands that
+      // account the previous account's profile and photos.
+      final lastWriter = settings.localDataOwnerId;
+      final otherSaved = settings.savedAccounts.any(
+        (account) =>
+            account.userId != settings.authUserId &&
+            account.email.toLowerCase() != settings.authEmail.toLowerCase(),
+      );
+      final mayClaim =
+          userId.isEmpty
+              ? settings.savedAccounts.isEmpty
+              : (lastWriter == userId ||
+                  (lastWriter == null && !otherSaved));
+      if (mayClaim) {
         await legacy.rename(target.path);
         return target;
       }
@@ -1172,9 +1188,7 @@ class JourneyStore {
       const JsonEncoder.withIndent('  ').convert(data.toJson()),
     );
     final settings = AppSettings.instance;
-    await settings.setLocalDataOwnerId(
-      settings.isLoggedIn ? settings.authUserId : '',
-    );
+    await settings.setLocalDataOwnerId(settings.accountKey);
     if (!_suppressSync) afterWrite?.call(data);
   }
 }

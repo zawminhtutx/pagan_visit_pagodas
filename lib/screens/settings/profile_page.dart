@@ -48,19 +48,41 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _loading = true;
   bool _busy = false;
   String? _shownPublishMessage;
+  String _loadedAccountKey = '';
 
   @override
   void initState() {
     super.initState();
     _data = widget.data ?? _data;
+    _loadedAccountKey = _settings.accountKey;
     StoryPublishQueue.instance.addListener(_onPublish);
+    _settings.addListener(_onAccountChanged);
     _load();
   }
 
   @override
   void dispose() {
     StoryPublishQueue.instance.removeListener(_onPublish);
+    _settings.removeListener(_onAccountChanged);
     super.dispose();
+  }
+
+  /// Switching Gmail account while this page is alive must not keep
+  /// showing the previous account's profile/cover photo and posts:
+  /// clear everything and refetch for the new account.
+  void _onAccountChanged() {
+    if (!mounted || _settings.accountKey == _loadedAccountKey) return;
+    _loadedAccountKey = _settings.accountKey;
+    setState(() {
+      _profile = const UserProfileData.empty();
+      _posts = const [];
+      _friends = const [];
+      _stories = const [];
+      _events = const [];
+      _clips = const [];
+      _loading = true;
+    });
+    _load();
   }
 
   void _onPublish() {
@@ -73,6 +95,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _load() async {
+    final accountKey = _settings.accountKey;
     final profile = await SocialService.instance.loadProfile();
     final catalog = widget.data ?? await BaganRepository.loadLocal();
     final posts = await SocialService.instance.myTimeline();
@@ -96,7 +119,9 @@ class _ProfilePageState extends State<ProfilePage> {
         ];
       } catch (_) {}
     }
-    if (!mounted) return;
+    // Account switched mid-load: discard the previous account's data;
+    // _onAccountChanged already started the new account's load.
+    if (!mounted || _settings.accountKey != accountKey) return;
     setState(() {
       _profile = profile.displayName.isNotEmpty
           ? profile

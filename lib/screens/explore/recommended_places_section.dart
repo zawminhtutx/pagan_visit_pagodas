@@ -21,8 +21,9 @@ import 'package:bagan_pilgrimage/theme/brand.dart';
 /// place collapse into a single card (keeping the catalog identity so
 /// want-to-go / visited marks keep working).
 ///
-/// The recommended-city select box defaults to the app's selected city
-/// ([selectedCityId]): a selected city shows only its places. The
+/// The recommended-city select box only shows before a city is
+/// chosen: once a city is selected (the app's [selectedCityId], or one
+/// picked in the box) it hides and only that city's places show. The
 /// whole section is scoped to the selected country
 /// ([selectedCountryId]): changing country shows only that country's
 /// cities in the select box and only its places, and All means all
@@ -52,8 +53,8 @@ class RecommendedPlacesSection extends StatefulWidget {
   final String query;
 
   /// The app's currently selected catalog city id ('' = no city
-  /// selected, show all). The city select box follows this until the
-  /// user picks another city or All.
+  /// selected yet). The recommended-city select box shows only while
+  /// no city is selected; once one is, the box hides.
   final String selectedCityId;
   final String selectedCityLabel;
 
@@ -172,14 +173,63 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
   bool _visited(Pagoda place) =>
       placeMatchesState(place, _journeyFor(place), PlaceStateFilter.visited);
 
+  /// Ask before removing a mark: ဖြုတ်မှာလား — Yes / No. Only a Yes
+  /// unmarks; No (or dismissing the dialog) keeps the mark.
+  Future<bool> _confirmUnmark(Pagoda place, {required bool visited}) async {
+    final name = _isMy
+        ? (place.mmName.isNotEmpty ? place.mmName : place.engName)
+        : (place.engName.isNotEmpty ? place.engName : place.mmName);
+    final mark = visited
+        ? (_isMy ? 'ရောက်ပြီး' : 'Visited')
+        : (_isMy ? 'သွားချင်သည်' : 'Want to go');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Brand.cream,
+        title: Text(_isMy ? 'ဖြုတ်မှာလား?' : 'Remove this mark?'),
+        content: Text(
+          _isMy
+              ? '“$name” ကို $mark စာရင်းကနေ ဖြုတ်မှာလား?'
+              : 'Remove “$name” from $mark?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('No'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Brand.terracotta,
+              foregroundColor: Brand.cream,
+            ),
+            child: const Text('Yes'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
   /// Toggle သွားချင်သည် / ရောက်ပြီး on a card. Local-first through
   /// [JourneyStore], which pushes the place state to the server (and
   /// bulk sync reconciles offline), exactly like place detail.
+  ///
+  /// In the သွားချင်သည် / ရောက်ပြီး tabs, unmarking asks first
+  /// (yes/no) and only a Yes removes the mark.
   Future<void> _toggleMark(Pagoda place, {required bool visited}) async {
     final key = '${place.id}|${visited ? 'visited' : 'want'}';
     if (_toggling.contains(key)) return;
     _toggling.add(key);
     try {
+      final currentlyMarked = visited ? _visited(place) : _wantToGo(place);
+      if (shouldConfirmPlaceUnmark(
+        tab: widget.stateFilter,
+        currentlyMarked: currentlyMarked,
+      )) {
+        final confirmed = await _confirmUnmark(place, visited: visited);
+        if (!confirmed || !mounted) return;
+      }
       final store = JourneyStore(
         place.cityId.isEmpty ? null : place.cityId,
       );
@@ -264,8 +314,8 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
         _loading = false;
         // Resolve the selected catalog city id (e.g. `yangon`) to this
         // dataset's city id (e.g. `city-yangon`). A selected city with
-        // no recommended places keeps filtering (empty state, All in
-        // the select box clears) instead of showing every city.
+        // no recommended places keeps filtering (empty state) instead
+        // of showing every city.
         _cityId = resolveRecommendedCityId(
           data.cities,
           _cityId,
@@ -512,17 +562,22 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
             ],
           ),
           const SizedBox(height: 10),
-          _CitySelectBox(
-            // Never hand the dropdown a value outside its options
-            // (e.g. previous country's city before data loads).
-            value: _cityOptions.any((option) => option.id == _cityId)
-                ? _cityId
-                : '',
-            options: _cityOptions,
-            label: _isMy ? 'အကြံပြုမြို့' : 'Recommended city',
-            onChanged: (value) => setState(() => _cityId = value ?? ''),
-          ),
-          const SizedBox(height: 10),
+          // Recommended-city selector: only before a city is chosen.
+          // Once a city is selected (app selection or picked here) it
+          // hides — the cards below are already that city's places.
+          if (_cityId.isEmpty) ...[
+            _CitySelectBox(
+              // Never hand the dropdown a value outside its options
+              // (e.g. previous country's city before data loads).
+              value: _cityOptions.any((option) => option.id == _cityId)
+                  ? _cityId
+                  : '',
+              options: _cityOptions,
+              label: _isMy ? 'အကြံပြုမြို့' : 'Recommended city',
+              onChanged: (value) => setState(() => _cityId = value ?? ''),
+            ),
+            const SizedBox(height: 10),
+          ],
           if (_showLogin) ...[
             _LoginPrompt(onLogIn: _logIn),
             const SizedBox(height: 10),

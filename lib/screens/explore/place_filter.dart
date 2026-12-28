@@ -45,6 +45,18 @@ bool placeMatchesState(
   };
 }
 
+/// Whether unmarking a card in [tab] must ask first (yes/no dialog).
+///
+/// Only the သွားချင်သည် / ရောက်ပြီး tabs confirm, and only when the tap
+/// would remove an existing mark — marking a place never asks, and the
+/// မရောက်ဖူး tab keeps its one-tap toggle.
+bool shouldConfirmPlaceUnmark({
+  required PlaceStateFilter tab,
+  required bool currentlyMarked,
+}) =>
+    currentlyMarked &&
+    (tab == PlaceStateFilter.wantToGo || tab == PlaceStateFilter.visited);
+
 /// State + kind, applied together (AND) on top of the city and search
 /// filtering Explore already does per source: catalog places come from the
 /// selected city's data, custom places from that city's journey, and

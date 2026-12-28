@@ -433,5 +433,9 @@
   "deleteAccountConfirmTitle": "အကောင့်ကို အပြီးတိုင် ဖျက်မည်လား။",
   "deleteAccountConfirmMessage": "ပရိုဖိုင်၊ ပို့စ်၊ ခရီးစဉ်နှင့် ဆက်တင်များ အပြီးတိုင် ပျက်သွားမည်။",
   "settingsSaveFailed": "သိမ်း၍ မရပါ။ ကွန်ရက် စစ်ပြီး ထပ်စမ်းပါ။",
-  "accountSignInPrompt": "အကောင့် ဆက်တင် စီမံရန် အကောင့်ဝင်ပါ။"
+  "accountSignInPrompt": "အကောင့် ဆက်တင် စီမံရန် အကောင့်ဝင်ပါ။",
+  "postDetailTitle": "ပို့စ်",
+  "routeSection": "ခရီးစဉ် လမ်းကြောင်း",
+  "photosSection": "ဓာတ်ပုံနှင့် ဗီဒီယိုများ",
+  "noRouteRecord": "ဤပို့စ်တွင် လမ်းကြောင်း မှတ်တမ်း မပါပါ။"
 }

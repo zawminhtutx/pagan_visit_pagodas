@@ -1347,4 +1347,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountSignInPrompt => 'Sign in to manage your account settings.';
+
+  @override
+  String get postDetailTitle => 'Post';
+
+  @override
+  String get routeSection => 'Trip route';
+
+  @override
+  String get photosSection => 'Photos & videos';
+
+  @override
+  String get noRouteRecord => 'No route record attached to this post.';
 }

@@ -9,6 +9,7 @@ import 'package:bagan_pilgrimage/models/city_catalog.dart';
 import 'package:bagan_pilgrimage/models/country_catalog.dart';
 import 'package:bagan_pilgrimage/models/trip_city.dart';
 import 'package:bagan_pilgrimage/models/ybs.dart';
+import 'package:bagan_pilgrimage/models/transit.dart';
 import 'package:bagan_pilgrimage/models/recommended_place.dart';
 import 'package:bagan_pilgrimage/models/community.dart';
 import 'package:bagan_pilgrimage/models/feedback.dart';
@@ -508,6 +509,69 @@ class ApiClient {
     return [
       for (final raw in decoded['stops'] as List? ?? const [])
         if (raw is Map) YbsStop.fromJson(Map<String, dynamic>.from(raw)),
+    ];
+  }
+
+  /// Bangkok / Prague public-transport lines — any logged-in user can
+  /// read; login required (401 for guests), like Yangon YBS. Callers
+  /// fail soft while the backend transit endpoints roll out.
+  Future<Map<String, dynamic>> transitVersion(String cityId) async {
+    final decoded = await _send(
+      'GET',
+      '/cities/${Uri.encodeComponent(cityId)}/transit/version',
+      auth: true,
+    );
+    return decoded;
+  }
+
+  Future<List<TransitRouteSummary>> transitRoutes(
+    String cityId, {
+    String query = '',
+  }) async {
+    final base = '/cities/${Uri.encodeComponent(cityId)}/transit/routes';
+    final suffix = query.trim().isEmpty
+        ? base
+        : '$base?q=${Uri.encodeQueryComponent(query.trim())}';
+    final raw = await _request('GET', suffix, auth: true);
+    final list = raw is Map ? raw['routes'] : raw;
+    return [
+      for (final item in list as List? ?? const [])
+        if (item is Map)
+          TransitRouteSummary.fromJson(Map<String, dynamic>.from(item)),
+    ];
+  }
+
+  Future<TransitRouteDetail> transitRoute(String cityId, String id) async {
+    final raw = await _request(
+      'GET',
+      '/cities/${Uri.encodeComponent(cityId)}/transit/routes/'
+      '${Uri.encodeComponent(id)}',
+      auth: true,
+    );
+    final route = raw is Map ? (raw['route'] ?? raw) : null;
+    if (route is! Map) throw ApiException('Transit route not found');
+    return TransitRouteDetail.fromJson(Map<String, dynamic>.from(route));
+  }
+
+  Future<List<TransitStop>> transitStops(
+    String cityId, {
+    String query = '',
+    String routeId = '',
+  }) async {
+    final params = <String>[
+      if (query.trim().isNotEmpty)
+        'q=${Uri.encodeQueryComponent(query.trim())}',
+      if (routeId.isNotEmpty)
+        'routeId=${Uri.encodeQueryComponent(routeId)}',
+    ];
+    final base = '/cities/${Uri.encodeComponent(cityId)}/transit/stops';
+    final suffix = params.isEmpty ? base : '$base?${params.join('&')}';
+    final raw = await _request('GET', suffix, auth: true);
+    final list = raw is Map ? raw['stops'] : raw;
+    return [
+      for (final item in list as List? ?? const [])
+        if (item is Map)
+          TransitStop.fromJson(Map<String, dynamic>.from(item)),
     ];
   }
 

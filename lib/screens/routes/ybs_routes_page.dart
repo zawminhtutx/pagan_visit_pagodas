@@ -106,9 +106,18 @@ class YbsBusBadge extends StatelessWidget {
 /// Small cream name chip shown above a stop/terminal point on the map,
 /// with a stem dot that sits on the stop itself.
 class YbsStopLabel extends StatelessWidget {
-  const YbsStopLabel({super.key, required this.name, this.terminal = false});
+  const YbsStopLabel({
+    super.key,
+    required this.name,
+    this.terminal = false,
+    this.icon = Icons.directions_bus,
+  });
 
   final String name;
+
+  /// Mode icon for intermediate stops (bus for YBS; metro/tram/ferry/…
+  /// on the Bangkok/Prague transit maps). Terminals always use a flag.
+  final IconData icon;
 
   /// Terminals (ဂိတ်) get a terracotta chip with cream text so the ends of
   /// the line stand out from intermediate stops.
@@ -144,7 +153,7 @@ class YbsStopLabel extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                terminal ? Icons.flag : Icons.directions_bus,
+                terminal ? Icons.flag : icon,
                 size: 11,
                 color: foreground,
               ),

@@ -30,7 +30,8 @@ class CommunitySection extends StatefulWidget {
     this.cityId = '',
   });
 
-  /// [CommunityTarget.place] or [CommunityTarget.ybsRoute].
+  /// [CommunityTarget.place], [CommunityTarget.ybsRoute] or
+  /// [CommunityTarget.transitRoute].
   final String targetType;
   final String targetId;
   final String targetTitle;
@@ -652,7 +653,11 @@ class _CorrectionFormPageState extends State<CorrectionFormPage> {
   late final _reason = TextEditingController();
   bool _busy = false;
 
-  bool get _isYbs => widget.targetType == CommunityTarget.ybsRoute;
+  /// YBS and Bangkok/Prague transit lines share the from/to/stops-note
+  /// correction form.
+  bool get _isYbs =>
+      widget.targetType == CommunityTarget.ybsRoute ||
+      widget.targetType == CommunityTarget.transitRoute;
 
   @override
   void dispose() {
@@ -848,6 +853,7 @@ class _MyProposalsPageState extends State<MyProposalsPage> {
     final kind = switch (item.targetType) {
       CommunityTarget.city => l10n.communityTargetCity,
       CommunityTarget.ybsRoute => l10n.communityTargetYbsRoute,
+      CommunityTarget.transitRoute => 'Transit route',
       _ => l10n.communityTargetPlace,
     };
     final title = item.targetTitle.isNotEmpty

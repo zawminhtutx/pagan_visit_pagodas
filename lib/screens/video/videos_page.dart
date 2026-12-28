@@ -11,6 +11,7 @@ import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/clip_replay_opener.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
+import 'package:bagan_pilgrimage/widgets/post_time.dart';
 import 'package:bagan_pilgrimage/widgets/trip_flyover.dart';
 
 class VideosPage extends StatefulWidget {
@@ -401,6 +402,14 @@ class _VideoSlide extends StatelessWidget {
                   color: Colors.white,
                   fontWeight: FontWeight.w800,
                   fontSize: 16,
+                  shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
+                ),
+              ),
+              PostTimeText(
+                post.createdAt,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
                   shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
                 ),
               ),

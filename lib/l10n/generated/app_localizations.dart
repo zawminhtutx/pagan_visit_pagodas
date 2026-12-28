@@ -2280,6 +2280,27 @@ Use “Add a city” below to add one yourself.'**
   /// In en, this message translates to:
   /// **'Closed'**
   String get feedbackStatusRejected;
+
+  /// **'Notifications'**
+  String get notificationsSectionTitle;
+
+  /// **'Push notifications'**
+  String get pushNotificationsTitle;
+
+  /// **'Get notified about friend requests, shared places and trip activity.'**
+  String get pushNotificationsSubtitle;
+
+  /// **'Notifications are turned off for this app. Allow them in your phone Settings, then try again.'**
+  String get pushPermissionDenied;
+
+  /// **'Push notifications are not set up in this build yet.'**
+  String get pushUnavailable;
+
+  /// **'New notification'**
+  String get pushNotificationTitle;
+
+  /// **'{name} is now your friend.'**
+  String friendsAccepted(String name);
 }
 
 

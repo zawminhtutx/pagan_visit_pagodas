@@ -566,5 +566,9 @@
   "deleteAccountConfirmTitle": "Delete your account forever?",
   "deleteAccountConfirmMessage": "Your profile, posts, trips and settings will be permanently deleted.",
   "settingsSaveFailed": "Could not save. Check your connection and try again.",
-  "accountSignInPrompt": "Sign in to manage your account settings."
+  "accountSignInPrompt": "Sign in to manage your account settings.",
+  "postDetailTitle": "Post",
+  "routeSection": "Trip route",
+  "photosSection": "Photos & videos",
+  "noRouteRecord": "No route record attached to this post."
 }

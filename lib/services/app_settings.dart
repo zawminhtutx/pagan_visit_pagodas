@@ -34,6 +34,7 @@ class AppSettings extends ChangeNotifier {
   static const _pushAskedKey = 'push_permission_asked';
   static const _pushTokenKey = 'push_fcm_token';
   static const _pushDeviceIdKey = 'push_device_id';
+  static const _defaultVisibilityKey = 'default_post_visibility';
   static const defaultApiBaseUrl =
       'https://travel-note-4cr8.onrender.com/api/v1';
 
@@ -253,6 +254,20 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> setPushDeviceId(String id) async {
     await _prefs?.setString(_pushDeviceIdKey, id);
+  }
+
+  /// Cached copy of the server-side default post visibility
+  /// (PUBLIC/FRIENDS/PRIVATE) so the compose screen can apply it
+  /// instantly; refreshed whenever account settings load/save.
+  String get defaultPostVisibility {
+    final stored = _prefs?.getString(_defaultVisibilityKey) ?? '';
+    return const ['PUBLIC', 'FRIENDS', 'PRIVATE'].contains(stored)
+        ? stored
+        : 'PUBLIC';
+  }
+
+  Future<void> setDefaultPostVisibility(String value) async {
+    await _prefs?.setString(_defaultVisibilityKey, value.toUpperCase());
   }
 
   /// Post id → reaction emoji. Empty value means this user unliked.

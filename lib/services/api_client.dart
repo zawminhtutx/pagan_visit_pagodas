@@ -10,6 +10,7 @@ import 'package:bagan_pilgrimage/models/city_catalog.dart';
 import 'package:bagan_pilgrimage/models/country_catalog.dart';
 import 'package:bagan_pilgrimage/models/trip_city.dart';
 import 'package:bagan_pilgrimage/models/ybs.dart';
+import 'package:bagan_pilgrimage/models/recommended_place.dart';
 import 'package:bagan_pilgrimage/models/place_duplicate.dart';
 import 'package:bagan_pilgrimage/models/place_review.dart';
 import 'package:bagan_pilgrimage/models/place_state.dart';
@@ -519,6 +520,52 @@ class ApiClient {
       for (final raw in decoded['stops'] as List? ?? const [])
         if (raw is Map) YbsStop.fromJson(Map<String, dynamic>.from(raw)),
     ];
+  }
+
+  /// Recommended Myanmar places — login required for every endpoint;
+  /// guests never call these (Explore shows a login prompt instead).
+  Future<RecommendedVersion> recommendedPlacesVersion() async {
+    final decoded = await _send(
+      'GET',
+      '/recommended-places/version',
+      auth: true,
+    );
+    return RecommendedVersion.fromJson(decoded);
+  }
+
+  Future<List<RecommendedCity>> recommendedCities() async {
+    final raw = await _request(
+      'GET',
+      '/recommended-places/cities',
+      auth: true,
+    );
+    return RecommendedCity.listFrom(raw);
+  }
+
+  Future<List<RecommendedPlace>> recommendedPlaces({
+    String cityId = '',
+    String query = '',
+  }) async {
+    final params = <String, String>{
+      if (cityId.isNotEmpty) 'cityId': cityId,
+      if (query.trim().isNotEmpty) 'q': query.trim(),
+    };
+    final suffix = params.isEmpty
+        ? '/recommended-places'
+        : '/recommended-places?${Uri(queryParameters: params).query}';
+    final raw = await _request('GET', suffix, auth: true);
+    return RecommendedPlace.listFrom(raw);
+  }
+
+  Future<RecommendedPlace> recommendedPlace(String id) async {
+    final raw = await _request(
+      'GET',
+      '/recommended-places/${Uri.encodeComponent(id)}',
+      auth: true,
+    );
+    final place = RecommendedPlace.fromResponse(raw);
+    if (place == null) throw ApiException('Recommended place not found');
+    return place;
   }
 
   Future<List<TravelPost>> publicFeed() async {

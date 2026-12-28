@@ -237,5 +237,14 @@
   "tripDetailRouteTrim": "လမ်းကြောင်း trim",
   "shareCardTitle": "ဤခရီးကို မျှဝေရန်",
   "shareCardHint": "မမျှဝေမီ ခရီးအကျဉ်းချုပ် card ကို ကြိုကြည့်ပါ။",
-  "shareCardFailed": "Share card ဖန်တီး၍ မရပါ။ ထပ်ကြိုးစားပါ။"
+  "shareCardFailed": "Share card ဖန်တီး၍ မရပါ။ ထပ်ကြိုးစားပါ။",
+  "recommendedPlacesTitle": "အကြံပြုထားသော နေရာများ",
+  "recommendedPlacesSubtitle": "မြန်မာနိုင်ငံတစ်ဝန်း ရွေးချယ်ထားသော နေရာများ",
+  "recommendedLoginPrompt": "မြန်မာနိုင်ငံတစ်ဝန်း အကြံပြုနေရာများ ကြည့်ရန် Login ဝင်ပါ။",
+  "recommendedEmpty": "ကိုက်ညီသော အကြံပြုနေရာ မရှိပါ။ အခြားမြို့ သို့မဟုတ် ရှာဖွေမှုကို စမ်းကြည့်ပါ။",
+  "recommendedOffline": "Offline",
+  "recommendedLoadError": "အကြံပြုနေရာများ မရသေးပါ။ အင်တာနက်ကို စစ်ပြီး ထပ်စမ်းကြည့်ပါ။",
+  "whyVisit": "ဘာကြောင့် သွားသင့်သလဲ",
+  "beautyDescription": "အလှအပ",
+  "aboutThisPlace": "ဤနေရာအကြောင်း"
 }

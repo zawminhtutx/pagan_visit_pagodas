@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
@@ -9,7 +8,6 @@ import 'package:bagan_pilgrimage/screens/explore/recommended_place_detail_page.d
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
-import 'package:bagan_pilgrimage/services/location_service.dart';
 import 'package:bagan_pilgrimage/services/recommended_places.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 
@@ -40,12 +38,13 @@ class RecommendedPlacesSection extends StatefulWidget {
     required this.query,
     this.selectedCityId = '',
     this.selectedCityLabel = '',
+    this.selectedCityMmName = '',
+    this.selectedCityEngName = '',
     this.selectedCountryId = '',
     this.localPlaces = const [],
     this.journey,
     this.stateFilter = PlaceStateFilter.notVisited,
     this.kindFilter,
-    this.nearbyOrigin,
     this.onPlaceReturned,
     this.onClearKind,
   });
@@ -58,6 +57,11 @@ class RecommendedPlacesSection extends StatefulWidget {
   final String selectedCityId;
   final String selectedCityLabel;
 
+  /// Selected city's names, for resolving a catalog city whose id
+  /// this dataset does not know (remote Yangon row) by name.
+  final String selectedCityMmName;
+  final String selectedCityEngName;
+
   /// Selected country (`myanmar` / `thailand` / `czechia`, '' when
   /// none). Scopes the select box and the cards to this country only.
   final String selectedCountryId;
@@ -69,7 +73,6 @@ class RecommendedPlacesSection extends StatefulWidget {
   final UserJourney? journey;
   final PlaceStateFilter stateFilter;
   final PlaceKind? kindFilter;
-  final LatLng? nearbyOrigin;
 
   /// Called after returning from a place detail, so Explore can
   /// refresh journey marks / community places.
@@ -134,6 +137,8 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
               _data!.cities,
               widget.selectedCityId,
               countryId: widget.selectedCountryId,
+              cityMmName: widget.selectedCityMmName,
+              cityEngName: widget.selectedCityEngName,
             );
       // Country changed: a city from the previous country must not
       // keep filtering (or showing) here — fall back to All cities of
@@ -268,13 +273,17 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
   /// when they are the app's selected city, so its empty state shows
   /// instead of unrelated places; Bagan local cards are Myanmar.
   bool _cityInSelectedCountry(String cityId) {
+    // Explore browsing: a selected city shows all its recommended
+    // places — no country-scope or current-location filtering.
+    if (widget.selectedCityId.isNotEmpty) return true;
     final country = _countryId;
     if (country.isEmpty || cityId.isEmpty) return true;
     final data = _data;
     if (data != null) {
       for (final city in data.cities) {
         if (city.id == cityId || city.catalogCityId == cityId) {
-          return city.countryId == country;
+          return normalizeRecommendedCountryId(city.countryId) ==
+            normalizeRecommendedCountryId(country);
         }
       }
     }
@@ -320,8 +329,10 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
         // of showing every city.
         _cityId = resolveRecommendedCityId(
           data.cities,
-          _cityId,
+          _cityId.isEmpty ? widget.selectedCityId : _cityId,
           countryId: widget.selectedCountryId,
+          cityMmName: widget.selectedCityMmName,
+          cityEngName: widget.selectedCityEngName,
         );
         if (!_cityInSelectedCountry(_cityId)) _cityId = '';
       });
@@ -394,7 +405,7 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
       for (final place in filterRecommendedPlaces(
         data.places,
         cityId: _cityId,
-        countryId: _countryId,
+        countryId: _cityId.isEmpty ? _countryId : '',
         query: widget.query,
         citiesById: data.citiesById,
       )) {
@@ -437,17 +448,8 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
         ))
           item,
     ];
-    final origin = widget.nearbyOrigin;
-    if (origin != null) {
-      double distance(_CardItem item) {
-        final point = item.place.point;
-        return point == null
-            ? double.infinity
-            : LocationService.metersBetween(origin, point);
-      }
-
-      filtered.sort((a, b) => distance(a).compareTo(distance(b)));
-    }
+    // Explore never filters or reorders by the user's current
+    // location: the selected city's places all show as served.
     return filtered;
   }
 
@@ -649,13 +651,6 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final item = items[index];
-        final origin = widget.nearbyOrigin;
-        final point = item.place.point;
-        final distance = origin != null && point != null
-            ? LocationService.formatDistance(
-                LocationService.metersBetween(origin, point),
-              )
-            : null;
         return _PlaceCard(
           item: item,
           city: item.recommended == null
@@ -667,7 +662,6 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
           onToggleWantToGo: () =>
               _toggleMark(item.place, visited: false),
           onToggleVisited: () => _toggleMark(item.place, visited: true),
-          distance: distance,
           onTap: () async {
             final recommended = item.recommended;
             if (recommended != null && item.place.id.startsWith('recommended-')) {
@@ -777,7 +771,6 @@ class _PlaceCard extends StatelessWidget {
     required this.isMy,
     required this.wantToGo,
     required this.visited,
-    required this.distance,
     required this.onTap,
     required this.onToggleWantToGo,
     required this.onToggleVisited,
@@ -788,7 +781,6 @@ class _PlaceCard extends StatelessWidget {
   final bool isMy;
   final bool wantToGo;
   final bool visited;
-  final String? distance;
   final VoidCallback onTap;
   final VoidCallback onToggleWantToGo;
   final VoidCallback onToggleVisited;
@@ -816,7 +808,6 @@ class _PlaceCard extends StatelessWidget {
         recommended.countryName(isMy: isMy),
       place.kind.label,
       if (place.isShared && place.authorName.isNotEmpty) place.authorName,
-      if (distance != null && distance!.isNotEmpty) distance!,
     ].join('  •  ');
     return Card(
       clipBehavior: Clip.antiAlias,

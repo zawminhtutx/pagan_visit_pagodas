@@ -45,4 +45,77 @@ void main() {
     expect(data.stale, isTrue);
     expect(saves, 0);
   });
+
+  test('Explore: selected Yangon shows all its recommended places', () {
+    const cities = [
+      RecommendedCity(
+        id: 'city-yangon',
+        mmName: 'ရန်ကုန်',
+        engName: 'Yangon',
+        catalogCityId: 'yangon',
+      ),
+    ];
+    const places = [
+      RecommendedPlace(
+        id: 'p1',
+        cityId: 'city-yangon',
+        mmName: 'ရွှေတိဂုံ',
+        engName: 'Shwedagon',
+        catalogCityId: 'yangon',
+      ),
+      RecommendedPlace(
+        id: 'p2',
+        cityId: 'city-bangkok',
+        mmName: 'ဘန်ကောက်',
+        engName: 'Bangkok place',
+        catalogCityId: 'bangkok',
+        countryId: 'thailand',
+      ),
+    ];
+    // Remote catalog Yangon row: unknown id, ISO country id. Resolve
+    // by name, and the country scope must not filter its places out.
+    final resolved = resolveRecommendedCityId(
+      cities,
+      'remote-yangon-uuid',
+      countryId: 'MM',
+      cityMmName: 'ရန်ကုန်',
+      cityEngName: 'Yangon',
+    );
+    expect(resolved, 'city-yangon');
+    final shown = filterRecommendedPlaces(
+      places,
+      cityId: resolved,
+      countryId: 'MM',
+    );
+    expect(shown.map((place) => place.id), ['p1']);
+    // No city selected: all recommended places show.
+    expect(filterRecommendedPlaces(places).length, 2);
+    expect(normalizeRecommendedCountryId('MM'), 'myanmar');
+  });
+
+  test('Trips transit: current location only', () {
+    expect(
+      tripsTransitEntryCityIdFor(
+        hasCurrentLocation: true,
+        currentCityId: 'yangon',
+      ),
+      'yangon',
+    );
+    // Browsing Yangon from elsewhere / no fix: no YBS card on Trips.
+    expect(
+      tripsTransitEntryCityIdFor(
+        hasCurrentLocation: false,
+        currentCityId: 'yangon',
+      ),
+      isNull,
+    );
+    expect(
+      tripsTransitEntryCityIdFor(
+        hasCurrentLocation: true,
+        currentCityId: 'bagan',
+        currentCityEngName: 'Bagan',
+      ),
+      isNull,
+    );
+  });
 }

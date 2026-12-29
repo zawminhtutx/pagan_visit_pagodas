@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:latlong2/latlong.dart';
-
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
@@ -75,11 +73,8 @@ class _ExplorePageState extends State<ExplorePage> {
   // Built per use so the journey always belongs to the currently selected
   // city, even if this page is reused after a city change.
   JourneyStore get _store => JourneyStore();
-  final _location = const LocationService();
-  bool _nearby = false;
-  bool _locating = false;
-  LatLng? _origin;
-  String? _locationError;
+  // Explore is browsing only: the selected city decides what shows,
+  // never the user's current location (no Nearby/GPS filtering).
   UserJourney? _journey;
   PlaceKind? _kindFilter;
   // Three visit-state tabs; မရောက်ဖူး is the opening tab.
@@ -148,28 +143,6 @@ class _ExplorePageState extends State<ExplorePage> {
     PlaceStateFilter.wantToGo => _isMy ? 'သွားချင်သည်' : 'Want to go',
     PlaceStateFilter.visited => context.l10n.visited,
   };
-
-  Future<void> _enableNearby() async {
-    setState(() {
-      _nearby = true;
-      _locating = true;
-      _locationError = null;
-    });
-    try {
-      final origin = await _location.current();
-      if (!mounted) return;
-      setState(() {
-        _origin = origin;
-        _locating = false;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _locating = false;
-        _locationError = error.toString().replaceFirst('Exception: ', '');
-      });
-    }
-  }
 
   /// Catalog + custom + community places, merged into the recommended
   /// cards by [RecommendedPlacesSection] (BaganMap pagodas become part
@@ -267,23 +240,8 @@ class _ExplorePageState extends State<ExplorePage> {
         const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: _kindSelectBox(context)),
-              const SizedBox(width: 8),
-              _nearbyButton(context),
-            ],
-          ),
+          child: _kindSelectBox(context),
         ),
-        if (_locationError != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              _locationError!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
         // Selected city's transit lines (Yangon YBS / Bangkok /
         // Prague), right in Explore — selecting the city must
         // surface its lines here, wherever the user physically is.
@@ -314,14 +272,19 @@ class _ExplorePageState extends State<ExplorePage> {
                       ? TripSession.city.mmName
                       : TripSession.city.engName)
                 : '',
-            selectedCountryId: TripSession.hasCity
-                ? TripSession.city.countryId
-                : AppSettings.instance.selectedCountryId,
+            selectedCityMmName: TripSession.hasCity
+                ? TripSession.city.mmName
+                : '',
+            selectedCityEngName: TripSession.hasCity
+                ? TripSession.city.engName
+                : '',
+            // No country scope in Explore: selected city shows all
+            // its places; no city shows all recommended places.
+            selectedCountryId: '',
             localPlaces: _localPlaces(),
             journey: _journey,
             stateFilter: _stateFilter,
             kindFilter: _kindFilter,
-            nearbyOrigin: _nearby ? _origin : null,
             onPlaceReturned: _refresh,
             onClearKind: _clearKind,
           ),
@@ -397,30 +360,4 @@ class _ExplorePageState extends State<ExplorePage> {
     );
   }
 
-  Widget _nearbyButton(BuildContext context) {
-    return FilterChip(
-      avatar: _locating
-          ? const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(Icons.near_me_outlined, size: 18),
-      label: const Text('Nearby'),
-      selected: _nearby,
-      selectedColor: Brand.terracotta.withValues(alpha: 0.18),
-      checkmarkColor: Brand.terracotta,
-      side: BorderSide(color: Brand.terracotta.withValues(alpha: 0.45)),
-      onSelected: (value) {
-        if (value) {
-          _enableNearby();
-        } else {
-          setState(() {
-            _nearby = false;
-            _locationError = null;
-          });
-        }
-      },
-    );
-  }
 }

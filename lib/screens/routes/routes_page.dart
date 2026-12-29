@@ -28,40 +28,30 @@ class _RoutesPageState extends State<RoutesPage> {
   final _store = JourneyStore();
   late Future<UserJourney> _journey = _store.load();
 
-  /// Current GPS fix (or the last known one). On the Trips screen the
-  /// user's current location is authoritative for trip filing,
-  /// whichever city is selected for browsing. Transit cards show the
-  /// GPS city's lines first, plus the selected browsing city's lines
-  /// when they differ — selecting Yangon / Bangkok / Prague must
-  /// always surface its YBS / BTS / Metro lines here.
+  /// Current GPS fix (or the last known one). On the Trips screen
+  /// the user's current location is authoritative, whichever city
+  /// is selected for browsing in Explore.
   LatLng? _current = TripSession.here;
 
-  /// City the user is actually in, from GPS. Null when a fix exists
-  /// but no known city is nearby. Only when there is no fix at all
-  /// does this fall back to the selected browsing city, so the
-  /// transit cards still work with GPS permission denied.
-  TripCity? get _localCity => _current == null
-      ? TripSession.city
-      : TripSession.nearestKnownCity(_current!);
+  /// City the user is actually in, from GPS. Null with no fix or
+  /// no known city nearby — never the selected browsing city.
+  TripCity? get _localCity =>
+      _current == null ? null : TripSession.nearestKnownCity(_current!);
 
-  /// Transit cards to show, deduped by canonical entry id: GPS city
-  /// first, then the manually selected browsing city.
-  List<({TripCity city, bool isCurrentLocation})> get _transitEntries {
-    final entries = <({TripCity city, bool isCurrentLocation})>[];
-    final seen = <String>{};
-    void add(TripCity? city, {required bool isCurrentLocation}) {
-      if (city == null) return;
-      final entryId = transitEntryCityIdFor(city.id, engName: city.engName);
-      if (entryId == null || !seen.add(entryId)) return;
-      entries.add((city: city, isCurrentLocation: isCurrentLocation));
-    }
-
-    add(_localCity, isCurrentLocation: _current != null);
-    add(
-      TripSession.hasCity ? TripSession.city : null,
-      isCurrentLocation: false,
+  /// Transit card to show: current-location city only, and only
+  /// when that city actually has seeded lines (Yangon YBS /
+  /// Bangkok / Prague). Selecting Yangon for browsing must not
+  /// surface YBS here while the user is somewhere else; with no
+  /// current-location transit, no card shows at all.
+  TripCity? get _transitCity {
+    final local = _localCity;
+    if (local == null) return null;
+    final entryId = tripsTransitEntryCityIdFor(
+      hasCurrentLocation: _current != null,
+      currentCityId: local.id,
+      currentCityEngName: local.engName,
     );
-    return entries;
+    return entryId == null ? null : local;
   }
 
   @override
@@ -179,16 +169,15 @@ class _RoutesPageState extends State<RoutesPage> {
             onChanged: _refresh,
             hideStartCard: true,
           ),
-          // Transit lines (Yangon YBS / Bangkok / Prague): the GPS
-          // city's card first (current location), then the selected
-          // browsing city's card when it has different lines, so a
-          // selected city never hides its transit. Deduped by entry
-          // id when both are the same city.
-          for (final entry in _transitEntries) ...[
+          // Transit lines (Yangon YBS / Bangkok / Prague):
+          // current-location city only, hidden when that city has
+          // no lines. The Explore browsing selection never adds a
+          // card here.
+          if (_transitCity != null) ...[
             CityTransitCard(
-              city: entry.city,
-              center: entry.isCurrentLocation ? _current : null,
-              isCurrentLocation: entry.isCurrentLocation,
+              city: _transitCity!,
+              center: _current,
+              isCurrentLocation: true,
             ),
             const SizedBox(height: 24),
           ],

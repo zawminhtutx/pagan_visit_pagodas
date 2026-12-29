@@ -267,13 +267,38 @@ class _PersonalTransitEditPage extends StatefulWidget {
       _PersonalTransitEditPageState();
 }
 
+class _StopRow {
+  _StopRow([PersonalTransitStop? stop])
+    : name = TextEditingController(text: stop?.name ?? ''),
+      latitude = TextEditingController(
+        text: stop == null ? '' : '${stop.latitude}',
+      ),
+      longitude = TextEditingController(
+        text: stop == null ? '' : '${stop.longitude}',
+      );
+
+  final TextEditingController name;
+  final TextEditingController latitude;
+  final TextEditingController longitude;
+
+  bool get isEmpty =>
+      name.text.trim().isEmpty &&
+      latitude.text.trim().isEmpty &&
+      longitude.text.trim().isEmpty;
+
+  void dispose() {
+    name.dispose();
+    latitude.dispose();
+    longitude.dispose();
+  }
+}
+
 class _PersonalTransitEditPageState extends State<_PersonalTransitEditPage> {
   late final _name = TextEditingController(text: widget.line?.name ?? '');
-  late final _stops = TextEditingController(
-    text: widget.line == null
-        ? ''
-        : personalStopsToText(widget.line!.stops),
-  );
+  // One row per stop: name | latitude | longitude | '+' (add next stop).
+  late final List<_StopRow> _stopRows = widget.line == null
+      ? [_StopRow(), _StopRow()]
+      : [for (final stop in widget.line!.stops) _StopRow(stop)];
   late String _mode = widget.line?.mode ?? 'bus';
   String? _error;
   bool _saving = false;
@@ -281,9 +306,22 @@ class _PersonalTransitEditPageState extends State<_PersonalTransitEditPage> {
   @override
   void dispose() {
     _name.dispose();
-    _stops.dispose();
+    for (final row in _stopRows) {
+      row.dispose();
+    }
     super.dispose();
   }
+
+  void _addStopAfter(int index) {
+    setState(() => _stopRows.insert(index + 1, _StopRow()));
+  }
+
+  String get _stopsText => [
+    for (final row in _stopRows)
+      if (!row.isEmpty)
+        '${row.name.text.trim()}, ${row.latitude.text.trim()}, '
+            '${row.longitude.text.trim()}',
+  ].join('\n');
 
   Future<void> _save() async {
     final isMy = Localizations.localeOf(context).languageCode == 'my';
@@ -296,7 +334,7 @@ class _PersonalTransitEditPageState extends State<_PersonalTransitEditPage> {
     }
     final List<PersonalTransitStop> stops;
     try {
-      stops = parsePersonalStopsText(_stops.text);
+      stops = parsePersonalStopsText(_stopsText);
     } on FormatException catch (error) {
       setState(() => _error = error.message);
       return;
@@ -366,21 +404,81 @@ class _PersonalTransitEditPageState extends State<_PersonalTransitEditPage> {
             onChanged: (value) => setState(() => _mode = value ?? 'bus'),
           ),
           const SizedBox(height: 16),
-          TextField(
-            controller: _stops,
-            minLines: 6,
-            maxLines: 14,
-            decoration: InputDecoration(
-              labelText: isMy ? 'မှတ်တိုင်များ' : 'Stops',
-              hintText:
-                  'Sule, 16.7740, 96.1580\n'
-                  'Hledan, 16.8260, 96.1300',
-              helperText: isMy
-                  ? 'တစ်ကြောင်းမှာ မှတ်တိုင်တစ်ခု: အမည်, latitude, longitude'
-                  : 'One stop per line: Name, latitude, longitude',
-              border: const OutlineInputBorder(),
-            ),
+          Text(
+            isMy ? 'မှတ်တိုင်များ' : 'Stops',
+            style: Theme.of(context).textTheme.titleSmall,
           ),
+          const SizedBox(height: 8),
+          for (var i = 0; i < _stopRows.length; i++) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Name gets the widest box; latitude/longitude are
+                // shorter numbers, so their boxes are narrower.
+                Expanded(
+                  flex: 4,
+                  child: TextField(
+                    controller: _stopRows[i].name,
+                    decoration: InputDecoration(
+                      labelText: isMy ? 'အမည်' : 'Name',
+                      hintText: i == 0 ? 'Sule' : null,
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  flex: 3,
+                  child: TextField(
+                    controller: _stopRows[i].latitude,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                      signed: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Latitude',
+                      hintText: i == 0 ? '16.7740' : null,
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  flex: 3,
+                  child: TextField(
+                    controller: _stopRows[i].longitude,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                      signed: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Longitude',
+                      hintText: i == 0 ? '96.1580' : null,
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: 44,
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: () => _addStopAfter(i),
+                    style: FilledButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      backgroundColor: Brand.terracotta,
+                      foregroundColor: Brand.cream,
+                    ),
+                    child: const Icon(Icons.add),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 12),
             Text(

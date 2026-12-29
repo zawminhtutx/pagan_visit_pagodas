@@ -104,7 +104,7 @@
       }
     }
   },
-  "mapLongPressHint": "Long-press the map to add a new place",
+  "mapLongPressHint": "Long-press the map to select places for directions",
   "shareWithWhom": "Who do you want to share with?",
   "writeAsPost": "Write as a post",
   "sharedToFriends": "{name} shared with friends.",

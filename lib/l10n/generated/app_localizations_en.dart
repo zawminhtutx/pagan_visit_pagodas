@@ -172,7 +172,7 @@ Start a trip and finish it to share your journey.';
   }
 
   @override
-  String get mapLongPressHint => 'Long-press the map to add a new place';
+  String get mapLongPressHint => 'Long-press the map to select places for directions';
 
   @override
   String get shareWithWhom => 'Who do you want to share with?';

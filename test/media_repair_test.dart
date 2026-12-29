@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/media_repair.dart';
+import 'package:bagan_pilgrimage/services/trip_moment_sync.dart';
 import 'package:bagan_pilgrimage/widgets/post_route_map.dart';
 
 void main() {
@@ -220,5 +221,24 @@ void main() {
       expect(local.matches(item), isTrue);
     });
 
+  });
+
+  test('broken-url heal note retries after cooldown, not once ever', () {
+    final now = DateTime(2026, 12, 29, 12);
+    expect(TripMomentSync.shouldNoteBroken(null, now), isTrue);
+    expect(
+      TripMomentSync.shouldNoteBroken(
+        now.subtract(const Duration(seconds: 5)),
+        now,
+      ),
+      isFalse,
+    );
+    expect(
+      TripMomentSync.shouldNoteBroken(
+        now.subtract(const Duration(minutes: 1)),
+        now,
+      ),
+      isTrue,
+    );
   });
 }

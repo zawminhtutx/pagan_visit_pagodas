@@ -17,7 +17,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 # versionName+versionCode — bump the +number each release so Android updates in place.
-version: 1.6.72+80
+version: 1.6.73+81
 
 environment:
   sdk: ^3.12.0-295.0.dev

@@ -87,7 +87,7 @@ class _PlaceReviewsSectionState extends State<PlaceReviewsSection> {
         _reviews = [
           for (final item in _reviews ?? const <PlaceReview>[])
             if (item.id == review.id)
-              item.copyWith(likedByMe: result.liked, likeCount: result.likeCount)
+              item.copyWith(likedByMe: result.liked, likeCount: result.likeCount, reaction: result.reaction)
             else
               item,
         ];

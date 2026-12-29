@@ -358,6 +358,16 @@ class TravelPost {
     )?.toLocal(),
   );
 
+  /// Server reaction emoji; empty string means none, so a liked post
+  /// with no emoji is a plain 👍 like (tapping 👍 then unlikes).
+  static String _reactionFromJson(Map<String, dynamic> json) {
+    final raw = json['reaction']?.toString() ?? '';
+    if (raw.isNotEmpty) return raw;
+    final mine = json['myReaction']?.toString() ?? '';
+    if (mine.isNotEmpty) return mine;
+    return json['liked'] == true ? '👍' : '';
+  }
+
   factory TravelPost.fromServerTrip(Map<String, dynamic> json) {
     final user = json['user'] is Map
         ? Map<String, dynamic>.from(json['user'] as Map)
@@ -414,9 +424,7 @@ class TravelPost {
       liked: json['liked'] == true,
       likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
       commentCount: (json['commentCount'] as num?)?.toInt() ?? 0,
-      reaction: json['reaction']?.toString() ??
-          json['myReaction']?.toString() ??
-          (json['liked'] == true ? '👍' : ''),
+      reaction: _reactionFromJson(json),
       media: [
         for (final item in json['media'] as List? ?? const [])
           if (item is Map) PostMedia.fromJson(Map<String, dynamic>.from(item)),
@@ -647,7 +655,11 @@ class TravelPost {
       liked: liked,
       likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
       commentCount: (json['commentCount'] as num?)?.toInt() ?? 0,
-      reaction: liked ? '👍' : '',
+      reaction: liked
+          ? ((json['reaction']?.toString().isNotEmpty ?? false)
+                ? json['reaction'].toString()
+                : '👍')
+          : '',
       media: media,
       feedType: 'place_review',
       reviewId: reviewId,

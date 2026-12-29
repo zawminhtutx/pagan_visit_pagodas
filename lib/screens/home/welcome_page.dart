@@ -156,7 +156,7 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
     });
   }
 
-  Future<void> _like(TravelPost post, [String reaction = '👍']) async {
+  Future<void> _like(TravelPost post, [String? reaction]) async {
     if (post.fromServer && !AppSettings.instance.isLoggedIn) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.likeSignInPrompt)),
@@ -290,9 +290,7 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
                                 ? null
                                 : () => _delete(post),
                             onLike: () => _like(post),
-                            onReact: post.isPlaceReview
-                                ? null
-                                : (reaction) => _like(post, reaction),
+                            onReact: (reaction) => _like(post, reaction),
                             onComment: () => _comment(post),
                           );
                         },

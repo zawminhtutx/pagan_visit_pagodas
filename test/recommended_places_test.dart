@@ -678,6 +678,39 @@ void main() {
       expect(places.map((place) => place.id), ['recommended-b1']);
     });
 
+    test('trip GPS waypoints in extra are not offered as places', () {
+      const waypoint = Pagoda(
+        id: 'local-from-post1-0',
+        mmName: 'စမှတ်',
+        engName: '',
+        latitude: 16.8,
+        longitude: 96.15,
+      );
+      const sharedCopy = Pagoda(
+        id: 'server-uuid',
+        mmName: 'မှတ်တိုင် 2',
+        engName: '',
+        latitude: 16.81,
+        longitude: 96.16,
+        clientId: 'local-from-post1-1',
+      );
+      const ownPlace = Pagoda(
+        id: 'local-123',
+        mmName: 'ကိုယ်ပိုင်နေရာ',
+        engName: 'My place',
+        latitude: 16.82,
+        longitude: 96.17,
+      );
+      final places = tripPickerPlaces(
+        catalog: const [],
+        extra: const [waypoint, sharedCopy, ownPlace],
+        recommended: const [],
+        cityId: 'yangon',
+        countryId: 'myanmar',
+      );
+      expect(places.map((place) => place.id), ['local-123']);
+    });
+
     test('Bagan catalog duplicate is offered once, as catalog place', () {
       const catalogPlace = Pagoda(
         id: 'ananda',

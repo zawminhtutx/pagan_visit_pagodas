@@ -1489,6 +1489,54 @@ class AppLocalizationsMy extends AppLocalizations {
   String get premiumRedeemError => 'ဖွင့်၍ မရပါ။ Internet စစ်ပြီး ထပ်ကြိုးစားပါ။';
 
   @override
+  String get premiumBuyTitle => 'Premium ဝယ်မည်';
+
+  @override
+  String get premiumBuyBody => 'Package ရွေးပြီး အောက်က KPay / WavePay နံပါတ်ကို ငွေလွှဲပါ၊ ပြီးရင် ဝယ်ယူမှုတောင်းဆိုချက် ပို့ပါ။ Admin က ငွေလွှဲ စစ်ပြီး အတည်ပြုပြီးမှ Premium စပါမယ်။';
+
+  @override
+  String premiumPayTo(String method, String phone) {
+    return '$method ဖြင့် ငွေချေရန်: $phone';
+  }
+
+  @override
+  String get premiumPayerPhone => 'သင့် KPay/WavePay ဖုန်းနံပါတ် (မထည့်လည်းရ)';
+
+  @override
+  String get premiumTxnRef => 'Transaction ID / နောက်ဆုံးဂဏန်းများ (မထည့်လည်းရ)';
+
+  @override
+  String get premiumSendRequest => 'ဝယ်ယူမှု တောင်းဆိုချက် ပို့မည်';
+
+  @override
+  String get premiumRequestSent => 'တောင်းဆိုချက် ပို့ပြီးပါပြီ။ Admin အတည်ပြုပြီးမှ Premium စပါမယ်။';
+
+  @override
+  String get premiumRequestError => 'တောင်းဆိုချက် မပို့နိုင်ပါ။ Internet စစ်ပြီး ပြန်ကြိုးစားပါ။';
+
+  @override
+  String get premiumRequestPendingExists => 'စောင့်ဆိုင်းနေတဲ့ တောင်းဆိုချက် ရှိပြီးသားပါ။ အသစ်ပို့ချင်ရင် အရင် ပယ်ဖျက်ပါ။';
+
+  @override
+  String get premiumCancelRequest => 'တောင်းဆိုချက် ပယ်ဖျက်မည်';
+
+  @override
+  String premiumRequestPending(String summary) {
+    return 'အတည်ပြုရန် စောင့်နေသည်: $summary။ Admin က ငွေလွှဲ စစ်ပြီးမှ Premium စပါမယ်။';
+  }
+
+  @override
+  String premiumRequestApproved(String date) {
+    return 'ဝယ်ယူမှု အတည်ပြုပြီး — Premium $date အထိ။';
+  }
+
+  @override
+  String get premiumRequestRejected => 'နောက်ဆုံး တောင်းဆိုချက် အတည်မပြုပါ။ ငွေလွှဲ ပြန်စစ်ပြီး တောင်းဆိုချက် အသစ် ပို့ပါ။';
+
+  @override
+  String get premiumPhoneCopied => 'ဖုန်းနံပါတ် ကူးယူပြီးပါပြီ။';
+
+  @override
   String get premiumPlanLimitTitle => 'Premium ကန့်သတ်ချက် ပြည့်သွားပြီ';
 
   @override

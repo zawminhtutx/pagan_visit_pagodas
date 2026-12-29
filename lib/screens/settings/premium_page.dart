@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
@@ -24,11 +25,18 @@ class _PremiumPageState extends State<PremiumPage> {
   bool _loading = true;
   bool _stale = false;
   bool _redeeming = false;
+  bool _sendingRequest = false;
+  int _selectedMonths = 1;
+  String _paymentMethod = 'KPAY';
   final _codeController = TextEditingController();
+  final _payerPhoneController = TextEditingController();
+  final _txnRefController = TextEditingController();
 
   @override
   void dispose() {
     _codeController.dispose();
+    _payerPhoneController.dispose();
+    _txnRefController.dispose();
     super.dispose();
   }
 
@@ -74,6 +82,61 @@ class _PremiumPageState extends State<PremiumPage> {
         context,
       ).showSnackBar(SnackBar(content: Text(l10n.premiumRedeemError)));
     }
+  }
+
+  Future<void> _sendPurchaseRequest() async {
+    if (_sendingRequest) return;
+    final l10n = context.l10n;
+    setState(() => _sendingRequest = true);
+    try {
+      await PremiumService.sendPurchaseRequest(
+        months: _selectedMonths,
+        paymentMethod: _paymentMethod,
+        payerPhone: _payerPhoneController.text,
+        transactionRef: _txnRefController.text,
+      );
+      if (!mounted) return;
+      setState(() => _sendingRequest = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.premiumRequestSent)));
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _sendingRequest = false);
+      // Already pending: refresh so the pending status + cancel
+      // button show, and tell the user why nothing was sent.
+      await PremiumService.refresh(force: true);
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.code == 'PURCHASE_REQUEST_PENDING'
+                ? l10n.premiumRequestPendingExists
+                : l10n.premiumRequestError,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _sendingRequest = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.premiumRequestError)));
+    }
+  }
+
+  Future<void> _cancelPurchaseRequest(String id) async {
+    if (_sendingRequest) return;
+    setState(() => _sendingRequest = true);
+    try {
+      await PremiumService.cancelPurchaseRequest(id);
+    } catch (_) {
+      // Refresh below shows the real server state either way.
+      await PremiumService.refresh(force: true);
+    }
+    if (!mounted) return;
+    setState(() => _sendingRequest = false);
   }
 
   @override
@@ -175,12 +238,26 @@ class _PremiumPageState extends State<PremiumPage> {
             _ComparisonCard(config: config, isPremium: isPremium),
             const SizedBox(height: 16),
             _PackagesCard(config: config, languageCode: languageCode),
-            const SizedBox(height: 16),
-            _InfoCard(
-              icon: Icons.admin_panel_settings_outlined,
-              title: l10n.premiumManualActivationTitle,
-              body: l10n.premiumManualActivationBody,
-            ),
+            if (loggedIn) ...[
+              const SizedBox(height: 16),
+              _BuyCard(
+                config: config,
+                languageCode: languageCode,
+                selectedMonths: _selectedMonths,
+                paymentMethod: _paymentMethod,
+                payerPhoneController: _payerPhoneController,
+                txnRefController: _txnRefController,
+                sending: _sendingRequest,
+                request: status?.purchaseRequest,
+                formatDate: _formatDate,
+                onMonthsChanged: (months) =>
+                    setState(() => _selectedMonths = months),
+                onMethodChanged: (method) =>
+                    setState(() => _paymentMethod = method),
+                onSend: _sendPurchaseRequest,
+                onCancel: _cancelPurchaseRequest,
+              ),
+            ],
             if (loggedIn) ...[
               const SizedBox(height: 16),
               _RedeemCard(
@@ -509,6 +586,232 @@ class _PackagesCard extends StatelessWidget {
               ),
               if (months != 3) const SizedBox(height: 12),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+class _BuyCard extends StatelessWidget {
+  const _BuyCard({
+    required this.config,
+    required this.languageCode,
+    required this.selectedMonths,
+    required this.paymentMethod,
+    required this.payerPhoneController,
+    required this.txnRefController,
+    required this.sending,
+    required this.request,
+    required this.formatDate,
+    required this.onMonthsChanged,
+    required this.onMethodChanged,
+    required this.onSend,
+    required this.onCancel,
+  });
+
+  final PremiumConfig config;
+  final String languageCode;
+  final int selectedMonths;
+  final String paymentMethod;
+  final TextEditingController payerPhoneController;
+  final TextEditingController txnRefController;
+  final bool sending;
+  final PremiumPurchaseRequest? request;
+  final String Function(DateTime) formatDate;
+  final ValueChanged<int> onMonthsChanged;
+  final ValueChanged<String> onMethodChanged;
+  final VoidCallback onSend;
+  final ValueChanged<String> onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final phone = config.paymentPhone(paymentMethod);
+    final methodLabel = paymentMethod == 'WAVEPAY' ? 'WavePay' : 'KPay';
+    final pending = request?.isPending ?? false;
+    String summary(PremiumPurchaseRequest r) =>
+        '${r.months == 1 ? l10n.premiumPackageMonths(r.months) : l10n.premiumPackageMonthsPlural(r.months)}'
+        ' · ${PremiumConfig.formatGrouped(r.priceMmk)} MMK · ${r.methodLabel}';
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.premiumBuyTitle,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.premiumBuyBody,
+              style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+            ),
+            if (request != null &&
+                (request!.isPending ||
+                    request!.isApproved ||
+                    request!.isRejected)) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Brand.cream,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          request!.isApproved
+                              ? Icons.check_circle
+                              : request!.isRejected
+                              ? Icons.cancel_outlined
+                              : Icons.hourglass_top,
+                          size: 20,
+                          color: Brand.terracotta,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            request!.isApproved
+                                ? l10n.premiumRequestApproved(
+                                    request!.premiumUntil == null
+                                        ? ''
+                                        : formatDate(request!.premiumUntil!),
+                                  )
+                                : request!.isRejected
+                                ? l10n.premiumRequestRejected
+                                : l10n.premiumRequestPending(
+                                    summary(request!),
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (pending) ...[
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: sending
+                            ? null
+                            : () => onCancel(request!.id),
+                        child: Text(l10n.premiumCancelRequest),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final months in const [1, 2, 3])
+                  ChoiceChip(
+                    label: Text(
+                      '${months == 1 ? l10n.premiumPackageMonths(months) : l10n.premiumPackageMonthsPlural(months)}'
+                      ' · ${config.formattedPackagePrice(months, languageCode)}',
+                    ),
+                    selected: selectedMonths == months,
+                    onSelected: pending
+                        ? null
+                        : (_) => onMonthsChanged(months),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final method in const ['KPAY', 'WAVEPAY'])
+                  ChoiceChip(
+                    label: Text(method == 'WAVEPAY' ? 'WavePay' : 'KPay'),
+                    selected: paymentMethod == method,
+                    onSelected: pending
+                        ? null
+                        : (_) => onMethodChanged(method),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Icon(
+                  Icons.phone_iphone,
+                  size: 20,
+                  color: Brand.terracotta,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.premiumPayTo(methodLabel, phone),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.copy_outlined),
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: phone));
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.premiumPhoneCopied)),
+                    );
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: payerPhoneController,
+              enabled: !pending,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText: l10n.premiumPayerPhone,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: txnRefController,
+              enabled: !pending,
+              decoration: InputDecoration(
+                labelText: l10n.premiumTxnRef,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: sending || pending ? null : onSend,
+              style: FilledButton.styleFrom(
+                backgroundColor: Brand.terracotta,
+                foregroundColor: Colors.white,
+              ),
+              icon: sending
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.send_outlined),
+              label: Text(l10n.premiumSendRequest),
+            ),
           ],
         ),
       ),

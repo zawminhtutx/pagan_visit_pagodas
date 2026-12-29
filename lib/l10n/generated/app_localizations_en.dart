@@ -1489,6 +1489,54 @@ Start a trip and finish it to share your journey.';
   String get premiumRedeemError => 'Could not activate. Check your internet and try again.';
 
   @override
+  String get premiumBuyTitle => 'Buy Premium';
+
+  @override
+  String get premiumBuyBody => 'Choose a package, transfer the amount to the KPay or WavePay number below, then send the purchase request. Premium starts after the admin checks the transfer and approves it.';
+
+  @override
+  String premiumPayTo(String method, String phone) {
+    return 'Pay with $method: $phone';
+  }
+
+  @override
+  String get premiumPayerPhone => 'Your KPay/WavePay phone (optional)';
+
+  @override
+  String get premiumTxnRef => 'Transaction ID / last digits (optional)';
+
+  @override
+  String get premiumSendRequest => 'Send purchase request';
+
+  @override
+  String get premiumRequestSent => 'Purchase request sent. Premium starts after admin approval.';
+
+  @override
+  String get premiumRequestError => 'Could not send the request. Check your internet and try again.';
+
+  @override
+  String get premiumRequestPendingExists => 'You already have a pending purchase request. Cancel it first to send a different one.';
+
+  @override
+  String get premiumCancelRequest => 'Cancel request';
+
+  @override
+  String premiumRequestPending(String summary) {
+    return 'Pending approval: $summary. Premium starts after the admin checks your transfer.';
+  }
+
+  @override
+  String premiumRequestApproved(String date) {
+    return 'Purchase approved — Premium until $date.';
+  }
+
+  @override
+  String get premiumRequestRejected => 'Your last purchase request was not approved. Check the transfer and send a new request.';
+
+  @override
+  String get premiumPhoneCopied => 'Phone number copied.';
+
+  @override
   String get premiumPlanLimitTitle => 'Premium limit reached';
 
   @override

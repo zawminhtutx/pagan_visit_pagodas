@@ -2619,6 +2619,34 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
 
   String get premiumRedeemError;
 
+  String get premiumBuyTitle;
+
+  String get premiumBuyBody;
+
+  String premiumPayTo(String method, String phone);
+
+  String get premiumPayerPhone;
+
+  String get premiumTxnRef;
+
+  String get premiumSendRequest;
+
+  String get premiumRequestSent;
+
+  String get premiumRequestError;
+
+  String get premiumRequestPendingExists;
+
+  String get premiumCancelRequest;
+
+  String premiumRequestPending(String summary);
+
+  String premiumRequestApproved(String date);
+
+  String get premiumRequestRejected;
+
+  String get premiumPhoneCopied;
+
   String get premiumPlanLimitTitle;
 
   String premiumPlanLimitPhotoBody(int count);

@@ -21,6 +21,9 @@ class PremiumConfig {
     required this.freeVideosPerTrip,
     this.premiumPhotosPerTrip = 50,
     this.premiumVideosPerTrip = 10,
+    this.kpayPhone = '092053454',
+    this.wavePayPhone = '092053454',
+    this.merchantAutoEnabled = false,
   });
 
   /// Offline seed matching the backend defaults (packages
@@ -43,6 +46,18 @@ class PremiumConfig {
   final int freeVideosPerTrip;
   final int premiumPhotosPerTrip;
   final int premiumVideosPerTrip;
+
+  /// Manual payment numbers (admin-configurable on the server):
+  /// buyers transfer the package price to the KPay / WavePay
+  /// number, then send a purchase request for admin approval.
+  final String kpayPhone;
+  final String wavePayPhone;
+
+  /// Placeholder for a later merchant auto-connect (auto-verify).
+  final bool merchantAutoEnabled;
+
+  String paymentPhone(String method) =>
+      method == 'WAVEPAY' ? wavePayPhone : kpayPhone;
 
   /// Package price for [months] (1, 2 or 3).
   int packagePriceMmk(int months) => switch (months) {
@@ -78,6 +93,10 @@ class PremiumConfig {
     }
 
     final currency = root['currency']?.toString().trim() ?? '';
+    String pickPhone(String key) {
+      final value = root[key]?.toString().trim() ?? '';
+      return value.isEmpty ? '092053454' : value;
+    }
     return PremiumConfig(
       priceMmk: pickInt(
         const ['priceMmk', 'price_mmk', 'price'],
@@ -108,6 +127,9 @@ class PremiumConfig {
         const ['premiumVideosPerTrip', 'premium_videos_per_trip'],
         fallback.premiumVideosPerTrip,
       ),
+      kpayPhone: pickPhone('kpayPhone'),
+      wavePayPhone: pickPhone('wavePayPhone'),
+      merchantAutoEnabled: root['merchantAutoEnabled'] == true,
     );
   }
 
@@ -120,6 +142,9 @@ class PremiumConfig {
     'freeVideosPerTrip': freeVideosPerTrip,
     'premiumPhotosPerTrip': premiumPhotosPerTrip,
     'premiumVideosPerTrip': premiumVideosPerTrip,
+    'kpayPhone': kpayPhone,
+    'wavePayPhone': wavePayPhone,
+    'merchantAutoEnabled': merchantAutoEnabled,
   };
 
   /// `25,000 ကျပ် / လ` (my) / `25,000 MMK / month` (en). Grouping is
@@ -143,12 +168,99 @@ class PremiumConfig {
   }
 }
 
+/// One in-app Premium purchase request: the user picked a 1/2/3
+/// month package, transferred to the admin KPay/WavePay number, and
+/// the admin approves (Premium activates) or rejects it.
+class PremiumPurchaseRequest {
+  const PremiumPurchaseRequest({
+    required this.id,
+    required this.months,
+    required this.priceMmk,
+    required this.paymentMethod,
+    required this.status,
+    this.payerPhone,
+    this.transactionRef,
+    this.adminNote,
+    this.premiumUntil,
+    this.createdAt,
+  });
+
+  final String id;
+  final int months;
+  final int priceMmk;
+
+  /// 'KPAY' or 'WAVEPAY'.
+  final String paymentMethod;
+
+  /// 'PENDING', 'APPROVED', 'REJECTED' or 'CANCELLED'.
+  final String status;
+  final String? payerPhone;
+  final String? transactionRef;
+  final String? adminNote;
+  final DateTime? premiumUntil;
+  final DateTime? createdAt;
+
+  bool get isPending => status == 'PENDING';
+  bool get isApproved => status == 'APPROVED';
+  bool get isRejected => status == 'REJECTED';
+
+  String get methodLabel => paymentMethod == 'WAVEPAY' ? 'WavePay' : 'KPay';
+
+  factory PremiumPurchaseRequest.fromJson(Map<String, dynamic> json) {
+    var root = json;
+    final nested = root['request'] ?? root['data'];
+    if (nested is Map && nested.isNotEmpty) {
+      root = Map<String, dynamic>.from(nested);
+    }
+    int pickInt(String key) {
+      final value = root[key];
+      if (value is num) return value.round();
+      return int.tryParse(value?.toString() ?? '') ?? 0;
+    }
+
+    String? pickText(String key) {
+      final value = root[key]?.toString().trim() ?? '';
+      return value.isEmpty ? null : value;
+    }
+
+    DateTime? pickDate(String key) => root[key] == null
+        ? null
+        : DateTime.tryParse(root[key].toString())?.toLocal();
+    return PremiumPurchaseRequest(
+      id: root['id']?.toString() ?? '',
+      months: pickInt('months'),
+      priceMmk: pickInt('priceMmk'),
+      paymentMethod: root['paymentMethod']?.toString() ?? 'KPAY',
+      status: root['status']?.toString() ?? 'PENDING',
+      payerPhone: pickText('payerPhone'),
+      transactionRef: pickText('transactionRef'),
+      adminNote: pickText('adminNote'),
+      premiumUntil: pickDate('premiumUntil'),
+      createdAt: pickDate('createdAt'),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'months': months,
+    'priceMmk': priceMmk,
+    'paymentMethod': paymentMethod,
+    'status': status,
+    'payerPhone': payerPhone,
+    'transactionRef': transactionRef,
+    'adminNote': adminNote,
+    'premiumUntil': premiumUntil?.toUtc().toIso8601String(),
+    'createdAt': createdAt?.toUtc().toIso8601String(),
+  };
+}
+
 /// The signed-in user's Premium state (`GET /me/premium`).
 class PremiumStatus {
   const PremiumStatus({
     required this.isPremium,
     this.premiumUntil,
     this.config = PremiumConfig.fallback,
+    this.purchaseRequest,
   });
 
   static const free = PremiumStatus(isPremium: false);
@@ -159,6 +271,9 @@ class PremiumStatus {
   /// grant with no expiry, if the admin ever issues one).
   final DateTime? premiumUntil;
   final PremiumConfig config;
+
+  /// Latest purchase request (pending/approved/rejected), if any.
+  final PremiumPurchaseRequest? purchaseRequest;
 
   /// Cached status can outlive the grant while offline, so expiry is
   /// re-checked locally instead of trusting [isPremium] forever.
@@ -185,6 +300,11 @@ class PremiumStatus {
       config: configRaw is Map
           ? PremiumConfig.fromJson(Map<String, dynamic>.from(configRaw))
           : PremiumConfig.fallback,
+      purchaseRequest: root['purchaseRequest'] is Map
+          ? PremiumPurchaseRequest.fromJson(
+              Map<String, dynamic>.from(root['purchaseRequest'] as Map),
+            )
+          : null,
     );
   }
 
@@ -192,6 +312,7 @@ class PremiumStatus {
     'isPremium': isPremium,
     'premiumUntil': premiumUntil?.toUtc().toIso8601String(),
     'config': config.toJson(),
+    'purchaseRequest': purchaseRequest?.toJson(),
   };
 }
 

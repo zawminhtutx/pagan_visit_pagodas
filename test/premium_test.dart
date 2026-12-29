@@ -287,6 +287,38 @@ void main() {
     });
   });
 
+  group('purchase request', () {
+    test('config carries KPay/WavePay payment numbers', () {
+      final config = PremiumConfig.fromJson({
+        'priceMmk': 25000,
+        'kpayPhone': '092053454',
+        'wavePayPhone': '09111111111',
+      });
+      expect(config.paymentPhone('KPAY'), '092053454');
+      expect(config.paymentPhone('WAVEPAY'), '09111111111');
+      expect(PremiumConfig.fallback.kpayPhone, '092053454');
+      expect(PremiumConfig.fallback.wavePayPhone, '092053454');
+    });
+
+    test('status parses latest purchase request', () {
+      final status = PremiumStatus.fromJson({
+        'isPremium': false,
+        'premiumUntil': null,
+        'config': {'priceMmk': 25000},
+        'purchaseRequest': {
+          'id': 'req-1',
+          'months': 2,
+          'priceMmk': 50000,
+          'paymentMethod': 'WAVEPAY',
+          'status': 'PENDING',
+        },
+      });
+      expect(status.purchaseRequest?.isPending, isTrue);
+      expect(status.purchaseRequest?.months, 2);
+      expect(status.purchaseRequest?.methodLabel, 'WavePay');
+    });
+  });
+
   group('PREMIUM_REQUIRED handling', () {
     test('detects code and message forms', () {
       expect(isPremiumRequiredError(code: 'PREMIUM_REQUIRED'), isTrue);

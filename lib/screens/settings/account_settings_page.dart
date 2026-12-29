@@ -570,6 +570,28 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
         const Divider(height: 24),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
+          title: Text(l10n.friendsPrivateProfile),
+          subtitle: Text(l10n.friendsPrivateProfileHint),
+          value: _account.isPrivate,
+          onChanged: (value) => _patchSettings(
+            _account.copyWith(isPrivate: value),
+            {'isPrivate': value},
+          ),
+        ),
+        const Divider(height: 24),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.friendsDiscoverable),
+          subtitle: Text(l10n.friendsDiscoverableHint),
+          value: _account.discoverableByContacts,
+          onChanged: (value) => _patchSettings(
+            _account.copyWith(discoverableByContacts: value),
+            {'discoverableByContacts': value},
+          ),
+        ),
+        const Divider(height: 24),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
           title: Text(l10n.liveSharingTitle),
           subtitle: Text(l10n.liveSharingHint),
           value: _account.liveLocationSharing,

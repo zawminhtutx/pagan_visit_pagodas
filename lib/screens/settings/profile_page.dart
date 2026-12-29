@@ -1527,26 +1527,151 @@ class _EditProfilePageState extends State<_EditProfilePage> {
   );
   late final _username = TextEditingController(text: widget.profile.username);
   late final _bio = TextEditingController(text: widget.profile.bio);
-  late final _city = TextEditingController(text: widget.profile.city);
-  late final _region = TextEditingController(text: widget.profile.region);
-  late final _country = TextEditingController(text: widget.profile.country);
-  late final _occupation = TextEditingController(
-    text: widget.profile.occupation,
-  );
+  // Select-box fields (နိုင်ငံ / တိုင်း-ပြည်နယ် / မြို့ / အလုပ်အကိုင်):
+  // country + city come from the server catalogs (249 countries) so
+  // the saved profile tells the server where the user is from.
+  late String _occupation = widget.profile.occupation;
+  late String _city = widget.profile.city;
+  late String _cityId = widget.profile.cityId;
+  late String _region = widget.profile.region;
+  late String _country = widget.profile.country;
+  late String _countryId = widget.profile.countryId;
+  List<TravelCountry> _countries = const [TravelCountry.myanmar];
+  List<TripCity> _cities = const [];
+  bool _loadingPlaces = true;
   final _currentPassword = TextEditingController();
   final _newPassword = TextEditingController();
   late String _gender = widget.profile.gender;
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    _loadPlaces();
+  }
+
+  Future<void> _loadPlaces() async {
+    try {
+      final countries = await ApiClient.instance.countries();
+      if (!mounted) return;
+      setState(() {
+        if (countries.isNotEmpty) _countries = countries;
+        // Match a legacy free-text country to its catalog entry.
+        if (_countryId.isEmpty && _country.isNotEmpty) {
+          for (final c in _countries) {
+            if (c.mmName == _country || c.engName == _country) {
+              _countryId = c.id;
+              break;
+            }
+          }
+        }
+        if (_countryId.isEmpty) _countryId = TravelCountry.defaultCountryId;
+      });
+      await _loadCities(_countryId);
+    } catch (_) {
+      // Offline / old backend: Myanmar fallback lists still work.
+      if (!mounted) return;
+      setState(() {
+        if (_countryId.isEmpty) _countryId = TravelCountry.defaultCountryId;
+        _loadingPlaces = false;
+      });
+    }
+  }
+
+  Future<void> _loadCities(String countryId) async {
+    try {
+      final cities = await ApiClient.instance.citiesByCountry(countryId);
+      if (!mounted || countryId != _countryId) return;
+      setState(() {
+        _cities = cities;
+        _loadingPlaces = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _cities = countryId == TravelCountry.defaultCountryId
+            ? myanmarTripCities
+            : const [];
+        _loadingPlaces = false;
+      });
+    }
+  }
+
+  void _pickCountry(String? countryId) {
+    if (countryId == null || countryId == _countryId) return;
+    final picked = _countries.where((c) => c.id == countryId).firstOrNull;
+    setState(() {
+      _countryId = countryId;
+      _country = picked?.displayName ?? '';
+      _region = '';
+      _city = '';
+      _cityId = '';
+      _cities = const [];
+      _loadingPlaces = true;
+    });
+    _loadCities(countryId);
+  }
+
+  /// City options: server catalog cities of the country, narrowed to
+  /// the picked Myanmar region when known, plus region list cities.
+  List<String> get _cityOptions {
+    final regionCities = profileCitiesForRegion(_countryId, _region);
+    final names = <String>{
+      if (regionCities.isNotEmpty)
+        ...regionCities
+      else
+        for (final c in _cities)
+          c.mmName.isNotEmpty ? c.mmName : c.engName,
+    }..remove('');
+    return names.toList();
+  }
+
+  void _pickCity(String? name) {
+    if (name == null) return;
+    var id = '';
+    for (final c in _cities) {
+      if (c.mmName == name || c.engName == name) {
+        id = c.id;
+        break;
+      }
+    }
+    setState(() {
+      _city = name;
+      _cityId = id;
+    });
+  }
+
+  Widget _selectBox({
+    required String label,
+    required String value,
+    required List<String> options,
+    required ValueChanged<String?> onChanged,
+  }) {
+    final values = profileSelectValues(options, value);
+    return DropdownButtonFormField<String>(
+      key: ValueKey('$label|$value|${values.length}'),
+      initialValue: values.contains(value) ? value : '',
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+      items: [
+        for (final v in values)
+          DropdownMenuItem(
+            value: v,
+            child: Text(v.isEmpty ? 'မရွေးရသေး' : v),
+          ),
+      ],
+      onChanged: onChanged,
+    );
+  }
+
+  @override
   void dispose() {
     _displayName.dispose();
     _username.dispose();
     _bio.dispose();
-    _city.dispose();
-    _region.dispose();
-    _country.dispose();
-    _occupation.dispose();
     _currentPassword.dispose();
     _newPassword.dispose();
     super.dispose();
@@ -1556,10 +1681,12 @@ class _EditProfilePageState extends State<_EditProfilePage> {
     displayName: _displayName.text,
     username: _username.text,
     bio: _bio.text,
-    city: _city.text,
-    region: _region.text,
-    country: _country.text,
-    occupation: _occupation.text,
+    city: _city,
+    cityId: _cityId,
+    region: _region,
+    country: _country,
+    countryId: _countryId,
+    occupation: _occupation,
     gender: _gender,
   );
 
@@ -1661,36 +1788,70 @@ class _EditProfilePageState extends State<_EditProfilePage> {
             onChanged: (value) => setState(() => _gender = value ?? ''),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _occupation,
-            decoration: const InputDecoration(
-              labelText: 'အလုပ်အကိုင်',
-              border: OutlineInputBorder(),
-            ),
+          _selectBox(
+            label: 'အလုပ်အကိုင်',
+            value: _occupation,
+            options: profileOccupations,
+            onChanged: (v) => setState(() => _occupation = v ?? ''),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _city,
-            decoration: const InputDecoration(
-              labelText: 'မြို့',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _region,
-            decoration: const InputDecoration(
-              labelText: 'တိုင်း / ပြည်နယ်',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _country,
-            decoration: const InputDecoration(
+          DropdownButtonFormField<String>(
+            key: ValueKey('country|$_countryId|${_countries.length}'),
+            initialValue: _countries.any((c) => c.id == _countryId)
+                ? _countryId
+                : null,
+            isExpanded: true,
+            decoration: InputDecoration(
               labelText: 'နိုင်ငံ',
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
+              suffixIcon: _loadingPlaces
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : null,
             ),
+            items: [
+              for (final c in _countries)
+                DropdownMenuItem(
+                  value: c.id,
+                  child: Text(
+                    c.engName.isEmpty || c.engName == c.displayName
+                        ? c.displayName
+                        : '${c.displayName} (${c.engName})',
+                  ),
+                ),
+            ],
+            onChanged: _pickCountry,
+          ),
+          const SizedBox(height: 12),
+          _selectBox(
+            label: 'တိုင်း / ပြည်နယ်',
+            value: _region,
+            options: profileRegionsForCountry(_countryId),
+            onChanged: (v) => setState(() {
+              _region = v ?? '';
+              // A Myanmar city outside the new region no longer fits.
+              final regionCities =
+                  profileCitiesForRegion(_countryId, _region);
+              if (regionCities.isNotEmpty &&
+                  _city.isNotEmpty &&
+                  !regionCities.contains(_city)) {
+                _city = '';
+                _cityId = '';
+              }
+            }),
+          ),
+          const SizedBox(height: 12),
+          _selectBox(
+            label: 'မြို့',
+            value: _city,
+            options: _cityOptions,
+            onChanged: _pickCity,
           ),
           if (_settings.isLoggedIn && !_settings.isGoogleAccount) ...[
             const Divider(height: 40),

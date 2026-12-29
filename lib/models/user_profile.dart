@@ -6,6 +6,8 @@ class UserProfileData {
     this.city = '',
     this.region = '',
     this.country = '',
+    this.countryId = '',
+    this.cityId = '',
     this.occupation = '',
     this.gender = '',
     this.avatarUrl = '',
@@ -19,6 +21,8 @@ class UserProfileData {
       city = '',
       region = '',
       country = '',
+      countryId = '',
+      cityId = '',
       occupation = '',
       gender = '',
       avatarUrl = '',
@@ -32,6 +36,8 @@ class UserProfileData {
         city: json['city']?.toString() ?? '',
         region: json['region']?.toString() ?? '',
         country: json['country']?.toString() ?? '',
+        countryId: json['countryId']?.toString() ?? '',
+        cityId: json['cityId']?.toString() ?? '',
         occupation: json['occupation']?.toString() ?? '',
         gender: json['gender']?.toString() ?? '',
         avatarUrl: json['avatarUrl']?.toString() ?? '',
@@ -44,6 +50,11 @@ class UserProfileData {
   final String city;
   final String region;
   final String country;
+  /// Server catalog ids of the selected country/city (select boxes),
+  /// so the server knows exactly where the user is from. The display
+  /// names stay in [country]/[city].
+  final String countryId;
+  final String cityId;
   final String occupation;
   final String gender;
   final String avatarUrl;
@@ -68,6 +79,8 @@ class UserProfileData {
     'city': city,
     'region': region,
     'country': country,
+    'countryId': countryId,
+    'cityId': cityId,
     'occupation': occupation,
     'gender': gender,
     'avatarUrl': avatarUrl,
@@ -81,6 +94,8 @@ class UserProfileData {
     'city': city.trim(),
     'region': region.trim(),
     'country': country.trim(),
+    'countryId': countryId.trim(),
+    'cityId': cityId.trim(),
     'occupation': occupation.trim(),
     'gender': gender.trim(),
     'avatarUrl': _apiPhoto(avatarUrl),
@@ -105,6 +120,8 @@ class UserProfileData {
     String? city,
     String? region,
     String? country,
+    String? countryId,
+    String? cityId,
     String? occupation,
     String? gender,
     String? avatarUrl,
@@ -116,6 +133,8 @@ class UserProfileData {
     city: city ?? this.city,
     region: region ?? this.region,
     country: country ?? this.country,
+    countryId: countryId ?? this.countryId,
+    cityId: cityId ?? this.cityId,
     occupation: occupation ?? this.occupation,
     gender: gender ?? this.gender,
     avatarUrl: avatarUrl ?? this.avatarUrl,

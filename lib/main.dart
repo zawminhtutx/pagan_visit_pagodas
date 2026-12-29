@@ -6,6 +6,7 @@ import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/journey_sync.dart';
 import 'package:bagan_pilgrimage/services/live_trip_tracker.dart';
+import 'package:bagan_pilgrimage/services/network_status.dart';
 import 'package:bagan_pilgrimage/services/push_notifications.dart';
 import 'package:bagan_pilgrimage/services/story_publish.dart';
 import 'package:bagan_pilgrimage/services/trip_keep_alive.dart';
@@ -14,6 +15,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   FlutterForegroundTask.initCommunicationPort();
   await AppSettings.instance.load();
+  await NetworkStatus.instance.start();
   TripKeepAlive.init();
   JourneyStore.afterWrite = JourneySync.schedule;
   await JourneySync.start();

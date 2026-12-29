@@ -9,6 +9,7 @@ import 'package:bagan_pilgrimage/screens/social/live_map_page.dart';
 import 'package:bagan_pilgrimage/screens/social/notifications_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
+import 'package:bagan_pilgrimage/widgets/offline_notice.dart';
 import 'package:bagan_pilgrimage/widgets/travel_post_card.dart';
 
 class SocialHubPage extends StatefulWidget {
@@ -62,10 +63,12 @@ class _SocialHubPageState extends State<SocialHubPage> {
       );
       return;
     }
+    if (post.fromServer && !await ensureOnline(context)) return;
     final next = await SocialService.instance.react(
       post,
       reaction: reaction,
     );
+    if (!mounted) return;
     _replace(next);
   }
 

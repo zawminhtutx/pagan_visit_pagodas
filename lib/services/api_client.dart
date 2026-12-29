@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/account_settings.dart';
 import 'package:bagan_pilgrimage/models/app_notification.dart';
 import 'package:bagan_pilgrimage/models/pagoda.dart';
@@ -24,11 +25,18 @@ import 'package:bagan_pilgrimage/models/trip_log.dart';
 import 'package:bagan_pilgrimage/models/user_journey.dart';
 import 'package:bagan_pilgrimage/models/user_profile.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
+import 'package:bagan_pilgrimage/services/network_status.dart';
 
 class ApiException implements Exception {
-  ApiException(this.message, {this.statusCode});
+  ApiException(this.message, {this.statusCode, this.isOffline = false});
   final String message;
   final int? statusCode;
+
+  /// True when the failure is simply "no internet": [message] is
+  /// the localized internet-required notice, safe to show as-is
+  /// for any online-only action (post, friend, like/comment,
+  /// account, shared place, correction).
+  final bool isOffline;
 
   @override
   String toString() => message;
@@ -42,6 +50,29 @@ class ApiClient {
   final _http = http.Client();
 
   bool get isLoggedIn => _settings.authToken.isNotEmpty;
+
+  /// Online-only actions fail fast with a clear notice instead of
+  /// hanging on a 50s timeout or a generic server error when the
+  /// device has no network. Background sync/queues already treat
+  /// any [ApiException] as "retry later", so this is safe there.
+  Future<void> _ensureOnline() async {
+    // Re-check before blocking, so a stale offline reading never
+    // refuses an action the network could actually serve.
+    if (NetworkStatus.instance.offline &&
+        !await NetworkStatus.instance.refresh()) {
+      throw ApiException(l10n.internetRequired, isOffline: true);
+    }
+  }
+
+  /// A request that died on the wire while the device is offline
+  /// is reported as internet-required; otherwise it stays a
+  /// server-connection error.
+  Future<ApiException> _connectionError(String fallback) async {
+    if (!await NetworkStatus.instance.refresh()) {
+      return ApiException(l10n.internetRequired, isOffline: true);
+    }
+    return ApiException(fallback);
+  }
 
   Uri _uri(String path) {
     final base = _settings.apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
@@ -954,6 +985,7 @@ class ApiClient {
     required TripMedia moment,
     required String filePath,
   }) async {
+    await _ensureOnline();
     final uri = _uri('/trips/$serverTripId/media');
     final request = http.MultipartRequest('POST', uri);
     request.headers.addAll(_headers());
@@ -992,7 +1024,9 @@ class ApiClient {
       );
       response = await http.Response.fromStream(streamed);
     } catch (_) {
-      throw ApiException('Server ချိတ်ဆက်မရပါ။ လိပ်စာနှင့် ကွန်ရက်ကို စစ်ပါ။');
+      throw await _connectionError(
+        'Server ချိတ်ဆက်မရပါ။ လိပ်စာနှင့် ကွန်ရက်ကို စစ်ပါ။',
+      );
     }
     dynamic decoded;
     if (response.body.isNotEmpty) {
@@ -1249,6 +1283,7 @@ class ApiClient {
     required String filePath,
     required bool isVideo,
   }) async {
+    await _ensureOnline();
     final uri = _uri('/stories/media');
     final request = http.MultipartRequest('POST', uri);
     request.headers.addAll(_headers());
@@ -1269,7 +1304,7 @@ class ApiClient {
       final streamed = await request.send().timeout(const Duration(seconds: 120));
       response = await http.Response.fromStream(streamed);
     } catch (_) {
-      throw ApiException('Story တင်ရန် server ချိတ်ဆက်မရပါ။');
+      throw await _connectionError('Story တင်ရန် server ချိတ်ဆက်မရပါ။');
     }
     dynamic decoded;
     if (response.body.isNotEmpty) {
@@ -1806,6 +1841,7 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool auth = true,
   }) async {
+    await _ensureOnline();
     final uri = _uri(path);
     late http.Response response;
     try {
@@ -1829,7 +1865,9 @@ class ApiClient {
             .timeout(const Duration(seconds: 50)),
       };
     } catch (_) {
-      throw ApiException('Server ချိတ်ဆက်မရပါ။ လိပ်စာနှင့် ကွန်ရက်ကို စစ်ပါ။');
+      throw await _connectionError(
+        'Server ချိတ်ဆက်မရပါ။ လိပ်စာနှင့် ကွန်ရက်ကို စစ်ပါ။',
+      );
     }
     dynamic decoded;
     if (response.body.isNotEmpty) {

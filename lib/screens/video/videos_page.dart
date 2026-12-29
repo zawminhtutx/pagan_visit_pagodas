@@ -13,6 +13,7 @@ import 'package:bagan_pilgrimage/screens/video/create_video_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/clip_replay_opener.dart';
+import 'package:bagan_pilgrimage/widgets/offline_notice.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/post_time.dart';
 import 'package:bagan_pilgrimage/widgets/trip_flyover.dart';
@@ -84,6 +85,7 @@ class _VideosPageState extends State<VideosPage>
       );
       return;
     }
+    if (post.fromServer && !await ensureOnline(context)) return;
     final next = await SocialService.instance.react(post);
     if (!mounted) return;
     setState(() {

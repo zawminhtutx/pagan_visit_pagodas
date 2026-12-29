@@ -118,6 +118,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commentNeedsInternet => 'Internet is required to write a comment.';
 
   @override
+  String get internetRequired =>
+      'Internet connection is required. This action only works with internet — please connect and try again.';
+
+  @override
+  String get offlineBanner =>
+      'You are offline — actions that need internet are unavailable.';
+
+  @override
   String get commentServerOnly => 'Only server posts can be commented on.';
 
   @override

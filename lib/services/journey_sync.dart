@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:bagan_pilgrimage/models/user_journey.dart';
@@ -8,6 +7,7 @@ import 'package:bagan_pilgrimage/services/api_client.dart';
 import 'package:bagan_pilgrimage/services/free_trip_service.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
+import 'package:bagan_pilgrimage/services/network_status.dart';
 import 'package:bagan_pilgrimage/services/social_service.dart';
 import 'package:bagan_pilgrimage/services/trip_moment_sync.dart';
 
@@ -16,10 +16,14 @@ class JourneySync extends ChangeNotifier with WidgetsBindingObserver {
   static final JourneySync instance = JourneySync._();
 
   static Timer? _timer;
-  static StreamSubscription<List<ConnectivityResult>>? _connectivity;
   static bool _syncing = false;
-  static bool online = true;
+  static bool _wasOnline = true;
   static String? lastError;
+
+  /// Connectivity lives in [NetworkStatus] (so the API layer and
+  /// the offline banner can use it without a circular import);
+  /// this getter keeps the existing call sites working.
+  static bool get online => NetworkStatus.instance.online;
 
   static void schedule(AppUserData data) {
     if (!AppSettings.instance.isLoggedIn) return;
@@ -40,14 +44,10 @@ class JourneySync extends ChangeNotifier with WidgetsBindingObserver {
     // Offline media queue left by a previous session: show the
     // pending badge and resume its backoff timer immediately.
     TripMomentSync.armRetryTimer();
-    await _refreshConnectivity();
-    _connectivity?.cancel();
-    _connectivity = Connectivity().onConnectivityChanged.listen((results) {
-      final wasOffline = !online;
-      online = _hasNetwork(results);
-      instance.notifyListeners();
-      if (wasOffline && online) unawaited(syncNow());
-    });
+    await NetworkStatus.instance.start();
+    _wasOnline = online;
+    NetworkStatus.instance.removeListener(_onNetworkChanged);
+    NetworkStatus.instance.addListener(_onNetworkChanged);
     if (AppSettings.instance.isLoggedIn && online) {
       unawaited(syncNow());
     }
@@ -61,24 +61,18 @@ class JourneySync extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  static Future<bool> refreshOnline() async {
-    await _refreshConnectivity();
-    return online;
+  static void _onNetworkChanged() {
+    final nowOnline = online;
+    instance.notifyListeners();
+    if (!_wasOnline && nowOnline) unawaited(syncNow());
+    _wasOnline = nowOnline;
   }
+
+  static Future<bool> refreshOnline() => NetworkStatus.instance.refresh();
 
   static Future<void> _refreshConnectivity() async {
-    final results = await Connectivity().checkConnectivity();
-    final next = _hasNetwork(results);
-    if (next != online) {
-      online = next;
-      instance.notifyListeners();
-    } else {
-      online = next;
-    }
+    await NetworkStatus.instance.refresh();
   }
-
-  static bool _hasNetwork(List<ConnectivityResult> results) =>
-      results.any((item) => item != ConnectivityResult.none);
 
   static Future<void> push([AppUserData? data]) async {
     if (!AppSettings.instance.isLoggedIn) {

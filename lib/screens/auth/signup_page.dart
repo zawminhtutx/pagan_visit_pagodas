@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/google_logo.dart';
+import 'package:bagan_pilgrimage/widgets/offline_notice.dart';
 
 class SignupPage extends StatefulWidget {
   const SignupPage({super.key, this.forceGoogleAccountPicker = false});
@@ -32,6 +33,9 @@ class _SignupPageState extends State<SignupPage> {
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
+    // Account sign-in/up is online-only: say so before opening
+    // the Gmail account picker or sending credentials.
+    if (!await ensureOnline(context)) return;
     setState(() {
       _busy = true;
       _error = null;

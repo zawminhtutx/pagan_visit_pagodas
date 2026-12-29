@@ -13,6 +13,7 @@ import 'package:bagan_pilgrimage/screens/social/story_viewer_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_log_detail_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/account_switcher.dart';
+import 'package:bagan_pilgrimage/widgets/offline_notice.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/post_media_strip.dart';
 import 'package:bagan_pilgrimage/widgets/story_publish_banner.dart';
@@ -331,11 +332,13 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _like(TravelPost post, [String reaction = '👍']) async {
+    if (post.fromServer && !await ensureOnline(context)) return;
     final next = await SocialService.instance.react(post, reaction: reaction);
     if (mounted) _replace(next);
   }
 
   Future<void> _comment(TravelPost post) async {
+    if (!await ensureOnline(context)) return;
     if (!post.fromServer) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Server ပို့စ်မှသာ မှတ်ချက် ရေးနိုင်သည်။')),

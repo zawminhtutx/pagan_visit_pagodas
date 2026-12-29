@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
+import 'package:bagan_pilgrimage/widgets/offline_notice.dart';
 import 'package:bagan_pilgrimage/widgets/post_time.dart';
 
 Future<int?> showCommentsSheet(BuildContext context, TravelPost post) {
@@ -50,6 +51,7 @@ class _CommentsBodyState extends State<_CommentsBody> {
       );
       return;
     }
+    if (!await ensureOnline(context)) return;
     setState(() => _busy = true);
     try {
       await ApiClient.instance.addComment(widget.post.engagementId, text);

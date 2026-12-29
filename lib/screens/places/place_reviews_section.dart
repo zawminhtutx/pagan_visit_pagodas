@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
+import 'package:bagan_pilgrimage/widgets/offline_notice.dart';
 import 'package:bagan_pilgrimage/widgets/post_time.dart';
 
 /// နေရာပို့စ် / review section on a shared place: why it is worth visiting,
@@ -73,6 +74,7 @@ class _PlaceReviewsSectionState extends State<PlaceReviewsSection> {
   }
 
   Future<void> _toggleLike(PlaceReview review) async {
+    if (!await ensureOnline(context)) return;
     if (!await _requireLogin()) return;
     try {
       final result = await ApiClient.instance.setPlaceReviewLike(

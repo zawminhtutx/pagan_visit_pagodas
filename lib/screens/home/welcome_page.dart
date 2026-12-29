@@ -11,6 +11,7 @@ import 'package:bagan_pilgrimage/screens/video/create_video_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/friend_search_section.dart';
+import 'package:bagan_pilgrimage/widgets/offline_notice.dart';
 import 'package:bagan_pilgrimage/widgets/story_publish_banner.dart';
 import 'package:bagan_pilgrimage/widgets/story_strip.dart';
 import 'package:bagan_pilgrimage/widgets/travel_post_card.dart';
@@ -162,6 +163,8 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
       );
       return;
     }
+    // Server like needs internet; don't fake it offline.
+    if (post.fromServer && !await ensureOnline(context)) return;
     final next = await SocialService.instance.react(post, reaction: reaction);
     if (mounted) _replace(next);
   }
@@ -169,12 +172,7 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
   Future<void> _comment(TravelPost post) async {
     // Place post comments live on the place detail page (card navigates).
     if (post.isPlaceReview) return;
-    if (!JourneySync.online) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.commentNeedsInternet)),
-      );
-      return;
-    }
+    if (!await ensureOnline(context)) return;
     if (!post.fromServer) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.commentServerOnly)),

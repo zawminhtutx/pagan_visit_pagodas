@@ -118,6 +118,14 @@ class AppLocalizationsMy extends AppLocalizations {
   String get commentNeedsInternet => 'မှတ်ချက် ရေးရန် internet လိုပါသည်။';
 
   @override
+  String get internetRequired =>
+      'Internet connection လိုအပ်ပါသည်။ ဒီလုပ်ဆောင်ချက်ကို internet ရှိမှသာ လုပ်နိုင်ပါသည် — ချိတ်ဆက်ပြီး ထပ်ကြိုးစားပါ။';
+
+  @override
+  String get offlineBanner =>
+      'Offline ဖြစ်နေသည် — internet လိုသော လုပ်ဆောင်ချက်များ သုံးမရပါ။';
+
+  @override
   String get commentServerOnly => 'Server ပို့စ်မှသာ မှတ်ချက် ရေးနိုင်သည်။';
 
   @override

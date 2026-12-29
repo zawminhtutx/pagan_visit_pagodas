@@ -85,3 +85,67 @@ bool placeMatchesFilters(
   if (kind != null && place.kind != kind) return false;
   return placeMatchesState(place, journey, state);
 }
+
+/// Want-to-go / visited marks gathered across every city's journey.
+///
+/// Marks are stored per city, and Explore cards can mark a recommended
+/// place in any city/country (Yangon, Bangkok, Prague, …), not just
+/// the selected city or Bagan. Saved-places / records surfaces must
+/// therefore read every journey, or a mark made in another city looks
+/// like the button did nothing. [preferredCityId] (the selected city)
+/// comes first; ids are newest-first per journey and de-duplicated.
+class JourneyMarks {
+  const JourneyMarks({
+    required this.visitedIds,
+    required this.favoriteIds,
+    required this.customPlaces,
+  });
+
+  final List<String> visitedIds;
+  final List<String> favoriteIds;
+
+  /// Custom places + recommended snapshots from every journey, so a
+  /// marked `recommended-…` id can resolve to a card offline.
+  final List<Pagoda> customPlaces;
+}
+
+JourneyMarks aggregateJourneyMarks(
+  Map<String, UserJourney> journeys, {
+  String preferredCityId = '',
+}) {
+  final ordered = [
+    if (journeys.containsKey(preferredCityId)) preferredCityId,
+    for (final cityId in journeys.keys)
+      if (cityId != preferredCityId) cityId,
+  ];
+  List<String> ids(Set<String> Function(UserJourney journey) pick) {
+    final seen = <String>{};
+    return [
+      for (final cityId in ordered)
+        for (final id in pick(journeys[cityId]!).toList().reversed)
+          if (seen.add(id)) id,
+    ];
+  }
+
+  final seenPlaces = <String>{};
+  return JourneyMarks(
+    visitedIds: ids((journey) => journey.visitedPlaceIds),
+    favoriteIds: ids((journey) => journey.favoritePlaceIds),
+    customPlaces: [
+      for (final cityId in ordered)
+        for (final raw in journeys[cityId]!.customPlaces)
+          if (raw['id'] is String && seenPlaces.add(raw['id'] as String))
+            Pagoda.fromLocalJson(raw),
+    ],
+  );
+}
+
+/// Resolve marked ids to places: catalog first (Bagan pagodas), then
+/// [extra] — custom places, recommended snapshots and the cached
+/// recommended dataset bridged with `RecommendedPlace.toPagoda`, which
+/// is how a marked place from any other city/country shows up.
+List<Pagoda> resolveMarkedPlaces(
+  BaganData data,
+  Iterable<String> ids, {
+  Iterable<Pagoda> extra = const [],
+}) => data.uniquePlaces(ids, extra: extra);

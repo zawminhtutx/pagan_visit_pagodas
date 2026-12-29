@@ -291,11 +291,13 @@ class _PlaceActionsState extends State<PlaceActions> {
             current,
             widget.place.id,
             sharedPlaceId: sharedPlaceId,
+            placeSnapshot: widget.place,
           )
         : await _store.toggleFavorite(
             current,
             widget.place.id,
             sharedPlaceId: sharedPlaceId,
+            placeSnapshot: widget.place,
           );
     if (mounted) setState(() => _journey = updated);
   }

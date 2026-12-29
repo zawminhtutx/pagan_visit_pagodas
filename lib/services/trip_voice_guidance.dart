@@ -23,7 +23,14 @@ import 'package:latlong2/latlong.dart';
 
 enum VoiceTurnDirection { left, right }
 
-enum VoiceAnnouncementKind { kilometer, turnAhead, turnNow }
+enum VoiceAnnouncementKind {
+  kilometer,
+  turnAhead,
+  turnNow,
+  tripStarted,
+  offRouteRerouting,
+  routeUpdated,
+}
 
 class VoiceAnnouncement {
   const VoiceAnnouncement.kilometer(this.km)
@@ -31,6 +38,8 @@ class VoiceAnnouncement {
       direction = null;
 
   const VoiceAnnouncement.turn(this.kind, this.direction) : km = 0;
+
+  const VoiceAnnouncement.simple(this.kind) : km = 0, direction = null;
 
   final VoiceAnnouncementKind kind;
 
@@ -50,6 +59,10 @@ class VoiceAnnouncement {
       direction == VoiceTurnDirection.left
           ? 'ဘယ်ဘက်ကွေ့ပါ'
           : 'ညာဘက်ကွေ့ပါ',
+    VoiceAnnouncementKind.tripStarted => 'ခရီးစဉ် စတင်ပါပြီ',
+    VoiceAnnouncementKind.offRouteRerouting =>
+      'လမ်းကြောင်း လွဲသွားပါသည်။ လမ်းကြောင်း အသစ် ပြန်ရှာနေပါသည်',
+    VoiceAnnouncementKind.routeUpdated => 'လမ်းကြောင်း အသစ် ရပါပြီ',
   };
 
   String get textEn => switch (kind) {
@@ -61,6 +74,10 @@ class VoiceAnnouncement {
           : 'Turn right ahead',
     VoiceAnnouncementKind.turnNow =>
       direction == VoiceTurnDirection.left ? 'Turn left' : 'Turn right',
+    VoiceAnnouncementKind.tripStarted => 'Trip started',
+    VoiceAnnouncementKind.offRouteRerouting =>
+      'You are off route. Finding a new route',
+    VoiceAnnouncementKind.routeUpdated => 'New route ready',
   };
 }
 
@@ -124,11 +141,27 @@ class VoiceGuidanceEngine {
         .join(';');
     if (signature == _routeSignature) return;
     _routeSignature = signature;
+    // Road geometry (OSRM) is dense — vertices a few metres apart —
+    // so thin it to one point per [minSegmentMeters] first, or the
+    // turn detector below would reject every segment as too short
+    // and no turn would ever be announced on a real road route.
+    final simplified = <LatLng>[];
+    for (final point in points) {
+      if (simplified.isEmpty ||
+          distanceMetersBetween(simplified.last, point) >=
+              minSegmentMeters) {
+        simplified.add(point);
+      }
+    }
+    if (points.isNotEmpty &&
+        (simplified.isEmpty || simplified.last != points.last)) {
+      simplified.add(points.last);
+    }
     _turns = [
-      for (var i = 1; i + 1 < points.length; i++)
-        if (_turnAt(points[i - 1], points[i], points[i + 1])
+      for (var i = 1; i + 1 < simplified.length; i++)
+        if (_turnAt(simplified[i - 1], simplified[i], simplified[i + 1])
             case final direction?)
-          _PlannedTurn(points[i], direction),
+          _PlannedTurn(simplified[i], direction),
     ];
   }
 
@@ -275,7 +308,6 @@ class TripVoiceGuidance {
 
   Future<void> _configure() async {
     if (_configured) return;
-    _configured = true;
     await _tts.setSpeechRate(0.5);
     await _tts.setVolume(1.0);
     await _tts.setPitch(1.0);
@@ -283,6 +315,10 @@ class TripVoiceGuidance {
     // of cutting the previous one off.
     await _tts.setQueueMode(1);
     await _tts.awaitSpeakCompletion(false);
+    // Only mark configured after every call succeeded, so a TTS
+    // engine that was not ready yet is retried on the next
+    // announcement instead of staying silent for the whole trip.
+    _configured = true;
   }
 
   Future<bool> _isBurmeseAvailable() async {

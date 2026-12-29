@@ -29,6 +29,11 @@ import 'package:bagan_pilgrimage/widgets/clip_replay_opener.dart';
 const _chipGrey = Color(0xFFE4E6EB);
 const _muted = Color(0xFF65676B);
 
+/// Profile timeline tabs, shown as two rows under the header:
+/// row 1 Friends / About / Clips / Photos / Personal, row 2
+/// Records / Trips. One selection drives the content below.
+enum _ProfileTab { friends, about, clips, photos, personal, records, trips }
+
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, this.data});
 
@@ -52,6 +57,7 @@ class _ProfilePageState extends State<ProfilePage> {
   List<TripLog> _events = const [];
   List<TravelPost> _clips = const [];
   PostVisibility? _postFilter;
+  _ProfileTab _tab = _ProfileTab.records;
   BaganData _data = BaganData(places: const [], routes: const []);
   bool _loading = true;
   bool _busy = false;
@@ -462,60 +468,100 @@ class _ProfilePageState extends State<ProfilePage> {
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    return DefaultTabController(
-      length: 6,
-      child: Scaffold(
-        body: NestedScrollView(
-          headerSliverBuilder: (context, inner) => [
-            SliverAppBar(
-              pinned: true,
-              title: Text(_profile.shortName),
-              actions: [
-                IconButton(
-                  tooltip: 'ပိုမို',
-                  onPressed: _more,
-                  icon: const Icon(Icons.more_horiz),
-                ),
-              ],
-            ),
-            SliverToBoxAdapter(child: _header()),
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
-                child: TravelStatsCard(),
+    return Scaffold(
+      body: NestedScrollView(
+        headerSliverBuilder: (context, inner) => [
+          SliverAppBar(
+            pinned: true,
+            title: Text(_profile.shortName),
+            actions: [
+              IconButton(
+                tooltip: 'ပိုမို',
+                onPressed: _more,
+                icon: const Icon(Icons.more_horiz),
               ),
-            ),
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _PinnedTabBar(
-                TabBar(
-                  labelColor: Brand.terracotta,
-                  unselectedLabelColor: _muted,
-                  indicatorColor: Brand.terracotta,
-                  indicatorWeight: 3,
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  tabs: [
-                    const Tab(text: 'မှတ်တမ်း'),
-                    const Tab(text: 'အကြောင်း'),
-                    Tab(text: 'Clips ${_clips.length + _reels.length}'),
-                    Tab(text: 'ပုံများ ${_stillPhotos.length}'),
-                    Tab(text: 'ခရီးထွက် ${_events.length}'),
-                    const Tab(text: 'ကိုယ်ရေး'),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          body: TabBarView(
-            children: [
-              _postsTab(),
-              _aboutTab(),
-              _reelsTab(),
-              _photosTab(),
-              _eventsTab(),
-              _bioTab(),
             ],
+          ),
+          SliverToBoxAdapter(child: _header()),
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: TravelStatsCard(),
+            ),
+          ),
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _PinnedProfileTabs(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _tabRow([
+                    (_ProfileTab.friends, 'သူငယ်ချင်း ${_friends.length}'),
+                    (_ProfileTab.about, 'အကြောင်း'),
+                    (
+                      _ProfileTab.clips,
+                      'Clips ${_clips.length + _reels.length}',
+                    ),
+                    (_ProfileTab.photos, 'ပုံများ ${_stillPhotos.length}'),
+                    (_ProfileTab.personal, 'ကိုယ်ရေး'),
+                  ]),
+                  _tabRow([
+                    (_ProfileTab.records, 'မှတ်တမ်း'),
+                    (_ProfileTab.trips, 'ခရီးထွက် ${_events.length}'),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+        ],
+        body: KeyedSubtree(
+          key: ValueKey(_tab),
+          child: switch (_tab) {
+            _ProfileTab.friends => _friendsTab(),
+            _ProfileTab.about => _aboutTab(),
+            _ProfileTab.clips => _reelsTab(),
+            _ProfileTab.photos => _photosTab(),
+            _ProfileTab.personal => _bioTab(),
+            _ProfileTab.records => _postsTab(),
+            _ProfileTab.trips => _eventsTab(),
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _tabRow(List<(_ProfileTab, String)> tabs) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+      child: Row(
+        children: [
+          for (final (tab, label) in tabs) ...[
+            _tabChip(tab, label),
+            const SizedBox(width: 8),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _tabChip(_ProfileTab tab, String label) {
+    final selected = _tab == tab;
+    return Material(
+      color: selected ? Brand.terracotta : _chipGrey,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: () => setState(() => _tab = tab),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? Colors.white : _muted,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
         ),
       ),
@@ -658,7 +704,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: InkWell(
-                    onTap: _openFriendsGrid,
+                    onTap: () => setState(() => _tab = _ProfileTab.friends),
                     child: Text(
                       'သူငယ်ချင်း ${_friends.length} ဦး',
                       style: const TextStyle(
@@ -1453,14 +1499,17 @@ class _GalleryItem {
   final StoryItem? story;
 }
 
-class _PinnedTabBar extends SliverPersistentHeaderDelegate {
-  _PinnedTabBar(this.tabBar);
-  final TabBar tabBar;
+class _PinnedProfileTabs extends SliverPersistentHeaderDelegate {
+  _PinnedProfileTabs({required this.child});
+  final Widget child;
+
+  // Two tab rows (about 44 each) plus breathing room.
+  static const _height = 96.0;
 
   @override
-  double get minExtent => tabBar.preferredSize.height;
+  double get minExtent => _height;
   @override
-  double get maxExtent => tabBar.preferredSize.height;
+  double get maxExtent => _height;
 
   @override
   Widget build(
@@ -1471,13 +1520,13 @@ class _PinnedTabBar extends SliverPersistentHeaderDelegate {
     return Material(
       color: Theme.of(context).scaffoldBackgroundColor,
       elevation: overlapsContent ? 1 : 0,
-      child: tabBar,
+      child: SizedBox(height: _height, child: child),
     );
   }
 
   @override
-  bool shouldRebuild(covariant _PinnedTabBar oldDelegate) =>
-      tabBar != oldDelegate.tabBar;
+  bool shouldRebuild(covariant _PinnedProfileTabs oldDelegate) =>
+      child != oldDelegate.child;
 }
 
 class _EditProfilePage extends StatefulWidget {

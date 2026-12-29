@@ -33,7 +33,20 @@ class GoogleAuth {
       'Package: $androidPackage\n'
       'SHA-1: $releaseSha1';
 
-  static Future<void> signIn() async {
+  /// Sign in with Google.
+  ///
+  /// [forceAccountPicker] is for account change / add-account: the
+  /// google_sign_in plugin silently returns the Google account already
+  /// signed in on the device, so the Gmail account list never appears
+  /// and the user cannot pick a different Gmail. Signing the plugin
+  /// session out first (plugin only — the app session/saved accounts
+  /// are untouched, so cancelling the picker keeps the current
+  /// account) makes signIn() show the account list again, exactly
+  /// like the first sign-in. Picking the same Gmail signs back into
+  /// that account; picking an already-registered Gmail logs into the
+  /// existing backend account (the backend matches by googleSub, then
+  /// by email, and links them — no duplicate account or error).
+  static Future<void> signIn({bool forceAccountPicker = false}) async {
     const serverClientId = String.fromEnvironment(
       'GOOGLE_SERVER_CLIENT_ID',
       defaultValue: webClientId,
@@ -50,11 +63,19 @@ class GoogleAuth {
     }
 
     try {
-      final account = await GoogleSignIn(
+      final googleSignIn = GoogleSignIn(
         clientId: kIsWeb ? effectiveWebClientId : null,
         serverClientId: kIsWeb ? null : serverClientId,
         scopes: const ['openid', 'email', 'profile'],
-      ).signIn();
+      );
+      if (forceAccountPicker) {
+        try {
+          await googleSignIn.signOut();
+        } catch (_) {
+          // No plugin session to clear; signIn() shows the picker anyway.
+        }
+      }
+      final account = await googleSignIn.signIn();
       if (account == null) {
         throw ApiException('Google ဝင်ခြင်းကို ပယ်ဖျက်ခဲ့သည်။');
       }

@@ -66,7 +66,9 @@ class _AccountChangePageState extends State<AccountChangePage> {
     }
     if (!mounted) return;
     final added = await navigator.push<bool>(
-      MaterialPageRoute(builder: (_) => const SignupPage()),
+      MaterialPageRoute(
+        builder: (_) => const SignupPage(forceGoogleAccountPicker: true),
+      ),
     );
     if (!mounted) return;
     if (added == true) {

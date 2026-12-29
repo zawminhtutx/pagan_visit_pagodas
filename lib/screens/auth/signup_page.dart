@@ -5,7 +5,13 @@ import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/google_logo.dart';
 
 class SignupPage extends StatefulWidget {
-  const SignupPage({super.key});
+  const SignupPage({super.key, this.forceGoogleAccountPicker = false});
+
+  /// True when opened from account change / add-account: tapping
+  /// "Sign in with Google" must show the Gmail account list first
+  /// (like the first sign-in) instead of silently re-using the
+  /// Google account already signed in on the device.
+  final bool forceGoogleAccountPicker;
 
   @override
   State<SignupPage> createState() => _SignupPageState();
@@ -64,7 +70,13 @@ class _SignupPageState extends State<SignupPage> {
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
-            onPressed: _busy ? null : () => _run(GoogleAuth.signIn),
+            onPressed: _busy
+                  ? null
+                  : () => _run(
+                      () => GoogleAuth.signIn(
+                        forceAccountPicker: widget.forceGoogleAccountPicker,
+                      ),
+                    ),
             icon: const GoogleLogo(size: 22, boxed: true),
             label: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),

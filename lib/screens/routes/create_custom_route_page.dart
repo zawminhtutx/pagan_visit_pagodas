@@ -9,6 +9,7 @@ import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/pagoda_map_pin.dart';
+import 'package:bagan_pilgrimage/widgets/searchable_select_box.dart';
 
 /// Trip name auto-built from the checked locations, in check order:
 /// `A → B → C`. Blank names are skipped.
@@ -575,30 +576,26 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
             child: Row(
               children: [
                 Expanded(
-                  child: DropdownButtonFormField<String>(
-                    // Rebuild when GPS/catalog changes the default.
+                  child: SearchableSelectBox(
                     key: ValueKey('country-$_countryId-${_countries.length}'),
-                    initialValue: _countries.any(
+                    label: 'နိုင်ငံ',
+                    icon: Icons.public_outlined,
+                    value: _countries.any(
                           (country) => country.id == _countryId,
                         )
                         ? _countryId
-                        : null,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'နိုင်ငံ',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: [
+                        : '',
+                    options: [
                       for (final country in _countries)
-                        DropdownMenuItem(
+                        SearchableSelectOption(
                           value: country.id,
-                          child: Text(
-                            AppSettings.instance.localeCode == 'en' &&
-                                    country.engName.isNotEmpty
-                                ? country.engName
-                                : country.displayName,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          label:
+                              AppSettings.instance.localeCode == 'en' &&
+                                  country.engName.isNotEmpty
+                              ? country.engName
+                              : country.displayName,
+                          searchText:
+                              '${country.mmName} ${country.engName}',
                         ),
                     ],
                     onChanged: _pickCountry,
@@ -606,35 +603,31 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: DropdownButtonFormField<String>(
+                  child: SearchableSelectBox(
                     key: ValueKey('city-$_countryId-$_cityId-${_cities.length}'),
-                    initialValue:
+                    label: 'မြို့',
+                    icon: Icons.location_city_outlined,
+                    value:
                         _cityId.isEmpty ||
                             _cities.any((city) => city.id == _cityId)
                         ? _cityId
-                        : null,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'မြို့',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: [
-                      const DropdownMenuItem(
+                        : '',
+                    options: [
+                      const SearchableSelectOption(
                         value: '',
-                        child: Text('မြို့အားလုံး'),
+                        label: 'မြို့အားလုံး',
+                        searchText: 'all cities မြို့အားလုံး',
                       ),
                       for (final city in _cities)
-                        DropdownMenuItem(
+                        SearchableSelectOption(
                           value: city.id,
-                          child: Text(
-                            _cityName(city),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          label: _cityName(city),
+                          searchText: '${city.mmName} ${city.engName}',
                         ),
                     ],
                     onChanged: (cityId) => setState(() {
                       _userPickedCountryCity = true;
-                      _cityId = cityId ?? '';
+                      _cityId = cityId;
                     }),
                   ),
                 ),

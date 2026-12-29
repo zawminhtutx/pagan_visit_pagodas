@@ -577,6 +577,10 @@ class ApiClient {
     ];
   }
 
+  Future<Map<String, dynamic>> ybsVersion() async {
+    return _send('GET', '/cities/yangon/ybs/version', auth: true);
+  }
+
   /// Yangon YBS bus routes — any logged-in user can read; login required.
   Future<List<YbsRouteSummary>> ybsRoutes({String query = ''}) async {
     final suffix = query.trim().isEmpty

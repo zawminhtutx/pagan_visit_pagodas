@@ -7,8 +7,11 @@ import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/community.dart';
 import 'package:bagan_pilgrimage/models/ybs.dart';
 import 'package:bagan_pilgrimage/screens/community/community_section.dart';
+import 'package:bagan_pilgrimage/screens/routes/personal_transit_page.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/local_db.dart';
 import 'package:bagan_pilgrimage/services/location_service.dart';
+import 'package:bagan_pilgrimage/services/transit_cache.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
@@ -469,29 +472,16 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
       _error = null;
     });
     try {
-      final summaries = await ApiClient.instance.ybsRoutes();
+      // Version-checked local DB cache; offline falls back to cache.
+      final data = await TransitCache.loadYbs();
       if (!mounted) return;
-      setState(() => _total = summaries.length);
-      // Draw routes progressively in small batches so the map fills
-      // in instead of waiting for every line's geometry.
-      const batch = 8;
-      for (var i = 0; i < summaries.length; i += batch) {
-        final slice = summaries.skip(i).take(batch);
-        final details = await Future.wait([
-          for (final summary in slice)
-            ApiClient.instance
-                .ybsRoute(summary.id)
-                .then<YbsRouteDetail?>((value) => value)
-                .catchError((_) => null),
-        ]);
-        if (!mounted) return;
-        setState(() {
-          for (final detail in details) {
-            if (detail != null) _routes[detail.id] = detail;
-          }
-        });
-      }
-      if (mounted) setState(() => _loading = false);
+      setState(() {
+        _total = data.summaries.length;
+        _routes
+          ..clear()
+          ..addEntries(data.details.map((d) => MapEntry(d.id, d)));
+        _loading = false;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -589,7 +579,24 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
       child: Scaffold(
         appBar: _mapFullscreen
             ? null
-            : AppBar(title: const Text('YBS ယာဉ်လိုင်းများ')),
+            : AppBar(
+                title: const Text('YBS ယာဉ်လိုင်းများ'),
+                actions: [
+                  IconButton(
+                    tooltip: 'ကိုယ်ပိုင် ယဉ်လိုင်းများ',
+                    icon: const Icon(Icons.person_pin_circle_outlined),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const PersonalTransitPage(
+                          cityId: 'yangon',
+                          cityName: 'ရန်ကုန်',
+                          center: LatLng(16.8409, 96.1735),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
         body: Stack(
           children: [
             FlutterMap(
@@ -976,7 +983,22 @@ class _YbsRouteListPage extends StatefulWidget {
 }
 
 class _YbsRouteListPageState extends State<_YbsRouteListPage> {
-  late Future<List<YbsRouteSummary>> _routes = ApiClient.instance.ybsRoutes();
+  late Future<List<YbsRouteSummary>> _routes = _loadRoutes('');
+
+  Future<List<YbsRouteSummary>> _loadRoutes(String query) async {
+    try {
+      return await ApiClient.instance.ybsRoutes(query: query);
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) rethrow;
+      final cached = await TransitCache.cachedYbsSummaries(query);
+      if (cached != null) return cached;
+      rethrow;
+    } catch (_) {
+      final cached = await TransitCache.cachedYbsSummaries(query);
+      if (cached != null) return cached;
+      rethrow;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -990,8 +1012,10 @@ class _YbsRouteListPageState extends State<_YbsRouteListPage> {
               hintText: 'လိုင်းနံပါတ် / မှတ်တိုင် ရှာရန်',
               leading: const Icon(Icons.search),
               onChanged: (value) => setState(() {
-                _routes = ApiClient.instance.ybsRoutes(query: value);
+                _routes = _loadRoutes(value);
               }),
+              onSubmitted: (value) =>
+                  LocalDb.instance.addSearchHistory('ybs', value),
             ),
           ),
           Expanded(
@@ -1070,9 +1094,22 @@ class YbsRouteDetailPage extends StatefulWidget {
 }
 
 class _YbsRouteDetailPageState extends State<YbsRouteDetailPage> {
-  late final Future<YbsRouteDetail> _detail = ApiClient.instance.ybsRoute(
-    widget.routeId,
-  );
+  late final Future<YbsRouteDetail> _detail = _loadDetail();
+
+  Future<YbsRouteDetail> _loadDetail() async {
+    try {
+      return await ApiClient.instance.ybsRoute(widget.routeId);
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) rethrow;
+      final cached = await TransitCache.cachedYbsDetail(widget.routeId);
+      if (cached != null) return cached;
+      rethrow;
+    } catch (_) {
+      final cached = await TransitCache.cachedYbsDetail(widget.routeId);
+      if (cached != null) return cached;
+      rethrow;
+    }
+  }
   final _mapController = MapController();
   final _location = const LocationService();
   bool _mapReady = false;

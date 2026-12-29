@@ -26,6 +26,14 @@ class YbsRouteSummary {
   final String from;
   final String to;
   final int stopCount;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'busType': busType,
+    'from': from,
+    'to': to,
+    'stopCount': stopCount,
+  };
 }
 
 class YbsStop {
@@ -52,6 +60,13 @@ class YbsStop {
   final List<int> routeIds;
 
   LatLng get point => LatLng(latitude, longitude);
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'latitude': latitude,
+    'longitude': longitude,
+    'routeIds': routeIds,
+  };
 }
 
 class YbsRouteDetail {
@@ -99,4 +114,24 @@ class YbsRouteDetail {
   final String to;
   final List<YbsStop> stops;
   final List<List<LatLng>> lines;
+}
+
+extension YbsRouteDetailJson on YbsRouteDetail {
+  /// Shape [YbsRouteDetail.fromJson] reads back, for the offline cache.
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'busType': busType,
+    'from': from,
+    'to': to,
+    'stops': [for (final stop in stops) stop.toJson()],
+    'geometry': {
+      'type': 'MultiLineString',
+      'coordinates': [
+        for (final line in lines)
+          [
+            for (final point in line) [point.longitude, point.latitude],
+          ],
+      ],
+    },
+  };
 }

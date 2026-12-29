@@ -184,6 +184,21 @@ class TransitRouteSummary with _TransitLineFields {
   @override
   final bool approximate;
   final int stopCount;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'mode': mode,
+    'shortName': shortName,
+    'nameMy': nameMy,
+    'nameEn': nameEn,
+    'from': from,
+    'to': to,
+    'fromMy': fromMy,
+    'toMy': toMy,
+    'color': colorValue,
+    'approximate': approximate,
+    'stopCount': stopCount,
+  };
 }
 
 class TransitStop {
@@ -222,6 +237,15 @@ class TransitStop {
     if (primary.isNotEmpty) return primary;
     return isMy ? nameEn : nameMy;
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'nameMy': nameMy,
+    'nameEn': nameEn,
+    'latitude': latitude,
+    'longitude': longitude,
+    'routeIds': routeIds,
+  };
 }
 
 class TransitRouteDetail with _TransitLineFields {
@@ -322,4 +346,31 @@ List<List<LatLng>> _geometryLines(Object? geometry) {
     for (final line in coordinates)
       if (line is List && parseLine(line).length > 1) parseLine(line),
   ];
+}
+
+extension TransitRouteDetailJson on TransitRouteDetail {
+  /// Shape [TransitRouteDetail.fromJson] reads back, for offline cache.
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'mode': mode,
+    'shortName': shortName,
+    'nameMy': nameMy,
+    'nameEn': nameEn,
+    'from': from,
+    'to': to,
+    'fromMy': fromMy,
+    'toMy': toMy,
+    'color': colorValue,
+    'approximate': approximate,
+    'stops': [for (final stop in stops) stop.toJson()],
+    'geometry': {
+      'type': 'MultiLineString',
+      'coordinates': [
+        for (final line in lines)
+          [
+            for (final point in line) [point.longitude, point.latitude],
+          ],
+      ],
+    },
+  };
 }

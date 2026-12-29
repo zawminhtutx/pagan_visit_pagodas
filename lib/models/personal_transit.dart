@@ -279,11 +279,6 @@ class SavedLocalLocation {
             : 'own',
         sourceId: json['sourceId']?.toString() ?? '',
         updatedAt: DateTime.tryParse(json['updatedAt']?.toString() ?? ''),
-        sharedId: json['sharedId']?.toString() ?? '',
-        sharedVisibility: json['sharedVisibility']?.toString() ?? '',
-        sharedDirty: json['sharedDirty'] == true,
-        copiedFromId: json['copiedFromId']?.toString() ?? '',
-        copiedFromName: json['copiedFromName']?.toString() ?? '',
       );
 
   /// Copy of a shared location with a fresh local id.

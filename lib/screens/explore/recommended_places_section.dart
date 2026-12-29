@@ -402,6 +402,9 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
       }
     }
     for (final local in widget.localPlaces) {
+      // Auto route waypoints (trip GPS locations) are never cards, and
+      // must not merge into / replace a recommended card either.
+      if (!isExploreCardPlace(local)) continue;
       if (!_localMatchesCity(local) || !_localMatchesQuery(local)) continue;
       // Local catalog cards follow the country scope too (BaganMap
       // pagodas are Myanmar and must not appear under Thailand).

@@ -102,6 +102,57 @@ void main() {
     });
   });
 
+  group('isExploreCardPlace (trip waypoints stay out of Explore)', () {
+    test('auto route waypoint by id is excluded in every tab', () {
+      // Sampled GPS point stored by saveSharedPostRoute.
+      final waypoint = place(id: 'local-from-post1-0');
+      expect(isExploreCardPlace(waypoint), isFalse);
+      for (final tab in PlaceStateFilter.values) {
+        expect(
+          placeMatchesFilters(
+            waypoint,
+            journey: null,
+            state: tab,
+            kind: null,
+          ),
+          isFalse,
+          reason: tab.name,
+        );
+      }
+    });
+
+    test('synced server copy (clientId local-from-) is excluded', () {
+      // _pushPlace syncs the waypoint; sharedPlaces returns it with a
+      // server id and the waypoint id as clientId.
+      final sharedCopy = place(
+        id: 'server-uuid',
+        clientId: 'local-from-post1-1',
+      );
+      expect(isExploreCardPlace(sharedCopy), isFalse);
+      expect(
+        placeMatchesFilters(
+          sharedCopy,
+          journey: const UserJourney.empty().copyWith(
+            visitedPlaceIds: {'local-from-post1-1'},
+          ),
+          state: PlaceStateFilter.visited,
+          kind: null,
+        ),
+        isFalse,
+      );
+    });
+
+    test('genuine custom, community and recommended places pass', () {
+      expect(isExploreCardPlace(place(id: 'local-123')), isTrue);
+      expect(
+        isExploreCardPlace(place(id: 'server-uuid', clientId: 'local-123')),
+        isTrue,
+      );
+      expect(isExploreCardPlace(place(id: 'recommended-y1')), isTrue);
+      expect(isExploreCardPlace(place(id: 'ananda')), isTrue);
+    });
+  });
+
   group('placeMatchesFilters', () {
     final journey = const UserJourney.empty().copyWith(
       visitedPlaceIds: {'p1'},

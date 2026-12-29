@@ -57,6 +57,19 @@ bool shouldConfirmPlaceUnmark({
     currentlyMarked &&
     (tab == PlaceStateFilter.wantToGo || tab == PlaceStateFilter.visited);
 
+/// Whether [place] may appear as an Explore / recommended card at all.
+///
+/// Auto route waypoints (`local-from-<post>-<i>`, sampled GPS/track
+/// points stored as custom places by `JourneyStore.saveSharedPostRoute`
+/// so a saved route can resolve its stops) are trip locations, not
+/// places the user added, so they never belong in the recommended
+/// list — in any tab. The server copy synced from such a waypoint
+/// keeps the same id as its clientId, so [Pagoda.isAutoRouteWaypoint]
+/// catches the community/shared copy too. Genuine user-added custom
+/// places, community places and catalog/recommended places pass.
+/// Waypoint data itself is kept: saved-route replay still needs it.
+bool isExploreCardPlace(Pagoda place) => !place.isAutoRouteWaypoint;
+
 /// State + kind, applied together (AND) on top of the city and search
 /// filtering Explore already does per source: catalog places come from the
 /// selected city's data, custom places from that city's journey, and
@@ -67,6 +80,7 @@ bool placeMatchesFilters(
   required PlaceStateFilter state,
   required PlaceKind? kind,
 }) {
+  if (!isExploreCardPlace(place)) return false;
   if (kind != null && place.kind != kind) return false;
   return placeMatchesState(place, journey, state);
 }

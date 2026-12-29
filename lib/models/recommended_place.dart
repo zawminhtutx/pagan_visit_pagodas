@@ -572,6 +572,12 @@ List<Pagoda> tripPickerPlaces({
   bool isMy = true,
   Map<String, RecommendedCity> citiesById = const {},
 }) {
+  // Auto route waypoints (trip GPS locations stored as custom
+  // places) are route stops, not places to pick for a new trip.
+  final cleanExtra = [
+    for (final place in extra)
+      if (!place.isAutoRouteWaypoint) place,
+  ];
   final recommendedPagodas = <Pagoda>[];
   for (final place in filterRecommendedPlaces(
     recommended,
@@ -582,7 +588,7 @@ List<Pagoda> tripPickerPlaces({
     final pagoda = place.toPagoda(isMy: isMy);
     final duplicate = [
       ...catalog,
-      ...extra,
+      ...cleanExtra,
       ...recommendedPagodas,
     ].any(
       (other) =>
@@ -592,7 +598,7 @@ List<Pagoda> tripPickerPlaces({
   }
   final seen = <String>{};
   return [
-    for (final place in [...recommendedPagodas, ...catalog, ...extra])
+    for (final place in [...recommendedPagodas, ...catalog, ...cleanExtra])
       if (seen.add(place.id)) place,
   ];
 }

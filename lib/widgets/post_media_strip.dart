@@ -5,7 +5,116 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:bagan_pilgrimage/models/travel_post.dart';
+import 'package:bagan_pilgrimage/services/media_repair.dart';
 import 'package:bagan_pilgrimage/services/profile_photo.dart';
+import 'package:bagan_pilgrimage/services/trip_moment_sync.dart';
+
+/// Renders [builder] with [post]'s media resolved local-first:
+/// the owner's on-device moment files replace (possibly dead)
+/// server URLs, and this trip's local moments the feed payload did
+/// not embed are included. Starts from the payload media so there
+/// is no layout flash, then swaps in the resolved list. Used by
+/// the post card (strip + map pins); detail/profile resolve the
+/// same way through [LocalMediaIndex].
+class ResolvedMediaBuilder extends StatefulWidget {
+  const ResolvedMediaBuilder({
+    super.key,
+    required this.post,
+    required this.builder,
+  });
+
+  final TravelPost post;
+  final Widget Function(BuildContext context, List<PostMedia> media) builder;
+
+  @override
+  State<ResolvedMediaBuilder> createState() => _ResolvedMediaBuilderState();
+}
+
+class _ResolvedMediaBuilderState extends State<ResolvedMediaBuilder> {
+  late List<PostMedia> _media = widget.post.media;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(ResolvedMediaBuilder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.post.id != widget.post.id ||
+        oldWidget.post.media != widget.post.media) {
+      _media = widget.post.media;
+      _resolve();
+    }
+  }
+
+  Future<void> _resolve() async {
+    try {
+      final index = await LocalMediaIndex.load();
+      if (!mounted) return;
+      final resolved = index.resolvePost(widget.post);
+      if (resolved.length != _media.length ||
+          resolved.any((item) => item.isLocalFile)) {
+        setState(() => _media = resolved);
+      }
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _media);
+}
+
+/// Clear broken-media placeholder: a dead server file (or offline
+/// load) must never look like the photo/video was never posted.
+/// Retry re-attempts the load and, for the owner's own moment,
+/// kicks the dead-file repair re-upload.
+class BrokenMediaPlaceholder extends StatelessWidget {
+  const BrokenMediaPlaceholder({
+    super.key,
+    required this.isVideo,
+    this.onRetry,
+  });
+
+  final bool isVideo;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: const Color(0xFF1A1A1A),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isVideo
+                  ? Icons.videocam_off_outlined
+                  : Icons.image_not_supported_outlined,
+              color: Colors.white54,
+              size: 44,
+            ),
+            const SizedBox(height: 8),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                'ပုံ/ဗီဒီယို ဖွင့်မရသေးပါ',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70, fontSize: 13),
+              ),
+            ),
+            if (onRetry != null)
+              TextButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const Text('ပြန်ကြိုးစားမည်'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class PostMediaStrip extends StatelessWidget {
   const PostMediaStrip({
@@ -129,17 +238,37 @@ class MediaFill extends StatelessWidget {
   }
 }
 
-class _ImageFill extends StatelessWidget {
+class _ImageFill extends StatefulWidget {
   const _ImageFill({required this.url});
   final String url;
 
   @override
+  State<_ImageFill> createState() => _ImageFillState();
+}
+
+class _ImageFillState extends State<_ImageFill> {
+  int _attempt = 0;
+
+  @override
+  void didUpdateWidget(_ImageFill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) _attempt = 0;
+  }
+
+  void _retry() {
+    TripMomentSync.noteBrokenUrl(widget.url);
+    ProfilePhoto.evict(widget.url);
+    setState(() => _attempt += 1);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final image = ProfilePhoto.provider(url);
+    final image = ProfilePhoto.provider(widget.url);
     if (image == null) {
-      return const Center(child: Icon(Icons.image, color: Colors.white54));
+      return BrokenMediaPlaceholder(isVideo: false, onRetry: _retry);
     }
     return Image(
+      key: ValueKey('${widget.url}#$_attempt'),
       image: image,
       fit: BoxFit.cover,
       width: double.infinity,
@@ -158,9 +287,13 @@ class _ImageFill extends StatelessWidget {
           child: CircularProgressIndicator(color: Colors.white54),
         );
       },
-      errorBuilder: (context, error, stackTrace) => const Center(
-        child: Icon(Icons.broken_image, color: Colors.white54, size: 48),
-      ),
+      errorBuilder: (context, error, stackTrace) {
+        // Dead server file: tell the repair queue (owner re-uploads
+        // from the local copy) and show a clear placeholder with
+        // retry instead of a silent broken tile.
+        TripMomentSync.noteBrokenUrl(widget.url);
+        return BrokenMediaPlaceholder(isVideo: false, onRetry: _retry);
+      },
     );
   }
 }
@@ -193,6 +326,7 @@ class _VideoFill extends StatefulWidget {
 class _VideoFillState extends State<_VideoFill> {
   VideoPlayerController? _controller;
   bool _ended = false;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -207,6 +341,7 @@ class _VideoFillState extends State<_VideoFill> {
       _controller?.removeListener(_onTick);
       _controller?.dispose();
       _ended = false;
+      _failed = false;
       _retries = 0;
       unawaited(_open());
       return;
@@ -238,6 +373,11 @@ class _VideoFillState extends State<_VideoFill> {
         await controller.dispose();
         await Future<void>.delayed(const Duration(seconds: 2));
         if (mounted && _controller == controller) await _open();
+      } else if (mounted && _controller == controller) {
+        // Give up visibly: placeholder + retry (and dead-file
+        // repair for the owner's copy), not a static icon forever.
+        TripMomentSync.noteBrokenUrl(widget.url);
+        setState(() => _failed = true);
       }
       return;
     }
@@ -289,6 +429,19 @@ class _VideoFillState extends State<_VideoFill> {
       if (mounted) _ensurePlaying();
     });
     final controller = _controller;
+    if (_failed) {
+      return BrokenMediaPlaceholder(
+        isVideo: true,
+        onRetry: () {
+          TripMomentSync.noteBrokenUrl(widget.url);
+          setState(() {
+            _failed = false;
+            _retries = 0;
+          });
+          unawaited(_open());
+        },
+      );
+    }
     if (controller == null || !controller.value.isInitialized) {
       return const Center(
         child: Icon(Icons.videocam, color: Colors.white54, size: 48),

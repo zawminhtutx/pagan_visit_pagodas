@@ -15,6 +15,7 @@ import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/clip_replay_opener.dart';
 import 'package:bagan_pilgrimage/widgets/offline_notice.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
+import 'package:bagan_pilgrimage/widgets/post_media_strip.dart';
 import 'package:bagan_pilgrimage/widgets/post_time.dart';
 import 'package:bagan_pilgrimage/widgets/trip_flyover.dart';
 
@@ -322,7 +323,11 @@ class _VideoSlide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final source = TripVideoSource.fromPost(post);
-    return Stack(
+    // Local-first: owner's video file plays even when its server
+    // copy is dead; resolved list also feeds the replay cover.
+    return ResolvedMediaBuilder(
+      post: post,
+      builder: (context, media) => Stack(
       fit: StackFit.expand,
       children: [
         // User videos autoplay muted full-screen (TikTok/Reels
@@ -331,11 +336,11 @@ class _VideoSlide extends StatelessWidget {
         // the video previews behind the route overlay and tapping
         // opens the replay player. Clips without video keep the
         // replay cover / route flyover.
-        if (clipVideoUrl(post) != null)
+        if (clipVideoUrlFrom(media) != null)
           _ClipVideoPreview(
-            key: ValueKey('clip-video-${post.id}-${clipVideoUrl(post)}'),
-            url: clipVideoUrl(post)!,
-            posterUrl: clipPosterUrl(post),
+            key: ValueKey('clip-video-${post.id}-${clipVideoUrlFrom(media)}'),
+            url: clipVideoUrlFrom(media)!,
+            posterUrl: clipPosterUrlFrom(media),
             playing: playing,
             onTap: post.isTripReplayClip
                 ? () => openClipReplay(context, post)
@@ -350,7 +355,7 @@ class _VideoSlide extends StatelessWidget {
             playing: playing,
             loop: true,
           ),
-        if (post.isTripReplayClip && clipVideoUrl(post) != null) ...[
+        if (post.isTripReplayClip && clipVideoUrlFrom(media) != null) ...[
           const IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -506,14 +511,17 @@ class _VideoSlide extends StatelessWidget {
           ),
         ),
       ],
+      ),
     );
   }
 }
 
 /// First user video attached to a clip post, if any. Empty URLs
 /// (still uploading / local placeholder) never autoplay.
-String? clipVideoUrl(TravelPost post) {
-  for (final item in post.media) {
+String? clipVideoUrl(TravelPost post) => clipVideoUrlFrom(post.media);
+
+String? clipVideoUrlFrom(List<PostMedia> media) {
+  for (final item in media) {
     if (item.isVideo && item.url.trim().isNotEmpty) return item.url;
   }
   return null;
@@ -521,9 +529,11 @@ String? clipVideoUrl(TravelPost post) {
 
 /// First photo attached to a clip post, shown as the poster while
 /// its video buffers.
-String clipPosterUrl(TravelPost post) {
-  for (final item in post.media) {
-    if (!item.isVideo && item.url.startsWith('http')) return item.url;
+String clipPosterUrl(TravelPost post) => clipPosterUrlFrom(post.media);
+
+String clipPosterUrlFrom(List<PostMedia> media) {
+  for (final item in media) {
+    if (!item.isVideo && item.url.isNotEmpty) return item.url;
   }
   return '';
 }
@@ -674,11 +684,16 @@ class _ClipVideoPreviewState extends State<_ClipVideoPreview>
         fit: StackFit.expand,
         children: [
           const ColoredBox(color: Colors.black),
-          if (widget.posterUrl.isNotEmpty && !_ready)
-            Image.network(
-              widget.posterUrl,
+          if (widget.posterUrl.isNotEmpty &&
+              !_ready &&
+              ProfilePhoto.provider(widget.posterUrl) != null)
+            Image(
+              image: ProfilePhoto.provider(widget.posterUrl)!,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              errorBuilder: (_, _, _) {
+                TripMomentSync.noteBrokenUrl(widget.posterUrl);
+                return const SizedBox.shrink();
+              },
             ),
           if (_ready && controller != null)
             FittedBox(
@@ -768,13 +783,16 @@ class _ClipReplayCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final coverUrl = () {
-      for (final item in post.media) {
-        if (!item.isVideo && item.url.startsWith('http')) return item.url;
-      }
-      return '';
-    }();
-    return GestureDetector(
+    return ResolvedMediaBuilder(
+      post: post,
+      builder: (context, media) {
+        final coverUrl = () {
+          for (final item in media) {
+            if (!item.isVideo && item.url.isNotEmpty) return item.url;
+          }
+          return '';
+        }();
+        return GestureDetector(
       onTap: () => openClipReplay(context, post),
       child: Stack(
         fit: StackFit.expand,
@@ -788,11 +806,14 @@ class _ClipReplayCover extends StatelessWidget {
               ),
             ),
           ),
-          if (coverUrl.isNotEmpty)
-            Image.network(
-              coverUrl,
+          if (coverUrl.isNotEmpty && ProfilePhoto.provider(coverUrl) != null)
+            Image(
+              image: ProfilePhoto.provider(coverUrl)!,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              errorBuilder: (_, _, _) {
+                TripMomentSync.noteBrokenUrl(coverUrl);
+                return const SizedBox.shrink();
+              },
             ),
           const DecoratedBox(
             decoration: BoxDecoration(
@@ -863,6 +884,8 @@ class _ClipReplayCover extends StatelessWidget {
           ),
         ],
       ),
+        );
+      },
     );
   }
 }

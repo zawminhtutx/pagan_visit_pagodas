@@ -153,6 +153,10 @@ class TripMedia {
           // upgrading (manual Retry clears the block), so do not
           // auto-retry it forever.
           syncError == 'premiumRequired' ||
+          // Re-upload accepted but server kept the dead file URL;
+          // retrying only helps after the backend replaces lost
+          // files on re-upload (manual Retry clears the block).
+          syncError == 'repairRejected' ||
           syncError.startsWith('http4'));
 
   bool get hasLocation =>
@@ -199,18 +203,33 @@ class TripMedia {
 
   /// Fills server-known fields from [server] without losing the local
   /// file or a locally known duration/caption.
-  TripMedia mergedWithServer(TripMedia server) => copyWith(
-    latitude: latitude ?? server.latitude,
-    longitude: longitude ?? server.longitude,
-    caption: caption.isNotEmpty ? caption : server.caption,
-    durationSec: durationSec ?? server.durationSec,
-    remoteUrl: server.remoteUrl.isNotEmpty ? server.remoteUrl : remoteUrl,
-    serverId: server.serverId.isNotEmpty ? server.serverId : serverId,
-    syncPending: false,
-    syncAttempts: 0,
-    clearSyncNextRetryAt: true,
-    syncError: '',
-  );
+  TripMedia mergedWithServer(TripMedia server) {
+    // A moment queued for dead-server-file repair must stay queued
+    // when the GET merge sees its (still dead) server row —
+    // otherwise the merge marks it synced and the lost file is
+    // never re-uploaded. It clears only via a successful upload
+    // returning a live URL (see TripMomentSync._uploadOne).
+    final repairing =
+        syncPending &&
+        (syncError == 'serverFileMissing' || syncError == 'repairRejected') &&
+        server.remoteUrl == remoteUrl;
+    return copyWith(
+      latitude: latitude ?? server.latitude,
+      longitude: longitude ?? server.longitude,
+      caption: caption.isNotEmpty ? caption : server.caption,
+      durationSec: durationSec ?? server.durationSec,
+      // Never overwrite an on-device file: URL (post-detail gallery
+      // copies) with the server URL, which may be the dead one.
+      remoteUrl: remoteUrl.startsWith('file:')
+          ? remoteUrl
+          : (server.remoteUrl.isNotEmpty ? server.remoteUrl : remoteUrl),
+      serverId: server.serverId.isNotEmpty ? server.serverId : serverId,
+      syncPending: repairing ? true : false,
+      syncAttempts: repairing ? syncAttempts : 0,
+      clearSyncNextRetryAt: !repairing,
+      syncError: repairing ? syncError : '',
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,

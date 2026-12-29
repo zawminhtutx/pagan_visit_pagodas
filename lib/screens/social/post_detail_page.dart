@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
@@ -76,13 +78,20 @@ class _PostDetailPageState extends State<PostDetailPage> {
               (_tripId.isNotEmpty && log.serverTripId == _tripId);
           if (!matches) continue;
           for (final moment in log.timeline) {
-            if (moment.remoteUrl.isNotEmpty) {
-              moments.add(moment);
-            } else if (moment.relativePath.isNotEmpty) {
+            // Local file first, always: a synced moment's server
+            // URL may be dead (pre-R2 file lost on Render's
+            // ephemeral disk) while the owner's copy is right here.
+            // Preferring remoteUrl hid the photo/video entirely.
+            var added = false;
+            if (moment.relativePath.isNotEmpty) {
               final file = await TripMediaStore.resolve(moment.relativePath);
               if (await file.exists()) {
                 moments.add(moment.copyWith(remoteUrl: 'file:${file.path}'));
+                added = true;
               }
+            }
+            if (!added && moment.remoteUrl.isNotEmpty) {
+              moments.add(moment);
             }
           }
         }
@@ -105,6 +114,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
         // Private/offline: local gallery above still shows.
       }
     }
+    // Own trip on this device: scan for dead server files and
+    // re-upload from the local copies so other viewers heal too.
+    unawaited(_repairOwnTrip());
     if (mounted) setState(() => _loadingMedia = false);
   }
 
@@ -128,6 +140,25 @@ class _PostDetailPageState extends State<PostDetailPage> {
     } finally {
       if (mounted) setState(() => _loadingRoute = false);
     }
+  }
+
+  Future<void> _repairOwnTrip() async {
+    try {
+      final app = await JourneyStore.loadApp();
+      for (final entry in app.cities.entries) {
+        for (final log in entry.value.tripLogs) {
+          final matches =
+              (_post.tripLogId != null &&
+                  _post.tripLogId!.isNotEmpty &&
+                  log.id == _post.tripLogId) ||
+              (_tripId.isNotEmpty && log.serverTripId == _tripId);
+          if (!matches || log.serverTripId.isEmpty) continue;
+          await TripMomentSync.syncTrip(log, JourneyStore(entry.key));
+          LocalMediaIndex.invalidate();
+          return;
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _like() async {
@@ -250,10 +281,17 @@ class _PostDetailPageState extends State<PostDetailPage> {
               height: 120,
               child: Center(child: CircularProgressIndicator()),
             )
-          else if (_path.isNotEmpty)
+          else if (_path.isNotEmpty ||
+              _galleryMedia.any((item) => item.hasLocation))
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: PostRouteMap(path: _path, stops: _post.stops, height: 280),
+              child: PostRouteMap(
+                path: _path,
+                stops: _post.stops,
+                moments: _galleryMedia,
+                height: 280,
+                onMomentTap: _openGallery,
+              ),
             )
           else
             Text(l10n.noRouteRecord, style: theme.textTheme.bodyMedium),
@@ -421,6 +459,7 @@ class _PostMediaGalleryPageState extends State<PostMediaGalleryPage> {
     initialPage: widget.initialIndex,
   );
   late int _index = widget.initialIndex;
+  int _attempt = 0;
 
   @override
   void dispose() {
@@ -447,17 +486,35 @@ class _PostMediaGalleryPageState extends State<PostMediaGalleryPage> {
             return Center(child: MediaFill(url: item.url, isVideo: true));
           }
           final image = ProfilePhoto.provider(item.url);
+          if (image == null) {
+            return BrokenMediaPlaceholder(
+              isVideo: false,
+              onRetry: () {
+                TripMomentSync.noteBrokenUrl(item.url);
+                setState(() => _attempt += 1);
+              },
+            );
+          }
           return InteractiveViewer(
             minScale: 1,
             maxScale: 5,
             child: Center(
-              child: image == null
-                  ? const Icon(
-                      Icons.broken_image_outlined,
-                      color: Colors.white54,
-                      size: 48,
-                    )
-                  : Image(image: image, fit: BoxFit.contain),
+              child: Image(
+                key: ValueKey('${item.url}#$_attempt'),
+                image: image,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) {
+                  TripMomentSync.noteBrokenUrl(item.url);
+                  return BrokenMediaPlaceholder(
+                    isVideo: false,
+                    onRetry: () {
+                      TripMomentSync.noteBrokenUrl(item.url);
+                      ProfilePhoto.evict(item.url);
+                      setState(() => _attempt += 1);
+                    },
+                  );
+                },
+              ),
             ),
           );
         },

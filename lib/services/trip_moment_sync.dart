@@ -3,12 +3,14 @@ import 'dart:math' as math;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bagan_pilgrimage/models/premium.dart';
 import 'package:bagan_pilgrimage/models/trip_log.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
+import 'package:bagan_pilgrimage/services/media_repair.dart';
 import 'package:bagan_pilgrimage/services/live_trip_tracker.dart';
 import 'package:bagan_pilgrimage/services/trip_media_store.dart';
 
@@ -50,6 +52,22 @@ class TripMomentSync {
   TripMomentSync._();
 
   static const _pendingDeletesKey = 'trip_moment_pending_deletes';
+  static const _repairScanKey = 'trip_media_repair_scan_at';
+
+  /// Sync error code for a moment whose server file is gone
+  /// (404/410) and which has been re-queued for re-upload from the
+  /// local file. Uploads before the backend moved to R2 lived on
+  /// Render's ephemeral disk and were lost on redeploy; the row and
+  /// its URL survived, so the moment looked synced forever while
+  /// every viewer got a 404.
+  static const serverFileMissing = 'serverFileMissing';
+
+  /// The re-upload was accepted but the server returned the same
+  /// dead URL (idempotent-by-clientId row kept, file not replaced).
+  /// Blocked instead of looping: the backend must replace the file
+  /// when a known clientId is re-uploaded (or when its stored file
+  /// is missing) for repair to complete. Manual Retry tries again.
+  static const repairRejected = 'repairRejected';
 
   /// Server multipart cap for trip media (backend PR #11). Checked
   /// locally so an oversized video is flagged immediately instead of
@@ -103,6 +121,151 @@ class TripMomentSync {
       return 'http$status';
     }
     return 'network';
+  }
+
+  static final Map<String, bool> _deadUrlCache = {};
+  static final Set<String> _brokenUrlNotes = {};
+
+  /// True only when [url] definitively answers 404/410 (HEAD, with
+  /// a ranged-GET fallback for hosts that reject HEAD). Offline,
+  /// timeouts and 5xx are "unknown" (false): never re-upload on a
+  /// guess. Cached per session; [force] re-probes.
+  static Future<bool> isServerFileDead(String url, {bool force = false}) async {
+    if (!url.startsWith('http')) return false;
+    if (!force && _deadUrlCache.containsKey(url)) return _deadUrlCache[url]!;
+    var dead = false;
+    try {
+      var response = await http
+          .head(Uri.parse(url))
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode == 405 || response.statusCode == 501) {
+        response = await http
+            .get(Uri.parse(url), headers: {'Range': 'bytes=0-0'})
+            .timeout(const Duration(seconds: 10));
+      }
+      dead = response.statusCode == 404 || response.statusCode == 410;
+    } catch (_) {
+      dead = false;
+    }
+    _deadUrlCache[url] = dead;
+    return dead;
+  }
+
+  /// Whether the dead-file repair scan is due for [serverTripId]
+  /// (at most once per 6 hours per trip; a broken tile seen in the
+  /// UI bypasses this via [noteBrokenUrl]).
+  static Future<bool> repairScanDue(String serverTripId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('$_repairScanKey:$serverTripId');
+      final at = raw == null ? null : DateTime.tryParse(raw);
+      return at == null ||
+          DateTime.now().difference(at) > const Duration(hours: 6);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> _markRepairScanned(String serverTripId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        '$_repairScanKey:$serverTripId',
+        DateTime.now().toIso8601String(),
+      );
+    } catch (_) {}
+  }
+
+  /// Re-queues synced moments of [log] whose server file is dead
+  /// but whose local file still exists, so the normal upload queue
+  /// re-uploads them (same clientId, so no duplicate row). Returns
+  /// the possibly-updated log. Never throws.
+  static Future<TripLog> _queueDeadServerFiles(
+    JourneyStore store,
+    TripLog current, {
+    required bool force,
+  }) async {
+    final candidates = [
+      for (final moment in current.media)
+        if (!moment.syncPending &&
+            moment.relativePath.isNotEmpty &&
+            moment.remoteUrl.startsWith('http') &&
+            moment.syncError != repairRejected)
+          moment,
+    ];
+    if (candidates.isEmpty) return current;
+    if (!force && !await repairScanDue(current.serverTripId)) {
+      return current;
+    }
+    await _markRepairScanned(current.serverTripId);
+    final deadIds = <String>{};
+    for (final moment in candidates) {
+      final file = await TripMediaStore.resolve(moment.relativePath);
+      if (!await file.exists()) continue;
+      if (await isServerFileDead(moment.remoteUrl, force: force)) {
+        deadIds.add(moment.id);
+      }
+    }
+    if (deadIds.isEmpty) return current;
+    LocalMediaIndex.invalidate();
+    return _storeMedia(store, current.id, [
+      for (final item in current.media)
+        if (deadIds.contains(item.id))
+          item.copyWith(
+            syncPending: true,
+            syncAttempts: 0,
+            syncError: serverFileMissing,
+            clearSyncNextRetryAt: true,
+          )
+        else
+          item,
+    ]);
+  }
+
+  /// A surface just failed to load [url] (image/video error). If it
+  /// is one of this device's synced moments with a local file,
+  /// re-queue and re-upload it now instead of leaving a broken
+  /// tile. Fire-and-forget, once per URL per session.
+  static void noteBrokenUrl(String url) {
+    if (!url.startsWith('http') || !_brokenUrlNotes.add(url)) return;
+    unawaited(() async {
+      try {
+        if (!ApiClient.instance.isLoggedIn) return;
+        if (!await isServerFileDead(url, force: true)) return;
+        final app = await JourneyStore.loadApp();
+        for (final entry in app.cities.entries) {
+          for (final log in entry.value.tripLogs) {
+            if (log.serverTripId.isEmpty) continue;
+            final hit = log.media.any(
+              (item) =>
+                  item.remoteUrl == url && item.relativePath.isNotEmpty,
+            );
+            if (!hit) continue;
+            final store = JourneyStore(entry.key);
+            final queued = await _storeMedia(store, log.id, [
+              for (final item in log.media)
+                if (item.remoteUrl == url &&
+                    item.relativePath.isNotEmpty &&
+                    item.syncError != repairRejected)
+                  item.copyWith(
+                    syncPending: true,
+                    syncAttempts: 0,
+                    syncError: serverFileMissing,
+                    clearSyncNextRetryAt: true,
+                  )
+                else
+                  item,
+            ]);
+            await syncTrip(queued, store, force: true);
+            LocalMediaIndex.invalidate();
+            return;
+          }
+        }
+      } catch (_) {
+        // Best effort: the placeholder/retry UI remains, and the
+        // periodic repair scan will try again.
+      }
+    }());
   }
 
   /// Merges server moments into the local list. Matching is by
@@ -172,6 +335,10 @@ class TripMomentSync {
   }) async {
     if (!_canSync(log)) return log;
     var current = await _latest(store, log);
+    // Repair first: a synced moment whose server file was lost
+    // (pre-R2 ephemeral disk) re-enters the queue below and is
+    // re-uploaded from the local file in this same round.
+    current = await _queueDeadServerFiles(store, current, force: force);
     final now = DateTime.now();
     // Upload first so the GET below already includes our moments.
     // Timeline order = oldest first.
@@ -253,6 +420,25 @@ class TripMomentSync {
         moment: moment.copyWith(sizeBytes: size),
         filePath: file.path,
       );
+      if (moment.syncError == serverFileMissing &&
+          uploaded.remoteUrl.isNotEmpty &&
+          uploaded.remoteUrl == moment.remoteUrl) {
+        // Server kept the existing row + dead URL instead of
+        // replacing the lost file. Stay queued-but-blocked (UI
+        // shows it, manual Retry re-tries) rather than marking
+        // synced and probing/re-uploading forever. Backend fix:
+        // POST /trips/:id/media must overwrite the stored file
+        // when a known clientId is re-uploaded.
+        return record(
+          moment.copyWith(
+            sizeBytes: size,
+            syncError: repairRejected,
+            clearSyncNextRetryAt: true,
+          ),
+        );
+      }
+      _deadUrlCache.remove(moment.remoteUrl);
+      LocalMediaIndex.invalidate();
       return await _storeMedia(
         store,
         current.id,
@@ -322,7 +508,21 @@ class TripMomentSync {
         final store = JourneyStore(entry.key);
         for (final log in entry.value.tripLogs) {
           if (log.serverTripId.isEmpty) continue;
-          if (!log.media.any((item) => item.syncPending)) continue;
+          final hasPending = log.media.any((item) => item.syncPending);
+          // Synced-but-dead server files never enter the queue on
+          // their own; include the trip when its repair scan is due
+          // (syncTrip throttles the actual probes).
+          final mayNeedRepair = log.media.any(
+            (item) =>
+                !item.syncPending &&
+                item.relativePath.isNotEmpty &&
+                item.remoteUrl.startsWith('http'),
+          );
+          if (!hasPending &&
+              !(mayNeedRepair &&
+                  (force || await repairScanDue(log.serverTripId)))) {
+            continue;
+          }
           await syncTrip(log, store, force: force);
         }
       }

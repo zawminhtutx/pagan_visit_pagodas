@@ -185,19 +185,32 @@ class TravelPostCard extends StatelessWidget {
                 ),
               ),
             ),
-          if (post.media.isNotEmpty)
-            PostMediaStrip(
-              media: post.media,
-              height: compact ? 240 : 320,
-              onTap: () => _openDetail(context),
+          // Local-first media: owner's moment files replace dead
+          // server URLs and appear even when the feed payload
+          // embedded none; the same resolved list pins the map.
+          ResolvedMediaBuilder(
+            post: post,
+            builder: (context, media) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (media.isNotEmpty)
+                  PostMediaStrip(
+                    media: media,
+                    height: compact ? 240 : 320,
+                    onTap: () => _openDetail(context),
+                  ),
+                if (post.hasRouteMap ||
+                    media.any((item) => item.hasLocation))
+                  PostRouteMap(
+                    path: post.displayPath,
+                    stops: post.stops,
+                    moments: media,
+                    height: compact ? 180 : 220,
+                    onTap: () => _openDetail(context),
+                  ),
+              ],
             ),
-          if (post.hasRouteMap)
-            PostRouteMap(
-              path: post.displayPath,
-              stops: post.stops,
-              height: compact ? 180 : 220,
-              onTap: () => _openDetail(context),
-            ),
+          ),
           if (post.hasRouteMap)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),

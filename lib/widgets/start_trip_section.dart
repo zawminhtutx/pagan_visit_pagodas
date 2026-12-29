@@ -6,10 +6,10 @@ import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/trips/start_trip_map_page.dart';
+import 'package:bagan_pilgrimage/screens/trips/trip_log_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_tracking_page.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
-import 'package:bagan_pilgrimage/widgets/trip_share_prompt.dart';
 
 /// "Start a trip from here" section: a prominent start button (shown even
 /// with zero trips, any selected city or none, logged in or guest) and,
@@ -136,36 +136,47 @@ class _StartTripSectionState extends State<StartTripSection> {
       destructive: false,
     );
     if (!ok || !mounted) return;
-    // Share prompt before anything syncs: the trip-settings
-    // visibility is pre-selected, but only a confirmed choice here
-    // can make the post public/friends. Dismissing = Only me.
-    final share = await showTripSharePrompt(
-      context,
-      initial: PostVisibilityUi.fromRaw(ongoing.log.visibility),
-    );
+    // Relive-style finish: do NOT post yet. Finish private (Only
+    // me), then open the trip detail screen first — review the
+    // photo/video row, remove unwanted media, then create the
+    // video / post from there.
+    final app = await JourneyStore.loadApp();
     if (!mounted) return;
+    final journey = app.journeyFor(ongoing.cityId);
+    final route = _routeOf(ongoing.log, journey);
+    final caption = TripBlogCaption.generate(
+      ongoing.log.copyWith(endedAt: DateTime.now()),
+      visited: TripSummary.visitedPlaces(
+        ongoing.log,
+        candidates: _placesFor(route, journey),
+      ),
+      languageCode: Localizations.localeOf(context).languageCode,
+    );
     setState(() => _busy = true);
     final done = await FreeTripService.finishHere(
       log: ongoing.log,
       store: JourneyStore(ongoing.cityId),
-      visibility: (share?.visibility ?? PostVisibility.private).apiValue,
-      caption: share?.caption,
+      visibility: PostVisibility.private.apiValue,
+      caption: caption,
     );
     if (!mounted) return;
     setState(() => _busy = false);
-    // Auto-clip notice only when visibility allows a posted clip
-    // (public/friends, logged in); private trips get no such note.
-    final clipNotice =
-        ApiClient.instance.isLoggedIn &&
-            clipNoticeForVisibility(done.visibility)
-        ? '  •  ${l10n.clipPostedNotice}'
-        : '';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           '${l10n.tripFinished}  •  '
           '${TripLog.formatClock(done.elapsedDurationAt(DateTime.now()))}  •  '
-          '${TripLog.formatKm(done.distanceMeters)}$clipNotice',
+          '${TripLog.formatKm(done.distanceMeters)}',
+        ),
+      ),
+    );
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => TripLogDetailPage(
+          log: done,
+          route: route,
+          data: widget.data,
+          justFinished: true,
         ),
       ),
     );

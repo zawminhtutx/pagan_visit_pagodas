@@ -1,10 +1,13 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:photo_manager/photo_manager.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
-import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 
@@ -18,7 +21,8 @@ class VideoSharePage extends StatefulWidget {
 }
 
 class _VideoSharePageState extends State<VideoSharePage> {
-  bool _busy = false;
+  bool _saving = false;
+  final _previewKey = GlobalKey();
 
   @override
   void initState() {
@@ -40,41 +44,51 @@ class _VideoSharePageState extends State<VideoSharePage> {
     return '${dayPartTitle(source.when)} · $distance · $clock';
   }
 
-  Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: _summary));
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('ကူးပြီး · $_summary')));
-  }
-
-  Future<void> _post() async {
-    if (_busy) return;
-    setState(() => _busy = true);
+  /// Save the preview card as a PNG into the phone gallery.
+  /// (No in-app posting from here anymore — posting happens from
+  /// the trip detail screen, Relive-style.)
+  Future<void> _saveToGallery() async {
+    if (_saving) return;
+    setState(() => _saving = true);
     try {
-      final tagged = source.tagged.isEmpty
-          ? ''
-          : 'အတူသွားသူ ${source.tagged.join(', ')}';
-      final post = source.toPost(
-        caption: tagged,
-        visibility: PostVisibility.public,
-      );
-      if (post.fromServer && post.engagementId.isNotEmpty) {
-        await SocialService.instance.updatePost(post);
-      } else {
-        await SocialService.instance.publish(post);
+      final permission = await PhotoManager.requestPermissionExtend();
+      if (permission != PermissionState.authorized &&
+          permission != PermissionState.limited) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gallery ထဲ သိမ်းရန် ခွင့်ပြုချက် လိုအပ်ပါသည်'),
+          ),
+        );
+        return;
       }
+      final boundary =
+          _previewKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
+      if (boundary == null) throw Exception('preview not ready');
+      final image = await boundary.toImage(pixelRatio: 3);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) throw Exception('image encode failed');
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+      await PhotoManager.editor.saveImage(
+        byteData.buffer.asUint8List(),
+        filename: 'travel-note-trip-$stamp.png',
+      );
       if (!mounted) return;
-      Navigator.pop(context, true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gallery ထဲ သိမ်းပြီးပါပြီ')),
+      );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(
+            'သိမ်း၍ မရပါ: ${error.toString().replaceFirst('Exception: ', '')}',
+          ),
         ),
       );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -88,9 +102,11 @@ class _VideoSharePageState extends State<VideoSharePage> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: AspectRatio(
+              child: RepaintBoundary(
+                key: _previewKey,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: AspectRatio(
                   aspectRatio: 16 / 9,
                   child: Stack(
                     fit: StackFit.expand,
@@ -138,6 +154,7 @@ class _VideoSharePageState extends State<VideoSharePage> {
                         ),
                       ),
                     ],
+                    ),
                   ),
                 ),
               ),
@@ -156,29 +173,25 @@ class _VideoSharePageState extends State<VideoSharePage> {
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: SizedBox(
                 width: double.infinity,
-                child: FilledButton(
-                  onPressed: _busy ? null : _post,
+                child: FilledButton.icon(
+                  onPressed: _saving ? null : _saveToGallery,
                   style: FilledButton.styleFrom(
                     backgroundColor: Brand.terracotta,
+                    foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
-                  child: _busy
+                  icon: _saving
                       ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
-                      : const Text('Travel Note တွင် တင်မည်'),
+                      : const Icon(Icons.download_rounded),
+                  label: const Text('Save'),
                 ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            TextButton.icon(
-              onPressed: _copy,
-              icon: const Icon(Icons.content_copy, color: Colors.white),
-              label: const Text(
-                'ကူးယူမည်',
-                style: TextStyle(color: Colors.white),
               ),
             ),
           ],

@@ -11,6 +11,7 @@ import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
+import 'package:bagan_pilgrimage/screens/trips/trip_log_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_media_viewer_page.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/gallery_moments_preview.dart';
@@ -20,8 +21,6 @@ import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/map/pagoda_map_pin.dart';
-import 'package:bagan_pilgrimage/widgets/trip_share_card.dart';
-import 'package:bagan_pilgrimage/widgets/trip_share_prompt.dart';
 
 class TripTrackingPage extends StatefulWidget {
   const TripTrackingPage({
@@ -453,8 +452,8 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     final log = _tracker.log;
     // Auto blog caption from the local trip data (offline/guest
     // safe): start/end, distance, duration, transport, places the
-    // track passed and photo/video moments. Shown editable in the
-    // share prompt; dismissal keeps the generated text.
+    // track passed and photo/video moments. Saved on the trip;
+    // editable later when posting from the detail screen.
     final generatedCaption = log == null
         ? ''
         : TripBlogCaption.generate(
@@ -465,18 +464,12 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
             ),
             languageCode: Localizations.localeOf(context).languageCode,
           );
-    // Share prompt before anything syncs/posts: trip-settings
-    // visibility pre-selected, dismissal = Only me (never public
-    // by default).
-    final share = await showTripSharePrompt(
-      context,
-      initial: PostVisibilityUi.fromRaw(log?.visibility),
-      initialCaption: generatedCaption,
-    );
-    if (!mounted) return;
-    final shareVisibility =
-        (share?.visibility ?? PostVisibility.private).apiValue;
-    final shareCaption = share?.caption ?? generatedCaption;
+    // Relive-style finish: do NOT post yet. The trip finishes
+    // private (Only me); the user reviews/removes media on the
+    // trip detail screen first, then creates the video / posts
+    // from there with a visibility they choose at that point.
+    const shareVisibility = 'PRIVATE';
+    final shareCaption = generatedCaption;
     setState(() => _finishing = true);
     // Free trips finish through FreeTripService so the end place is
     // recorded and the server finish sync is queued; route trips keep
@@ -523,28 +516,17 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     if (!mounted) return;
     setState(() => _finishing = false);
     if (done == null) return;
-    // The backend auto-creates the trip-replay Clip on finish sync,
-    // mirroring trip visibility. Only public/friends trips get the
-    // "posted to Clips" notice; a private trip is never announced
-    // as posted, and guests have no server clip at all.
-    final clipNotice =
-        done.isFromHere &&
-        ApiClient.instance.isLoggedIn &&
-        clipNoticeForVisibility(done.visibility)
-        ? '  •  ${l10n.clipPostedNotice}'
-        : '';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${l10n.tripFinished}  •  ${TripLog.formatClock(done.elapsedDurationAt(DateTime.now()))}  •  ${TripLog.formatKm(done.distanceMeters)}$clipNotice',
+          '${l10n.tripFinished}  •  ${TripLog.formatClock(done.elapsedDurationAt(DateTime.now()))}  •  ${TripLog.formatKm(done.distanceMeters)}',
         ),
       ),
     );
-    // Preview the shareable summary card before leaving; sharing is
-    // optional and nothing leaves the device until Share is tapped.
-    // Free (start-from-here) trips have no route places, so fall back to
-    // the cached city catalog or the share card's places-visited count
-    // would only see the recorded start/end names (Codex P2 on #22).
+    // Straight to the trip detail screen (not posted yet): review
+    // the photo/video row, remove unwanted media, then create
+    // video / post from there. Free trips have no route places,
+    // so fall back to the cached city catalog for places-visited.
     var candidates = widget.places;
     if (candidates.isEmpty) {
       final catalogs = await CatalogStore.load();
@@ -557,9 +539,16 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
           : [for (final catalog in catalogs) ...catalog.places];
       if (!mounted) return;
     }
-    await previewTripShareCard(context, log: done, candidates: candidates);
-    if (!mounted) return;
-    Navigator.of(context).pop(done);
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => TripLogDetailPage(
+          log: done,
+          route: widget.route,
+          data: BaganData(places: candidates, routes: [widget.route]),
+          justFinished: true,
+        ),
+      ),
+    );
   }
 
   Future<void> _cancelTrip() async {

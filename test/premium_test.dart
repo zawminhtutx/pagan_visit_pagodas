@@ -192,6 +192,52 @@ void main() {
     });
   });
 
+  group('PremiumLimit.overLimit (finished trip)', () {
+    const config = PremiumConfig.fallback;
+
+    test('free trip over photo or video limit is over', () {
+      expect(
+        PremiumLimit.overLimit(
+          isPremium: false,
+          config: config,
+          photos: 11,
+          videos: 0,
+        ),
+        isTrue,
+      );
+      expect(
+        PremiumLimit.overLimit(
+          isPremium: false,
+          config: config,
+          photos: 0,
+          videos: 4,
+        ),
+        isTrue,
+      );
+      expect(
+        PremiumLimit.overLimit(
+          isPremium: false,
+          config: config,
+          photos: 10,
+          videos: 3,
+        ),
+        isFalse,
+      );
+    });
+
+    test('premium is never over', () {
+      expect(
+        PremiumLimit.overLimit(
+          isPremium: true,
+          config: config,
+          photos: 500,
+          videos: 500,
+        ),
+        isFalse,
+      );
+    });
+  });
+
   group('PREMIUM_REQUIRED handling', () {
     test('detects code and message forms', () {
       expect(isPremiumRequiredError(code: 'PREMIUM_REQUIRED'), isTrue);

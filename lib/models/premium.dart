@@ -168,6 +168,22 @@ abstract final class PremiumLimit {
         : currentPhotos < config.freePhotosPerTrip;
   }
 
+  /// True when a finished free trip holds more photos/videos than
+  /// the per-trip limit (e.g. Premium expired, or the admin lowered
+  /// the limit). The trip-detail screen then prompts Premium; if
+  /// the user does not upgrade they remove media themselves until
+  /// back within the limit. Premium is never over.
+  static bool overLimit({
+    required bool isPremium,
+    required PremiumConfig config,
+    required int photos,
+    required int videos,
+  }) {
+    if (isPremium) return false;
+    return photos > config.freePhotosPerTrip ||
+        videos > config.freeVideosPerTrip;
+  }
+
   /// How many more of one kind a free trip may still add (0 when the
   /// limit is already reached); null means unlimited (Premium).
   static int? remaining({

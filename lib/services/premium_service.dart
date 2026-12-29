@@ -132,6 +132,31 @@ class PremiumService {
     return fresh;
   }
 
+  /// Send a purchase request for [months] paid via [paymentMethod]
+  /// ('KPAY'/'WAVEPAY'), then refresh so the pending status shows.
+  /// Throws on offline / already-pending (caller shows the error).
+  static Future<PremiumPurchaseRequest> sendPurchaseRequest({
+    required int months,
+    required String paymentMethod,
+    String? payerPhone,
+    String? transactionRef,
+  }) async {
+    final request = await ApiClient.instance.createPremiumPurchaseRequest(
+      months: months,
+      paymentMethod: paymentMethod,
+      payerPhone: payerPhone,
+      transactionRef: transactionRef,
+    );
+    await refresh(force: true);
+    return request;
+  }
+
+  /// Cancel the pending purchase request, then refresh status.
+  static Future<void> cancelPurchaseRequest(String id) async {
+    await ApiClient.instance.cancelPremiumPurchaseRequest(id);
+    await refresh(force: true);
+  }
+
   /// Fire-and-forget refresh for capture/settings entry points.
   static void refreshInBackground() {
     unawaited(refresh());

@@ -519,6 +519,36 @@ class ApiClient {
     return PremiumStatus.fromJson(decoded);
   }
 
+  /// Send a Premium purchase request: package [months] (1/2/3),
+  /// paid by transfer to the admin KPay/WavePay number. The admin
+  /// approves it in admin-web, which activates Premium. Throws
+  /// [ApiException] PURCHASE_REQUEST_PENDING if one is pending.
+  Future<PremiumPurchaseRequest> createPremiumPurchaseRequest({
+    required int months,
+    required String paymentMethod,
+    String? payerPhone,
+    String? transactionRef,
+  }) async {
+    final decoded = await _send(
+      'POST',
+      '/me/premium/purchase-requests',
+      body: {
+        'months': months,
+        'paymentMethod': paymentMethod,
+        if (payerPhone != null && payerPhone.trim().isNotEmpty)
+          'payerPhone': payerPhone.trim(),
+        if (transactionRef != null && transactionRef.trim().isNotEmpty)
+          'transactionRef': transactionRef.trim(),
+      },
+    );
+    return PremiumPurchaseRequest.fromJson(decoded);
+  }
+
+  /// Cancel my still-pending purchase request.
+  Future<void> cancelPremiumPurchaseRequest(String id) async {
+    await _send('DELETE', '/me/premium/purchase-requests/$id');
+  }
+
   Future<UserProfileData> patchProfile(UserProfileData profile) async {
     final decoded = await _send('PATCH', '/me/profile', body: profile.toApiBody());
     return UserProfileData.fromJson(decoded);

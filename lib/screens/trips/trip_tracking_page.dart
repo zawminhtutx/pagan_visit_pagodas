@@ -516,10 +516,13 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     if (!mounted) return;
     setState(() => _finishing = false);
     if (done == null) return;
+    // Capture as non-null: `done` is a var, so type promotion is lost
+    // across the await below and inside the route builder closure.
+    final finishedLog = done;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${l10n.tripFinished}  •  ${TripLog.formatClock(done.elapsedDurationAt(DateTime.now()))}  •  ${TripLog.formatKm(done.distanceMeters)}',
+          '${l10n.tripFinished}  •  ${TripLog.formatClock(finishedLog.elapsedDurationAt(DateTime.now()))}  •  ${TripLog.formatKm(finishedLog.distanceMeters)}',
         ),
       ),
     );
@@ -542,7 +545,7 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => TripLogDetailPage(
-          log: done,
+          log: finishedLog,
           route: widget.route,
           data: BaganData(places: candidates, routes: [widget.route]),
           justFinished: true,

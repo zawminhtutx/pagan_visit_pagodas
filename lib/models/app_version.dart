@@ -4,3 +4,4 @@ class AppVersion {
   static const code = 76;
   static const label = '1.6.68 (76)';
 }
+

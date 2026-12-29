@@ -168,7 +168,8 @@ class LocalDb {
     } catch (_) {}
   }
 
-  // --- Personal transit lines (owner-only, never uploaded) ---
+  // --- Personal transit lines (local; shared copy on server only
+  // when the owner posts it to friends/public) ---
 
   Future<List<PersonalTransitLine>> personalTransitLines(
     String cityId,

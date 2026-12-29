@@ -3,14 +3,17 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/models/personal_transit.dart';
+import 'package:bagan_pilgrimage/services/api_client.dart';
 import 'package:bagan_pilgrimage/services/local_db.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 
-/// The user's own transit lines for one city, stored only in the
-/// per-account local database. Admin lines from the server are shown
-/// on the YBS/transit maps for everyone; these personal lines are
-/// visible only to their owner and work fully offline.
+/// The user's own transit lines for one city, stored in the
+/// per-account local database and usable offline. When online the
+/// owner can post/share a line to friends or public; the Shared tab
+/// lists lines other users shared in this city, which can be viewed
+/// and saved as a local copy. Admin lines from the server are shown
+/// on the YBS/transit maps for everyone.
 class PersonalTransitPage extends StatefulWidget {
   const PersonalTransitPage({
     super.key,
@@ -30,6 +33,9 @@ class PersonalTransitPage extends StatefulWidget {
 class _PersonalTransitPageState extends State<PersonalTransitPage> {
   late Future<List<PersonalTransitLine>> _lines = LocalDb.instance
       .personalTransitLines(widget.cityId);
+  Future<List<SharedTransitLine>>? _shared;
+  int _tab = 0; // 0 = my lines, 1 = shared lines
+  bool _busy = false;
 
   bool get _isMy => Localizations.localeOf(context).languageCode == 'my';
 
@@ -37,6 +43,19 @@ class _PersonalTransitPageState extends State<PersonalTransitPage> {
     setState(() {
       _lines = LocalDb.instance.personalTransitLines(widget.cityId);
     });
+  }
+
+  void _reloadShared() {
+    setState(() {
+      _shared = ApiClient.instance.sharedTransitLines(cityId: widget.cityId);
+    });
+  }
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _edit([PersonalTransitLine? line]) async {
@@ -52,13 +71,122 @@ class _PersonalTransitPageState extends State<PersonalTransitPage> {
     if (saved == true && mounted) _reload();
   }
 
+  /// Post/share to friends or public (online + login), change the
+  /// audience, re-share after editing, or withdraw the share.
+  Future<void> _share(PersonalTransitLine line) async {
+    final isMy = _isMy;
+    if (!ApiClient.instance.isLoggedIn) {
+      _snack(
+        isMy
+            ? 'မျှဝေဖို့ အကောင့်ဝင်ပြီး internet လိုပါတယ်။'
+            : 'Log in and connect to the internet to share.',
+      );
+      return;
+    }
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                isMy ? '“${line.name}” မျှဝေမည်' : 'Share “${line.name}”',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              subtitle: Text(
+                isMy
+                    ? 'internet မိမှ တင်လို့ရမယ်။ သူတို့ ကြည့်ပြီး '
+                          'ကိုယ်ပိုင်လိုင်းအဖြစ် သိမ်းသုံးလို့ရမယ်။'
+                    : 'Posted online. Others can view it and save '
+                          'a copy to use.',
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.people),
+              title: Text(isMy ? 'သူငယ်ချင်းများသို့' : 'Friends'),
+              trailing: line.sharedVisibility == 'FRIENDS'
+                  ? const Icon(Icons.check, color: Brand.terracotta)
+                  : null,
+              onTap: () => Navigator.pop(context, 'FRIENDS'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.public),
+              title: Text(
+                isMy ? 'အများပြည်သူ (အကောင့်ဝင်ထားသူအားလုံး)' : 'Public',
+              ),
+              trailing: line.sharedVisibility == 'PUBLIC'
+                  ? const Icon(Icons.check, color: Brand.terracotta)
+                  : null,
+              onTap: () => Navigator.pop(context, 'PUBLIC'),
+            ),
+            if (line.isShared)
+              ListTile(
+                leading: const Icon(Icons.visibility_off),
+                title: Text(isMy ? 'မျှဝေမှု ပြန်ရုပ်မည်' : 'Stop sharing'),
+                onTap: () => Navigator.pop(context, 'PRIVATE'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      if (choice == 'PRIVATE') {
+        await ApiClient.instance.unshareTransitLine(line.sharedId);
+        await LocalDb.instance.savePersonalTransitLine(
+          line.copyWith(clearShared: true),
+        );
+        _snack(isMy ? 'မျှဝေမှု ပြန်ရုပ်ပြီးပြီ။' : 'Sharing stopped.');
+      } else {
+        final shared = await ApiClient.instance.publishSharedTransitLine(
+          line,
+          choice,
+        );
+        await LocalDb.instance.savePersonalTransitLine(
+          line.copyWith(
+            sharedId: shared.id,
+            sharedVisibility: shared.visibility,
+            sharedDirty: false,
+          ),
+        );
+        _snack(
+          isMy
+              ? (choice == 'FRIENDS'
+                    ? 'သူငယ်ချင်းများသို့ မျှဝေပြီးပြီ။'
+                    : 'အများပြည်သူသို့ မျှဝေပြီးပြီ။')
+              : 'Shared.',
+        );
+      }
+      _reload();
+      if (_shared != null) _reloadShared();
+    } on ApiException catch (error) {
+      _snack(error.message);
+    } catch (_) {
+      _snack(
+        isMy
+            ? 'မျှဝေလို့ မရသေးပါ။ internet စစ်ပြီး ပြန်ကြိုးစားပါ။'
+            : 'Could not share. Check your connection and retry.',
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _delete(PersonalTransitLine line) async {
     final isMy = _isMy;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(isMy ? 'ဖျက်မှာလား?' : 'Delete this line?'),
-        content: Text(line.name),
+        content: Text(
+          line.isShared
+              ? (isMy
+                    ? '${line.name}\nမျှဝေထားတဲ့ server copy ပါ ဖျက်မယ်။'
+                    : '${line.name}\nThe shared server copy is deleted too.')
+              : line.name,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -72,8 +200,62 @@ class _PersonalTransitPageState extends State<PersonalTransitPage> {
       ),
     );
     if (confirmed != true) return;
+    if (line.isShared) {
+      try {
+        await ApiClient.instance.deleteSharedTransitLine(line.sharedId);
+      } on ApiException catch (error) {
+        _snack(error.message);
+        return;
+      }
+    }
     await LocalDb.instance.deletePersonalTransitLine(line.id);
-    if (mounted) _reload();
+    if (mounted) {
+      _reload();
+      if (_shared != null) _reloadShared();
+    }
+  }
+
+  /// Save someone else's shared line as an editable local copy.
+  Future<void> _saveCopy(SharedTransitLine shared) async {
+    final isMy = _isMy;
+    final mine = await LocalDb.instance.personalTransitLines(widget.cityId);
+    if (mine.any((line) => line.copiedFromId == shared.id)) {
+      _snack(
+        isMy ? 'သိမ်းပြီးသား လိုင်းပါ။' : 'Already saved to your lines.',
+      );
+      return;
+    }
+    await LocalDb.instance.savePersonalTransitLine(shared.toPersonalCopy());
+    _reload();
+    _snack(
+      isMy
+          ? 'ကိုယ်ပိုင် လိုင်းများထဲ သိမ်းပြီးပြီ။'
+          : 'Saved to your lines.',
+    );
+  }
+
+  IconData _modeIcon(String mode) =>
+      mode == 'train' || mode == 'metro'
+      ? Icons.train
+      : mode == 'ferry'
+      ? Icons.directions_ferry
+      : Icons.directions_bus;
+
+  String _sharedStatus(PersonalTransitLine line, bool isMy) {
+    if (!line.isShared) {
+      return line.copiedFromName.isEmpty
+          ? ''
+          : (isMy
+                ? '\n${line.copiedFromName} မျှဝေထားတာကို သိမ်းထားတာ'
+                : '\nSaved from ${line.copiedFromName}');
+    }
+    final audience = line.sharedVisibility == 'FRIENDS'
+        ? (isMy ? 'သူငယ်ချင်းများသို့ မျှဝေထားတယ်' : 'Shared with friends')
+        : (isMy ? 'အများပြည်သူသို့ မျှဝေထားတယ်' : 'Shared publicly');
+    final dirty = line.sharedDirty
+        ? (isMy ? ' • ပြင်ထားတာ ပြန်မျှဝေရန်' : ' • edited, re-share to update')
+        : '';
+    return '\n$audience$dirty';
   }
 
   @override
@@ -87,105 +269,274 @@ class _PersonalTransitPageState extends State<PersonalTransitPage> {
               : '${widget.cityName} my lines',
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _edit(),
-        icon: const Icon(Icons.add),
-        label: Text(isMy ? 'လိုင်း ထည့်မည်' : 'Add line'),
+      floatingActionButton: _tab == 0
+          ? FloatingActionButton.extended(
+              onPressed: _busy ? null : () => _edit(),
+              icon: const Icon(Icons.add),
+              label: Text(isMy ? 'လိုင်း ထည့်မည်' : 'Add line'),
+            )
+          : null,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: SegmentedButton<int>(
+              segments: [
+                ButtonSegment(
+                  value: 0,
+                  icon: const Icon(Icons.directions_bus),
+                  label: Text(isMy ? 'ကိုယ်ပိုင်' : 'My lines'),
+                ),
+                ButtonSegment(
+                  value: 1,
+                  icon: const Icon(Icons.share),
+                  label: Text(isMy ? 'မျှဝေထားသောလိုင်းများ' : 'Shared'),
+                ),
+              ],
+              selected: {_tab},
+              onSelectionChanged: (values) {
+                setState(() => _tab = values.first);
+                if (_tab == 1 && _shared == null) _reloadShared();
+              },
+            ),
+          ),
+          if (_busy) const LinearProgressIndicator(),
+          Expanded(child: _tab == 0 ? _myLines(isMy) : _sharedLines(isMy)),
+        ],
       ),
-      body: FutureBuilder<List<PersonalTransitLine>>(
-        future: _lines,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final lines = snapshot.data ?? const [];
-          if (lines.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  isMy
-                      ? 'ကိုယ်ပိုင် ယဉ်လိုင်း မရှိသေးပါ။\n'
-                            'ထည့်ထားတဲ့ လိုင်းတွေကို ကိုယ်တစ်ယောက်ထဲပဲ မြင်ရပြီး '
-                            'internet မလိုဘဲ သုံးလို့ရတယ်။'
-                      : 'No personal lines yet.\n'
-                            'Lines you add are visible only to you and '
-                            'work offline.',
-                  textAlign: TextAlign.center,
+    );
+  }
+
+  Widget _myLines(bool isMy) {
+    return FutureBuilder<List<PersonalTransitLine>>(
+      future: _lines,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final lines = snapshot.data ?? const [];
+        if (lines.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                isMy
+                    ? 'ကိုယ်ပိုင် ယဉ်လိုင်း မရှိသေးပါ။\n'
+                          'ထည့်ထားတဲ့ လိုင်းတွေကို internet မလိုဘဲ သုံးလို့ရပြီး '
+                          'internet မိတဲ့အခါ သူငယ်ချင်း/public သို့ '
+                          'မျှဝေလို့ရတယ်။'
+                    : 'No personal lines yet.\n'
+                          'Lines you add work offline and can be shared '
+                          'to friends or public when online.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+          itemCount: lines.length,
+          itemBuilder: (context, index) {
+            final line = lines[index];
+            return Card(
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: Brand.terracotta,
+                  foregroundColor: Brand.cream,
+                  child: Icon(_modeIcon(line.mode)),
+                ),
+                title: Text(line.name),
+                subtitle: Text(
+                  '${line.from} → ${line.to}\n'
+                  '${isMy ? 'မှတ်တိုင်' : 'Stops'} ${line.stops.length}'
+                  '${_sharedStatus(line, isMy)}',
+                ),
+                isThreeLine: true,
+                trailing: PopupMenuButton<String>(
+                  onSelected: (value) {
+                    if (value == 'share') _share(line);
+                    if (value == 'edit') _edit(line);
+                    if (value == 'delete') _delete(line);
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'share',
+                      child: Text(
+                        line.isShared
+                            ? (isMy ? 'မျှဝေမှု ပြင်မည်' : 'Sharing')
+                            : (isMy ? 'မျှဝေမည်' : 'Share'),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Text(isMy ? 'ပြင်မည်' : 'Edit'),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text(isMy ? 'ဖျက်မည်' : 'Delete'),
+                    ),
+                  ],
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => _TransitLineDetailPage(
+                      name: line.name,
+                      stops: line.stops,
+                      center: widget.center,
+                      footer: line.isShared
+                          ? _sharedStatus(line, isMy).trim()
+                          : (isMy
+                                ? 'ကိုယ်ပိုင် လိုင်း — မမျှဝေရသေးပါ။'
+                                : 'Personal line — not shared yet.'),
+                      actionLabel: isMy ? 'မျှဝေမည်' : 'Share',
+                      onAction: () => _share(line),
+                    ),
+                  ),
                 ),
               ),
             );
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          },
+        );
+      },
+    );
+  }
+
+  Widget _sharedLines(bool isMy) {
+    if (!ApiClient.instance.isLoggedIn) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            isMy
+                ? 'မျှဝေထားသော လိုင်းတွေ ကြည့်ဖို့ အကောင့်ဝင်ပါ။'
+                : 'Log in to see shared lines.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+    return FutureBuilder<List<SharedTransitLine>>(
+      future: _shared,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          final error = snapshot.error;
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    error is ApiException
+                        ? error.message
+                        : (isMy
+                              ? 'မျှဝေထားသော လိုင်းတွေ ယူလို့ မရသေးပါ။'
+                              : 'Could not load shared lines.'),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: _reloadShared,
+                    child: Text(isMy ? 'ပြန်ကြိုးစားမည်' : 'Retry'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        final lines = snapshot.data ?? const [];
+        if (lines.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                isMy
+                    ? 'ဒီမြို့မှာ မျှဝေထားသော လိုင်း မရှိသေးပါ။'
+                    : 'No shared lines in this city yet.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: () async => _reloadShared(),
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             itemCount: lines.length,
             itemBuilder: (context, index) {
               final line = lines[index];
+              final audience = line.visibility == 'FRIENDS'
+                  ? (isMy ? 'သူငယ်ချင်း' : 'Friends')
+                  : (isMy ? 'အများပြည်သူ' : 'Public');
               return Card(
                 child: ListTile(
                   leading: CircleAvatar(
                     backgroundColor: Brand.terracotta,
                     foregroundColor: Brand.cream,
-                    child: Icon(
-                      line.mode == 'train' || line.mode == 'metro'
-                          ? Icons.train
-                          : line.mode == 'ferry'
-                          ? Icons.directions_ferry
-                          : Icons.directions_bus,
-                    ),
+                    child: Icon(_modeIcon(line.mode)),
                   ),
                   title: Text(line.name),
                   subtitle: Text(
                     '${line.from} → ${line.to}\n'
-                    '${isMy ? 'မှတ်တိုင်' : 'Stops'} ${line.stops.length}',
+                    '${isMy ? 'မှတ်တိုင်' : 'Stops'} ${line.stops.length} • '
+                    '${line.authorName} • $audience',
                   ),
                   isThreeLine: true,
-                  trailing: PopupMenuButton<String>(
-                    onSelected: (value) {
-                      if (value == 'edit') _edit(line);
-                      if (value == 'delete') _delete(line);
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: 'edit',
-                        child: Text(isMy ? 'ပြင်မည်' : 'Edit'),
-                      ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Text(isMy ? 'ဖျက်မည်' : 'Delete'),
-                      ),
-                    ],
+                  trailing: IconButton(
+                    icon: const Icon(Icons.bookmark_add_outlined),
+                    tooltip: isMy ? 'သိမ်းမည်' : 'Save copy',
+                    onPressed: () => _saveCopy(line),
                   ),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => _PersonalTransitDetailPage(
-                        line: line,
+                      builder: (_) => _TransitLineDetailPage(
+                        name: line.name,
+                        stops: line.stops,
                         center: widget.center,
+                        footer: isMy
+                            ? '${line.authorName} မျှဝေထားတာ • $audience'
+                            : 'Shared by ${line.authorName} • $audience',
+                        actionLabel: isMy ? 'ကိုယ်ပိုင်ထဲ သိမ်းမည်' : 'Save copy',
+                        onAction: () => _saveCopy(line),
                       ),
                     ),
                   ),
                 ),
               );
             },
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
 
-class _PersonalTransitDetailPage extends StatelessWidget {
-  const _PersonalTransitDetailPage({required this.line, required this.center});
+class _TransitLineDetailPage extends StatelessWidget {
+  const _TransitLineDetailPage({
+    required this.name,
+    required this.stops,
+    required this.center,
+    required this.footer,
+    this.actionLabel,
+    this.onAction,
+  });
 
-  final PersonalTransitLine line;
+  final String name;
+  final List<PersonalTransitStop> stops;
   final LatLng center;
+  final String footer;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
-    final isMy = Localizations.localeOf(context).languageCode == 'my';
-    final mapCenter = line.stops.isEmpty ? center : line.stops.first.point;
+    final mapCenter = stops.isEmpty ? center : stops.first.point;
+    final points = [for (final stop in stops) stop.point];
     return Scaffold(
-      appBar: AppBar(title: Text(line.name)),
+      appBar: AppBar(title: Text(name)),
       body: Column(
         children: [
           SizedBox(
@@ -194,11 +545,11 @@ class _PersonalTransitDetailPage extends StatelessWidget {
               options: MapOptions(initialCenter: mapCenter, initialZoom: 12),
               children: [
                 MapBasemap.layer(satellite: false),
-                if (line.line.length > 1)
+                if (points.length > 1)
                   PolylineLayer(
                     polylines: [
                       Polyline(
-                        points: line.line,
+                        points: points,
                         strokeWidth: 5,
                         color: Brand.terracotta,
                       ),
@@ -206,7 +557,7 @@ class _PersonalTransitDetailPage extends StatelessWidget {
                   ),
                 MarkerLayer(
                   markers: [
-                    for (final stop in line.stops)
+                    for (final stop in stops)
                       Marker(
                         point: stop.point,
                         width: 28,
@@ -223,9 +574,9 @@ class _PersonalTransitDetailPage extends StatelessWidget {
           ),
           Expanded(
             child: ListView.builder(
-              itemCount: line.stops.length,
+              itemCount: stops.length,
               itemBuilder: (context, index) {
-                final stop = line.stops[index];
+                final stop = stops[index];
                 return ListTile(
                   leading: CircleAvatar(child: Text('${index + 1}')),
                   title: Text(stop.name),
@@ -239,10 +590,16 @@ class _PersonalTransitDetailPage extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(
-              isMy
-                  ? 'ကိုယ်ပိုင် လိုင်း — ကိုယ်တစ်ယောက်ထဲပဲ မြင်ရတယ်။'
-                  : 'Personal line — visible only to you.',
+            child: Row(
+              children: [
+                Expanded(child: Text(footer)),
+                if (actionLabel != null && onAction != null)
+                  FilledButton.icon(
+                    onPressed: onAction,
+                    icon: const Icon(Icons.share),
+                    label: Text(actionLabel!),
+                  ),
+              ],
             ),
           ),
         ],
@@ -351,16 +708,30 @@ class _PersonalTransitEditPageState extends State<_PersonalTransitEditPage> {
       _saving = true;
       _error = null;
     });
+    final previous = widget.line;
     await LocalDb.instance.savePersonalTransitLine(
       PersonalTransitLine(
         id:
-            widget.line?.id ??
+            previous?.id ??
             'personal-${DateTime.now().microsecondsSinceEpoch}',
         cityId: widget.cityId,
         name: name,
         mode: _mode,
-        colorValue: widget.line?.colorValue,
+        colorValue: previous?.colorValue,
         stops: stops,
+        sharedId: previous?.sharedId ?? '',
+        sharedVisibility: previous?.sharedVisibility ?? '',
+        // Editing a shared line updates only the local copy until the
+        // owner re-shares; flag it so the list can say so.
+        sharedDirty:
+            (previous?.sharedDirty ?? false) ||
+            (previous?.isShared == true &&
+                (previous!.name != name ||
+                    previous.mode != _mode ||
+                    personalStopsToText(previous.stops) !=
+                        personalStopsToText(stops))),
+        copiedFromId: previous?.copiedFromId ?? '',
+        copiedFromName: previous?.copiedFromName ?? '',
       ),
     );
     if (mounted) Navigator.of(context).pop(true);

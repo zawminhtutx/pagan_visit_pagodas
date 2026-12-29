@@ -10,6 +10,7 @@ import 'package:bagan_pilgrimage/screens/routes/create_custom_route_page.dart'
     show customTripCitiesForCountry, customTripDefaultCountryCity;
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/city_transit_card.dart';
+import 'package:bagan_pilgrimage/widgets/searchable_select_box.dart';
 
 class PlacesSelectPage extends StatefulWidget {
   const PlacesSelectPage({super.key, required this.bagan});
@@ -130,6 +131,60 @@ class _ExplorePageState extends State<ExplorePage> {
       if (city.id == _cityId) return city;
     }
     return _selectedCity?.id == _cityId ? _selectedCity : null;
+  }
+
+  /// Transit cards to show: the selected city when it has lines;
+  /// in the all-cities view, the selected country's transit cities
+  /// (Yangon / Bangkok / Prague), synthesized if the city list has
+  /// not loaded yet so the lines never wait on the catalog.
+  List<TripCity> get _transitCities {
+    final selected = _cityObject;
+    if (_cityId.isNotEmpty) {
+      return selected != null &&
+              transitEntryCityIdFor(
+                    selected.id,
+                    engName: selected.engName,
+                  ) !=
+                  null
+          ? [selected]
+          : const [];
+    }
+    final found = <String, TripCity>{};
+    for (final city in _cities) {
+      final entry = transitEntryCityIdFor(city.id, engName: city.engName);
+      if (entry != null) found.putIfAbsent(entry, () => city);
+    }
+    if (found.isEmpty) {
+      final fallback = switch (normalizeRecommendedCountryId(_countryId)) {
+        'thailand' => const TripCity(
+          id: 'bangkok',
+          mmName: 'ဘန်ကောက်',
+          engName: 'Bangkok',
+          latitude: 13.7563,
+          longitude: 100.5018,
+          countryId: 'thailand',
+        ),
+        'czechia' => const TripCity(
+          id: 'prague',
+          mmName: 'ပရက်ဂ်',
+          engName: 'Prague',
+          latitude: 50.0755,
+          longitude: 14.4378,
+          countryId: 'czechia',
+        ),
+        'myanmar' => const TripCity(
+          id: 'yangon',
+          mmName: 'ရန်ကုန်',
+          engName: 'Yangon',
+          latitude: 16.8409,
+          longitude: 96.1735,
+          countryId: 'myanmar',
+        ),
+        _ => null,
+      };
+      if (fallback != null) found[fallback.id] = fallback;
+    }
+    return found.values.toList();
   }
 
   /// Fresh GPS fix: until the user picks by hand, the country/city
@@ -436,15 +491,15 @@ class _ExplorePageState extends State<ExplorePage> {
         // Selected city's transit lines (Yangon YBS / Bangkok /
         // Prague), right in Explore — selecting the city must
         // surface its lines here, wherever the user physically is.
-        if (_cityObject != null &&
-            transitEntryCityIdFor(
-                  _cityObject!.id,
-                  engName: _cityObject!.engName,
-                ) !=
-                null)
+        // Selected city, or — in the all-cities view (e.g. right
+        // after picking Thailand/Czechia, where no single city is
+        // chosen yet) — every transit city of the selected country,
+        // so Bangkok/Prague lines show without first having to
+        // pick that exact city.
+        for (final transitCity in _transitCities)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: CityTransitCard(city: _cityObject!),
+            child: CityTransitCard(city: transitCity),
           ),
         const SizedBox(height: 6),
         Expanded(
@@ -482,30 +537,6 @@ class _ExplorePageState extends State<ExplorePage> {
       ? (city.mmName.isNotEmpty ? city.mmName : city.engName)
       : (city.engName.isNotEmpty ? city.engName : city.mmName);
 
-  InputDecoration _selectDecoration(String label, IconData icon) =>
-      InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, color: Brand.terracotta),
-        filled: true,
-        fillColor: Brand.cream,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-            color: Brand.terracotta.withValues(alpha: 0.45),
-          ),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-            color: Brand.terracotta.withValues(alpha: 0.45),
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Brand.terracotta, width: 1.6),
-        ),
-      );
-
   Widget _countrySelectBox(BuildContext context) {
     final options = _countries.any((c) => c.id == _countryId)
         ? _countries
@@ -517,24 +548,18 @@ class _ExplorePageState extends State<ExplorePage> {
             ),
             ..._countries,
           ];
-    return DropdownButtonFormField<String>(
+    return SearchableSelectBox(
       key: ValueKey('explore-country-$_countryId-${options.length}'),
-      initialValue: _countryId,
-      isExpanded: true,
-      menuMaxHeight: 420,
-      icon: const Icon(Icons.expand_more, color: Brand.terracotta),
-      decoration: _selectDecoration(
-        _isMy ? 'နိုင်ငံ' : 'Country',
-        Icons.public_outlined,
-      ),
-      items: [
+      label: _isMy ? 'နိုင်ငံ' : 'Country',
+      icon: Icons.public_outlined,
+      value: _countryId,
+      searchHint: _isMy ? 'ရှာရန်' : 'search',
+      options: [
         for (final country in options)
-          DropdownMenuItem(
+          SearchableSelectOption(
             value: country.id,
-            child: Text(
-              _countryName(country),
-              overflow: TextOverflow.ellipsis,
-            ),
+            label: _countryName(country),
+            searchText: '${country.mmName} ${country.engName}',
           ),
       ],
       onChanged: _pickCountry,
@@ -551,25 +576,23 @@ class _ExplorePageState extends State<ExplorePage> {
     final value = _cityId.isEmpty || cities.any((c) => c.id == _cityId)
         ? _cityId
         : '';
-    return DropdownButtonFormField<String>(
+    return SearchableSelectBox(
       key: ValueKey('explore-city-$value-${cities.length}-$_countryId'),
-      initialValue: value,
-      isExpanded: true,
-      menuMaxHeight: 420,
-      icon: const Icon(Icons.expand_more, color: Brand.terracotta),
-      decoration: _selectDecoration(
-        _isMy ? 'မြို့' : 'City',
-        Icons.location_city_outlined,
-      ),
-      items: [
-        DropdownMenuItem(
+      label: _isMy ? 'မြို့' : 'City',
+      icon: Icons.location_city_outlined,
+      value: value,
+      searchHint: _isMy ? 'ရှာရန်' : 'search',
+      options: [
+        SearchableSelectOption(
           value: '',
-          child: Text(_isMy ? 'မြို့အားလုံး' : 'All cities'),
+          label: _isMy ? 'မြို့အားလုံး' : 'All cities',
+          searchText: 'all cities မြို့အားလုံး',
         ),
         for (final city in cities)
-          DropdownMenuItem(
+          SearchableSelectOption(
             value: city.id,
-            child: Text(_cityName(city), overflow: TextOverflow.ellipsis),
+            label: _cityName(city),
+            searchText: '${city.mmName} ${city.engName}',
           ),
       ],
       onChanged: _pickCity,

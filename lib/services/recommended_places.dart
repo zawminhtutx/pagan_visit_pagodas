@@ -179,9 +179,10 @@ class RecommendedPlacesLoader {
     if (!forceRefresh && cached != null) {
       try {
         remoteVersion = await _fetchVersion();
-        if (remoteVersion.matches(
-          RecommendedVersion(version: cached.version, etag: cached.etag),
-        )) {
+        if (cached.places.isNotEmpty &&
+            remoteVersion.matches(
+              RecommendedVersion(version: cached.version, etag: cached.etag),
+            )) {
           return cached;
         }
       } on ApiException catch (error) {
@@ -199,6 +200,12 @@ class RecommendedPlacesLoader {
       final places = dedupeRecommendedPlaces(
         results[1] as List<RecommendedPlace>,
       );
+      // An empty download (transient backend/seed hiccup) must never
+      // wipe a good cache or make every city's recommended places
+      // vanish from Explore — keep serving the cached dataset.
+      if (places.isEmpty && cached != null && cached.places.isNotEmpty) {
+        return cached.asStale();
+      }
       if (remoteVersion == null) {
         // Best effort: record the revision we just downloaded so the
         // next open can skip the download. Failure is not fatal.

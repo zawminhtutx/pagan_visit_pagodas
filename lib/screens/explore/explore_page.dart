@@ -8,6 +8,7 @@ import 'package:bagan_pilgrimage/screens/city/city_select_page.dart';
 import 'package:bagan_pilgrimage/screens/explore/place_filter.dart';
 import 'package:bagan_pilgrimage/screens/explore/recommended_places_section.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
+import 'package:bagan_pilgrimage/widgets/city_transit_card.dart';
 
 class PlacesSelectPage extends StatefulWidget {
   const PlacesSelectPage({super.key, required this.bagan});
@@ -283,30 +284,39 @@ class _ExplorePageState extends State<ExplorePage> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
+        // Selected city's transit lines (Yangon YBS / Bangkok /
+        // Prague), right in Explore — selecting the city must
+        // surface its lines here, wherever the user physically is.
+        if (TripSession.hasCity &&
+            transitEntryCityIdFor(
+                  TripSession.city.id,
+                  engName: TripSession.city.engName,
+                ) !=
+                null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: CityTransitCard(city: TripSession.city),
+          ),
         const SizedBox(height: 6),
         Expanded(
           child: RecommendedPlacesSection(
             query: widget.query,
-            // Scope to the selected country always: changing country
-            // shows only that country's recommended cities/places.
-            // The selected city only defaults the filter when it is in
-            // that country; a stale city from the previous country
-            // falls back to All cities of the new country.
-            selectedCityId:
-                TripSession.hasCity &&
-                    TripSession.city.countryId ==
-                        AppSettings.instance.selectedCountryId
-                ? TripSession.city.id
-                : '',
-            selectedCityLabel:
-                TripSession.hasCity &&
-                    TripSession.city.countryId ==
-                        AppSettings.instance.selectedCountryId
+            // The manually selected city is authoritative for
+            // browsing: its recommended places show even when the
+            // stored selected country is stale (e.g. Thailand left
+            // over while Yangon is picked), which used to filter
+            // every recommended place out. The country scope follows
+            // the selected city; with no city selected it follows
+            // the stored country selection.
+            selectedCityId: TripSession.hasCity ? TripSession.city.id : '',
+            selectedCityLabel: TripSession.hasCity
                 ? (_isMy
                       ? TripSession.city.mmName
                       : TripSession.city.engName)
                 : '',
-            selectedCountryId: AppSettings.instance.selectedCountryId,
+            selectedCountryId: TripSession.hasCity
+                ? TripSession.city.countryId
+                : AppSettings.instance.selectedCountryId,
             localPlaces: _localPlaces(),
             journey: _journey,
             stateFilter: _stateFilter,

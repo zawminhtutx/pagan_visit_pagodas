@@ -57,11 +57,8 @@ class LiveTripTracker extends ChangeNotifier {
     final app = await JourneyStore.loadApp();
     final live = app.liveTrip;
     if (live == null) return;
-    final city = cityById(live.cityId);
-    if (city != null) {
-      TripSession.city = city;
-      await JourneyStore.setActiveCity(city.id);
-    }
+    // Restoring the ongoing trip must not override the selected
+    // browsing city; the trip keeps its own (GPS-derived) cityId.
     await attach(live.log, cityId: live.cityId);
   }
 
@@ -124,7 +121,7 @@ class LiveTripTracker extends ChangeNotifier {
     await prepare(existing, cityId: cityId);
     if (!existing.hasStarted) return;
     final alive = await TripKeepAlive.start(
-      cityId: this.cityId ?? TripSession.city.id,
+      cityId: this.cityId ?? TripSession.hereId,
       tripId: existing.id,
     );
     _keepAlive = alive;
@@ -144,7 +141,7 @@ class LiveTripTracker extends ChangeNotifier {
     final started = log;
     if (started == null || !started.hasStarted) return;
     final alive = await TripKeepAlive.start(
-      cityId: cityId ?? TripSession.city.id,
+      cityId: cityId ?? TripSession.hereId,
       tripId: started.id,
     );
     _keepAlive = alive;
@@ -507,7 +504,9 @@ class LiveTripTracker extends ChangeNotifier {
   }
 
   void _bindCity(String? nextCityId) {
-    final id = nextCityId ?? TripSession.city.id;
+    // Never fall back to the selected browsing city: a trip belongs
+    // to where it was started (GPS). Unknown means "here".
+    final id = nextCityId ?? cityId ?? TripSession.hereId;
     cityId = id;
     _store = JourneyStore(id);
   }

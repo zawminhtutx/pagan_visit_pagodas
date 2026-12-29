@@ -4,6 +4,7 @@ import 'package:geocoding/geocoding.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/models/transport_mode.dart';
+import 'package:bagan_pilgrimage/models/trip_city.dart';
 import 'package:bagan_pilgrimage/models/trip_log.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
 import 'package:bagan_pilgrimage/services/clips_signal.dart';
@@ -453,7 +454,9 @@ class FreeTripService {
         mode: AppSettings.instance.lastMode,
       );
       if (imported == null) return null;
-      final store = JourneyStore();
+      final store = JourneyStore(
+        TripSession.authoritativeCityId(imported.lastPoint),
+      );
       await store.upsertTripLog(imported);
       final tracker = LiveTripTracker.instance;
       if (!tracker.isActive) {

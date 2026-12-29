@@ -652,7 +652,8 @@ class _StopRow {
 
 class _PersonalTransitEditPageState extends State<_PersonalTransitEditPage> {
   late final _name = TextEditingController(text: widget.line?.name ?? '');
-  // One row per stop: name | latitude | longitude | '+' (add next stop).
+  // One row per stop: name | latitude | longitude | '-' | '+'.
+  // '-' asks before deleting the stop; '+' adds the next stop.
   late final List<_StopRow> _stopRows = widget.line == null
       ? [_StopRow(), _StopRow()]
       : [for (final stop in widget.line!.stops) _StopRow(stop)];
@@ -671,6 +672,50 @@ class _PersonalTransitEditPageState extends State<_PersonalTransitEditPage> {
 
   void _addStopAfter(int index) {
     setState(() => _stopRows.insert(index + 1, _StopRow()));
+  }
+
+  /// '-' beside '+': ask first (ဖျက်မှာလား) and only delete the
+  /// stop when the user confirms. Cancelling keeps the row as-is.
+  Future<void> _confirmRemoveStop(int index) async {
+    final isMy = Localizations.localeOf(context).languageCode == 'my';
+    final row = _stopRows[index];
+    final name = row.name.text.trim();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(isMy ? 'ဖျက်မှာလား?' : 'Delete this stop?'),
+        content: Text(
+          isMy
+              ? (name.isEmpty
+                    ? 'ဒီမှတ်တိုင်ကို ဖျက်မှာလား?'
+                    : '“$name” မှတ်တိုင်ကို ဖျက်မှာလား?')
+              : (name.isEmpty
+                    ? 'Delete this stop?'
+                    : 'Delete the “$name” stop?'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(isMy ? 'မဖျက်ပါ' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Brand.terracotta,
+              foregroundColor: Brand.cream,
+            ),
+            child: Text(isMy ? 'ဖျက်မည်' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      final removed = _stopRows.removeAt(index);
+      removed.dispose();
+      // Keep one blank row so the form stays usable.
+      if (_stopRows.isEmpty) _stopRows.add(_StopRow());
+    });
   }
 
   String get _stopsText => [
@@ -830,6 +875,20 @@ class _PersonalTransitEditPageState extends State<_PersonalTransitEditPage> {
                       isDense: true,
                       border: const OutlineInputBorder(),
                     ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                SizedBox(
+                  width: 40,
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: () => _confirmRemoveStop(i),
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      foregroundColor: Brand.terracotta,
+                      side: const BorderSide(color: Brand.terracotta),
+                    ),
+                    child: const Icon(Icons.remove),
                   ),
                 ),
                 const SizedBox(width: 6),

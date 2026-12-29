@@ -14,6 +14,7 @@ import 'package:bagan_pilgrimage/screens/video/create_video_page.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
+import 'package:bagan_pilgrimage/widgets/premium_upsell_sheet.dart';
 import 'package:bagan_pilgrimage/widgets/trip_share_card.dart';
 
 /// One polished trip detail screen: route map with polyline and
@@ -27,11 +28,18 @@ class TripLogDetailPage extends StatefulWidget {
     required this.log,
     required this.route,
     this.data,
+    this.justFinished = false,
   });
 
   final TripLog log;
   final TravelRoute route;
   final BaganData? data;
+
+  /// Opened straight after finishing a trip (Relive-style): the
+  /// trip is NOT posted yet — the user first reviews the
+  /// photo/video row, removes unwanted media, then creates the
+  /// video / posts from here.
+  final bool justFinished;
 
   @override
   State<TripLogDetailPage> createState() => _TripLogDetailPageState();
@@ -46,6 +54,10 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
   void initState() {
     super.initState();
     _syncMoments();
+    PremiumService.loadCached().then((_) {
+      PremiumService.refreshInBackground();
+      if (mounted) setState(() {});
+    });
   }
 
   /// The store holding this trip (trips live per city; the detail page
@@ -198,6 +210,41 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
     );
   }
 
+  int get _photoCount => _log.timeline.where((m) => !m.isVideo).length;
+  int get _videoCount => _log.timeline.where((m) => m.isVideo).length;
+
+  bool get _overFreeLimit => PremiumLimit.overLimit(
+    isPremium: PremiumService.isPremium,
+    config: PremiumService.config,
+    photos: _photoCount,
+    videos: _videoCount,
+  );
+
+  void _openCreateVideo() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CreateVideoPage(
+          source: TripVideoSource.fromLog(
+            _log,
+            authorId: AppSettings.instance.authUserId,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openPost() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ComposePostPage(
+          data: widget.data ?? BaganData(places: const [], routes: const []),
+          log: _log,
+          route: widget.route,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -267,6 +314,111 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
+          if (widget.justFinished && !_log.isOpen)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Card(
+                color: Brand.cream,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'ခရီးပြီးဆုံးပါပြီ 🎉',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Post မတင်သေးပါ။ အောက်က ဓာတ်ပုံ/video တွေ စစ်ပြီး '
+                        'မလိုချင်တာတွေ ဖယ်ပါ။ ပြီးမှ video ဖန်တီးပြီး '
+                        'မျှဝေနိုင်ပါတယ်။',
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: _openCreateVideo,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Brand.terracotta,
+                                foregroundColor: Colors.white,
+                              ),
+                              icon: const Icon(Icons.movie_creation_outlined),
+                              label: const Text('ဗီဒီယို ဖန်တီးမည်'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _openPost,
+                              icon: const Icon(Icons.post_add_outlined),
+                              label: const Text('Post တင်မည်'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (_overFreeLimit && !_log.isOpen)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Card(
+                color: const Color(0xFFFFF3E0),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.workspace_premium_rounded,
+                            color: Brand.gold,
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Free ကန့်သတ်ချက် ကျော်နေပါသည်',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'ဓာတ်ပုံ $_photoCount/${PremiumService.config.freePhotosPerTrip} ပုံ၊ '
+                        'video $_videoCount/${PremiumService.config.freeVideosPerTrip} ခု။ '
+                        'Premium ဝယ်ရင် အကန့်အသတ်မဲ့ တင်နိုင်ပါတယ်။ '
+                        'မဝယ်လျှင် ကန့်သတ်ချက်အတွင်း ရောက်အောင် '
+                        'မလိုချင်တဲ့ ပုံ/video တွေကို ကိုယ်တိုင် ဖယ်ပေးပါ။',
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: () => showPremiumUpsell(
+                          context,
+                          reason:
+                              'ဒီခရီးစဉ်မှာ free ကန့်သတ်ချက်ထက် '
+                              'ပုံ/video ပိုများနေပါသည်။',
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Brand.terracotta,
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: const Icon(Icons.workspace_premium_rounded),
+                        label: const Text('Premium ကြည့်မည်'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           if (mapPoints.isNotEmpty)
             SizedBox(
               height: 260,
@@ -488,6 +640,26 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
                             ),
                           ),
                         ),
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: Material(
+                          color: Colors.black54,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => _deleteMedia(timeline[i]),
+                            child: const Padding(
+                              padding: EdgeInsets.all(4),
+                              child: Icon(
+                                Icons.remove,
+                                size: 18,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),

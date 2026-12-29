@@ -644,6 +644,7 @@ class _TripSharePreviewState extends State<_TripSharePreview> {
                       ),
                   ],
                 ),
+              ),
             ],
             if (_hasLocalVideo) ...[
               const SizedBox(height: 12),

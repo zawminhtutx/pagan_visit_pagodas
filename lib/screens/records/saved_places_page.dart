@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
+import 'package:bagan_pilgrimage/screens/explore/place_filter.dart';
 import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
 import 'package:bagan_pilgrimage/widgets/journey_tiles.dart';
 
@@ -15,24 +16,46 @@ class SavedPlacesPage extends StatefulWidget {
 
 class _SavedPlacesPageState extends State<SavedPlacesPage> {
   final _store = JourneyStore();
-  late Future<UserJourney> _journey = _store.load();
+  late Future<({AppUserData app, RecommendedPlacesData? recommended})>
+  _loadFuture = _load();
+
+  /// Marks live per city and Explore can mark a recommended place in
+  /// any city/country, so read every journey — not just the selected
+  /// city's — plus the cached recommended dataset, which is how a
+  /// marked Yangon/Bangkok/Prague place (id `recommended-…`, in no
+  /// catalog) resolves here like a Bagan catalog place does.
+  Future<({AppUserData app, RecommendedPlacesData? recommended})>
+  _load() async {
+    final app = await JourneyStore.loadApp();
+    RecommendedPlacesData? recommended;
+    try {
+      recommended = await RecommendedPlacesStore.load();
+    } catch (_) {
+      // Snapshots stored with the marks still resolve offline.
+    }
+    return (app: app, recommended: recommended);
+  }
 
   void _refresh() => setState(() {
-    _journey = _store.load();
+    _loadFuture = _load();
   });
 
-  Future<void> _edit(UserJourney journey, Pagoda place) async {
+  JourneyStore _storeFor(Pagoda place) =>
+      JourneyStore(place.cityId.isEmpty ? null : place.cityId);
+
+  Future<void> _edit(Pagoda place) async {
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute(
         builder: (_) => AddCustomPlacePage(existing: place),
       ),
     );
     if (result == null) return;
-    await _store.updateCustomPlace(journey, result);
+    final store = _storeFor(place);
+    await store.updateCustomPlace(await store.load(), result);
     _refresh();
   }
 
-  Future<void> _delete(UserJourney journey, Pagoda place) async {
+  Future<void> _delete(Pagoda place) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -50,72 +73,85 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
       ),
     );
     if (confirmed == true) {
-      await _store.removeCustomPlace(journey, place.id);
+      final store = _storeFor(place);
+      await store.removeCustomPlace(await store.load(), place.id);
       _refresh();
     }
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<UserJourney>(
-    future: _journey,
-    builder: (context, snapshot) {
-      if (!snapshot.hasData) {
-        return Scaffold(
-          appBar: AppBar(title: const Text('မှတ်ထားသော နေရာများ')),
-          body: const Center(child: CircularProgressIndicator()),
-        );
-      }
-      final journey = snapshot.data!;
-      final customPlaces = journey.customPlaces
-          .map(Pagoda.fromLocalJson)
-          .toList();
-      final visited = widget.data.uniquePlaces(
-        journey.visitedPlaceIds.toList().reversed,
-        extra: customPlaces,
-      );
-      final favorites = widget.data.uniquePlaces(
-        journey.favoritePlaceIds.toList().reversed,
-        extra: customPlaces,
-      );
-      // Auto-generated GPS route waypoints are not places the user
-      // saved; they only back the saved route's map. Keep them out of
-      // the custom list (visited/favorites above only contain them if
-      // the user explicitly marked them).
-      final userCustomPlaces = [
-        for (final place in customPlaces)
-          if (!place.isAutoRouteWaypoint && !place.isRecommendedSnapshot)
-            place,
-      ];
-      return Scaffold(
-        appBar: AppBar(title: const Text('မှတ်ထားသော နေရာများ')),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            JourneySection(
-              title: 'မှတ်ထားသော နေရာများ',
-              places: visited,
-              onChanged: _refresh,
-              onEdit: (place) => _edit(journey, place),
-              onDelete: (place) => _delete(journey, place),
+  Widget build(BuildContext context) =>
+      FutureBuilder<({AppUserData app, RecommendedPlacesData? recommended})>(
+        future: _loadFuture,
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) {
+            return Scaffold(
+              appBar: AppBar(title: const Text('မှတ်ထားသော နေရာများ')),
+              body: const Center(child: CircularProgressIndicator()),
+            );
+          }
+          final isMy = Localizations.localeOf(context).languageCode == 'my';
+          final marks = aggregateJourneyMarks(
+            snapshot.data!.app.cities,
+            preferredCityId: _store.cityId,
+          );
+          final extra = [
+            for (final place
+                in snapshot.data!.recommended?.places ??
+                    const <RecommendedPlace>[])
+              place.toPagoda(isMy: isMy),
+            ...marks.customPlaces,
+          ];
+          final visited = resolveMarkedPlaces(
+            widget.data,
+            marks.visitedIds,
+            extra: extra,
+          );
+          final favorites = resolveMarkedPlaces(
+            widget.data,
+            marks.favoriteIds,
+            extra: extra,
+          );
+          // Auto-generated GPS route waypoints are not places the user
+          // saved; they only back the saved route's map. Keep them out
+          // of the custom list (visited/favorites above only contain
+          // them if the user explicitly marked them). Recommended
+          // snapshots likewise only back marked-place resolution.
+          final userCustomPlaces = [
+            for (final place in marks.customPlaces)
+              if (!place.isAutoRouteWaypoint && !place.isRecommendedSnapshot)
+                place,
+          ];
+          return Scaffold(
+            appBar: AppBar(title: const Text('မှတ်ထားသော နေရာများ')),
+            body: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                JourneySection(
+                  title: 'မှတ်ထားသော နေရာများ',
+                  places: visited,
+                  onChanged: _refresh,
+                  onEdit: _edit,
+                  onDelete: _delete,
+                ),
+                const SizedBox(height: 20),
+                JourneySection(
+                  title: 'ကိုယ်တိုင် မှတ်ထားသော နေရာများ',
+                  places: userCustomPlaces,
+                  onChanged: _refresh,
+                  onEdit: _edit,
+                  onDelete: _delete,
+                ),
+                const SizedBox(height: 20),
+                JourneySection(
+                  title: 'သိမ်းထားသောနေရာများ',
+                  places: favorites,
+                  onChanged: _refresh,
+                  onEdit: _edit,
+                ),
+              ],
             ),
-            const SizedBox(height: 20),
-            JourneySection(
-              title: 'ကိုယ်တိုင် မှတ်ထားသော နေရာများ',
-              places: userCustomPlaces,
-              onChanged: _refresh,
-              onEdit: (place) => _edit(journey, place),
-              onDelete: (place) => _delete(journey, place),
-            ),
-            const SizedBox(height: 20),
-            JourneySection(
-              title: 'သိမ်းထားသောနေရာများ',
-              places: favorites,
-              onChanged: _refresh,
-              onEdit: (place) => _edit(journey, place),
-            ),
-          ],
-        ),
+          );
+        },
       );
-    },
-  );
 }

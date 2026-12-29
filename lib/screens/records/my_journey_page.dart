@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
+import 'package:bagan_pilgrimage/screens/explore/place_filter.dart';
 import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
 import 'package:bagan_pilgrimage/screens/records/saved_places_page.dart';
 import 'package:bagan_pilgrimage/screens/records/saved_routes_page.dart';
@@ -20,8 +21,25 @@ class MyJourneyPage extends StatefulWidget {
 
 class _MyJourneyPageState extends State<MyJourneyPage> {
   final _store = JourneyStore();
-  late Future<UserJourney> _journey = _store.load();
+  late Future<({AppUserData app, RecommendedPlacesData? recommended})>
+  _loadFuture = _load();
   int _postCount = 0;
+
+  /// Selected-city journey for add-place/route, plus every city's
+  /// marks and the cached recommended dataset so the saved-places
+  /// count includes သွားချင်သည် / ရောက်ပြီး marks made on
+  /// recommended places in any city/country, not just Bagan.
+  Future<({AppUserData app, RecommendedPlacesData? recommended})>
+  _load() async {
+    final app = await JourneyStore.loadApp();
+    RecommendedPlacesData? recommended;
+    try {
+      recommended = await RecommendedPlacesStore.load();
+    } catch (_) {
+      // Mark snapshots still resolve the count offline.
+    }
+    return (app: app, recommended: recommended);
+  }
 
   @override
   void initState() {
@@ -36,7 +54,7 @@ class _MyJourneyPageState extends State<MyJourneyPage> {
   }
 
   void _refresh() {
-    setState(() => _journey = _store.load());
+    setState(() => _loadFuture = _load());
     _loadPosts();
   }
 
@@ -71,27 +89,41 @@ class _MyJourneyPageState extends State<MyJourneyPage> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<UserJourney>(
-    future: _journey,
+  Widget build(BuildContext context) =>
+      FutureBuilder<({AppUserData app, RecommendedPlacesData? recommended})>(
+        future: _loadFuture,
     builder: (context, snapshot) {
       if (!snapshot.hasData) {
         return const Center(child: CircularProgressIndicator());
       }
-      final journey = snapshot.data!;
-      final customPlaces = journey.customPlaces
-          .map(Pagoda.fromLocalJson)
-          .toList();
+      final app = snapshot.data!.app;
+      final journey = app.journeyFor(_store.cityId);
       final customRoutes = journey.customRoutes
           .map(TravelRoute.fromLocalJson)
           .toList();
-      final visited = widget.data.uniquePlaces(
-        journey.visitedPlaceIds.toList().reversed,
-        extra: customPlaces,
+      final isMy = Localizations.localeOf(context).languageCode == 'my';
+      final marks = aggregateJourneyMarks(
+        app.cities,
+        preferredCityId: _store.cityId,
       );
-      final favorites = widget.data.uniquePlaces(
-        journey.favoritePlaceIds.toList().reversed,
-        extra: customPlaces,
+      final extra = [
+        for (final place
+            in snapshot.data!.recommended?.places ??
+                const <RecommendedPlace>[])
+          place.toPagoda(isMy: isMy),
+        ...marks.customPlaces,
+      ];
+      final visited = resolveMarkedPlaces(
+        widget.data,
+        marks.visitedIds,
+        extra: extra,
       );
+      final favorites = resolveMarkedPlaces(
+        widget.data,
+        marks.favoriteIds,
+        extra: extra,
+      );
+      final customPlaces = marks.customPlaces;
       final savedRoutes = [
         for (final route in widget.data.routes)
           if (journey.isRouteSaved(route.id)) route,

@@ -254,14 +254,27 @@ class JourneyStore {
     UserJourney current,
     String placeId, {
     String sharedPlaceId = '',
-  }) => _toggle(current, placeId, visited: true, sharedPlaceId: sharedPlaceId);
+    Pagoda? placeSnapshot,
+  }) => _toggle(
+    current,
+    placeId,
+    visited: true,
+    sharedPlaceId: sharedPlaceId,
+    placeSnapshot: placeSnapshot,
+  );
 
   Future<UserJourney> toggleFavorite(
     UserJourney current,
     String placeId, {
     String sharedPlaceId = '',
-  }) =>
-      _toggle(current, placeId, visited: false, sharedPlaceId: sharedPlaceId);
+    Pagoda? placeSnapshot,
+  }) => _toggle(
+    current,
+    placeId,
+    visited: false,
+    sharedPlaceId: sharedPlaceId,
+    placeSnapshot: placeSnapshot,
+  );
 
   Future<UserJourney> saveNote(
     UserJourney current,
@@ -828,6 +841,7 @@ class JourneyStore {
     String placeId, {
     required bool visited,
     String sharedPlaceId = '',
+    Pagoda? placeSnapshot,
   }) async {
     final ids = {
       ...(visited ? current.visitedPlaceIds : current.favoritePlaceIds),
@@ -839,9 +853,40 @@ class JourneyStore {
       ...current.placeStateUpdatedAt,
       placeStateStampKey(placeId, kind): stampIso,
     };
+    // Marking a server recommended place (any city/country, not just
+    // Bagan catalog places): keep a local snapshot alongside the mark.
+    // The mark id (`recommended-…`) is in no catalog, so without this
+    // the သွားချင်သည် / ရောက်ပြီး lists could not resolve it once the
+    // recommended cache is gone. Snapshots stay local-only and are
+    // skipped by the own-places list (isRecommendedSnapshot).
+    final snapshot = placeSnapshot;
+    final customPlaces =
+        snapshot != null &&
+            snapshot.isRecommendedSnapshot &&
+            snapshot.id == placeId &&
+            ids.contains(placeId) &&
+            !current.customPlaces.any((item) => item['id'] == placeId)
+        ? [
+            ...current.customPlaces,
+            {
+              ...snapshot.toLocalJson(),
+              'cityId': cityId,
+              'syncStatus': 'local',
+              'updatedAt': stampIso,
+            },
+          ]
+        : current.customPlaces;
     final updated = visited
-        ? current.copyWith(visitedPlaceIds: ids, placeStateUpdatedAt: stamps)
-        : current.copyWith(favoritePlaceIds: ids, placeStateUpdatedAt: stamps);
+        ? current.copyWith(
+            visitedPlaceIds: ids,
+            placeStateUpdatedAt: stamps,
+            customPlaces: customPlaces,
+          )
+        : current.copyWith(
+            favoritePlaceIds: ids,
+            placeStateUpdatedAt: stamps,
+            customPlaces: customPlaces,
+          );
     final saved = await _save(updated);
     // Local first, server second: logged-out (or offline) keeps working
     // exactly as before, and the bulk sync in JourneySync reconciles later.

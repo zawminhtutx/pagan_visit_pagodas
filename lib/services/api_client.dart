@@ -19,6 +19,7 @@ import 'package:bagan_pilgrimage/models/feedback.dart';
 import 'package:bagan_pilgrimage/models/place_duplicate.dart';
 import 'package:bagan_pilgrimage/models/place_review.dart';
 import 'package:bagan_pilgrimage/models/place_state.dart';
+import 'package:bagan_pilgrimage/models/personal_transit.dart';
 import 'package:bagan_pilgrimage/models/social.dart';
 import 'package:bagan_pilgrimage/models/travel_post.dart';
 import 'package:bagan_pilgrimage/models/travel_stats.dart';
@@ -298,6 +299,64 @@ class ApiClient {
   Future<void> deleteSharedPlace(String id) async {
     if (id.isEmpty) return;
     await _send('DELETE', '/places/$id');
+  }
+
+  /// Post/share a personal transit line to friends or public.
+  /// Online + login only; re-sharing the same line updates the same
+  /// server copy (upsert by clientId). [visibility] is 'FRIENDS' or
+  /// 'PUBLIC' (all logged-in users, never guests).
+  Future<SharedTransitLine> publishSharedTransitLine(
+    PersonalTransitLine line,
+    String visibility,
+  ) async {
+    final decoded = await _send(
+      'POST',
+      '/transit-lines',
+      body: {
+        'clientId': line.id,
+        'cityId': line.cityId,
+        'name': line.name,
+        'mode': line.mode,
+        if (line.colorValue != null) 'colorValue': line.colorValue,
+        'stops': [for (final stop in line.stops) stop.toJson()],
+        'visibility': visibility,
+      },
+    );
+    return SharedTransitLine.fromJson(decoded);
+  }
+
+  /// Shared transit lines visible to me in [cityId]: public lines,
+  /// friends' FRIENDS lines, and my own. Login required.
+  Future<List<SharedTransitLine>> sharedTransitLines({
+    String cityId = '',
+    String q = '',
+  }) async {
+    final params = <String, String>{
+      if (cityId.isNotEmpty) 'cityId': cityId,
+      if (q.isNotEmpty) 'q': q,
+    };
+    final query = params.isEmpty
+        ? ''
+        : '?${Uri(queryParameters: params).query}';
+    final rows = await _sendList('GET', '/transit-lines$query');
+    return [for (final row in rows) SharedTransitLine.fromJson(row)];
+  }
+
+  /// Withdraw a share (visibility PRIVATE) without deleting the
+  /// personal line on this device.
+  Future<void> unshareTransitLine(String sharedId) async {
+    if (sharedId.isEmpty) return;
+    await _send(
+      'PATCH',
+      '/transit-lines/${Uri.encodeComponent(sharedId)}',
+      body: {'visibility': 'PRIVATE'},
+    );
+  }
+
+  /// Delete the server copy of a shared line entirely.
+  Future<void> deleteSharedTransitLine(String sharedId) async {
+    if (sharedId.isEmpty) return;
+    await _send('DELETE', '/transit-lines/${Uri.encodeComponent(sharedId)}');
   }
 
   /// One shared place by server id (notification deep link fallback).

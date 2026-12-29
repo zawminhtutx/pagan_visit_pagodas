@@ -240,11 +240,13 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
               current,
               place.id,
               sharedPlaceId: sharedPlaceId,
+              placeSnapshot: place,
             )
           : await store.toggleFavorite(
               current,
               place.id,
               sharedPlaceId: sharedPlaceId,
+              placeSnapshot: place,
             );
       if (!mounted) return;
       setState(() {

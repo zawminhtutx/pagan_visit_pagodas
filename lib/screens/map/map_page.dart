@@ -20,10 +20,16 @@ class MapPage extends StatefulWidget {
     required this.data,
     required this.city,
     this.followUser = false,
+    this.onPickCity,
   });
   final BaganData data;
   final TripCity city;
   final bool followUser;
+
+  /// Opens the country/city selector. The button lives on the map
+  /// screen (not the AppBar); the home shell owns the selected city,
+  /// so picking goes through this callback. Null hides the button.
+  final VoidCallback? onPickCity;
 
   @override
   State<MapPage> createState() => _MapPageState();
@@ -274,6 +280,15 @@ class _MapPageState extends State<MapPage> {
             bottom: 40,
             child: Column(
               children: [
+                if (widget.onPickCity != null) ...[
+                  FloatingActionButton.small(
+                    heroTag: 'map-pick-city',
+                    tooltip: context.l10n.pickCity,
+                    onPressed: widget.onPickCity,
+                    child: const Icon(Icons.location_city_outlined),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 SatelliteToggleButton(
                   satellite: _satellite,
                   heroTag: 'map-satellite',

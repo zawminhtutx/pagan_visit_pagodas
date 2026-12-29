@@ -138,6 +138,13 @@ class Pagoda {
   /// treatment as [isAutoRouteWaypoint]).
   bool get isRecommendedSnapshot =>
       id.startsWith('recommended-') || clientId.startsWith('recommended-');
+
+  /// A trip point, not a standalone place: sampled GPS/track points of
+  /// a shared trip and recommended-place snapshots picked into a trip.
+  /// Trip points belong to their trip unit (embedded route waypoints);
+  /// they must never be stored/published as individual custom or
+  /// shared places, or they mix into recommended/community lists.
+  bool get isTripPoint => isAutoRouteWaypoint || isRecommendedSnapshot;
   bool get isShared => authorId.isNotEmpty && !isCustom;
   bool ownedBy(String userId) =>
       isCustom || (userId.isNotEmpty && authorId == userId);

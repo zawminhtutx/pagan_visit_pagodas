@@ -203,6 +203,9 @@ class ApiClient {
   Future<Map<String, dynamic>?> publishSharedPlaceIfVisible(
     Map<String, dynamic> place,
   ) async {
+    // Trip points belong to their trip unit, never published as
+    // individual shared places.
+    if (Pagoda.fromLocalJson(place).isTripPoint) return null;
     final visibility = place['visibility']?.toString() ?? '';
     if (visibility != 'PUBLIC' && visibility != 'FRIENDS') return null;
     if (!isLoggedIn) return null;
@@ -425,6 +428,11 @@ class ApiClient {
         'placeIds': [
           for (final id in route['placeIds'] as List? ?? const []) id.toString(),
         ],
+        // The trip unit: embedded start/middle/end points sync with
+        // the route, not as individual places.
+        if (route['waypoints'] is List) 'waypoints': route['waypoints'],
+        if ((route['sourcePostId']?.toString() ?? '').isNotEmpty)
+          'sourcePostId': route['sourcePostId'].toString(),
       },
     );
   }

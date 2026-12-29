@@ -153,7 +153,7 @@ class _BaganHomePageState extends State<BaganHomePage> {
       placeIds: const [],
     );
     final opened = route;
-    final extras = journey.customPlaces.map(Pagoda.fromLocalJson).toList();
+    final extras = journey.placeExtras;
     await tracker.attach(log, cityId: city?.id);
     if (!mounted) return;
     await Navigator.of(context).push(

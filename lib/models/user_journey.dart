@@ -1,4 +1,6 @@
+import 'package:bagan_pilgrimage/models/pagoda.dart';
 import 'package:bagan_pilgrimage/models/travel_post.dart';
+import 'package:bagan_pilgrimage/models/travel_route.dart';
 import 'package:bagan_pilgrimage/models/trip_log.dart';
 import 'package:bagan_pilgrimage/models/user_profile.dart';
 
@@ -75,6 +77,21 @@ class UserJourney {
   final Map<String, String> placeStateUpdatedAt;
   final String? activeRouteId;
   final List<TripLog> tripLogs;
+
+  /// Embedded trip points from every saved trip unit, for resolving a
+  /// route's stops. These are not standalone places and must never be
+  /// shown as place cards / map pins / recommended places.
+  List<Pagoda> get routeWaypointPlaces => [
+    for (final raw in customRoutes)
+      ...TravelRoute.fromLocalJson(raw).waypoints,
+  ];
+
+  /// Places usable to resolve route stop ids: genuine custom places
+  /// plus embedded trip waypoints.
+  List<Pagoda> get placeExtras => [
+    ...customPlaces.map(Pagoda.fromLocalJson),
+    ...routeWaypointPlaces,
+  ];
 
   bool isVisited(String placeId) => visitedPlaceIds.contains(placeId);
   bool isFavorite(String placeId) => favoritePlaceIds.contains(placeId);

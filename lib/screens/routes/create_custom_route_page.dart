@@ -125,9 +125,9 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
       'description':
           widget.existing?.description ?? 'ကိုယ်တိုင်ဖန်တီးထားသော ခရီးစဉ်',
       'placeIds': [for (final place in ordered) place.id],
-      // Snapshots of picked recommended places, so the saved trip can
-      // resolve its stops offline / after restart (JourneyStore keeps
-      // them in customPlaces, out of saved-places lists).
+      // Snapshots of picked recommended places, embedded in the trip
+      // unit as waypoints by JourneyStore so its stops resolve
+      // offline / after restart without becoming individual places.
       'places': [
         for (final place in ordered)
           if (place.isRecommendedSnapshot) place.toLocalJson(),

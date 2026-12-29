@@ -64,6 +64,95 @@ void main() {
     expect(userPlace.isAutoRouteWaypoint, isFalse);
   });
 
+  test('legacy trip points group into their trip unit', () {
+    final journey = UserJourney.fromJson({
+      'customPlaces': [
+        {
+          'id': 'local-from-post1-0',
+          'mmName': 'စမှတ်',
+          'engName': '',
+          'latitude': 16.8,
+          'longitude': 96.15,
+          'cityId': 'yangon',
+        },
+        {
+          'id': 'local-from-post1-1',
+          'mmName': 'ဆုံးမှတ်',
+          'engName': '',
+          'latitude': 16.81,
+          'longitude': 96.16,
+          'cityId': 'yangon',
+        },
+        {
+          'id': 'local-from-post2-1',
+          'mmName': 'မှတ်တိုင် 2',
+          'engName': '',
+          'latitude': 16.82,
+          'longitude': 96.17,
+          'cityId': 'yangon',
+        },
+        {
+          'id': 'local-from-post2-0',
+          'mmName': 'စမှတ်',
+          'engName': '',
+          'latitude': 16.83,
+          'longitude': 96.18,
+          'cityId': 'yangon',
+        },
+        {
+          'id': 'local-123',
+          'mmName': 'ကိုယ်ပိုင်နေရာ',
+          'engName': 'Mine',
+          'latitude': 16.84,
+          'longitude': 96.19,
+          'cityId': 'yangon',
+        },
+      ],
+      'customRoutes': [
+        {
+          'id': 'local-route-from-post1',
+          'name': 'မျှဝေခရီးစဉ်',
+          'description': '',
+          'placeIds': ['local-from-post1-0', 'local-from-post1-1'],
+          'cityId': 'yangon',
+          'sourcePostId': 'post1',
+        },
+      ],
+    });
+    final grouped = JourneyStore.groupTripPoints(journey);
+    // Only the genuine user place stays an individual place.
+    expect(grouped.customPlaces.map((place) => place['id']), ['local-123']);
+    // Referenced points embed in their route; orphans group into one
+    // synthesized trip, ordered start -> end.
+    expect(grouped.customRoutes.length, 2);
+    final route = TravelRoute.fromLocalJson(grouped.customRoutes.first);
+    expect(route.waypoints.map((place) => place.mmName), [
+      'စမှတ်',
+      'ဆုံးမှတ်',
+    ]);
+    final orphan = TravelRoute.fromLocalJson(grouped.customRoutes.last);
+    expect(orphan.id, 'local-route-from-post2');
+    expect(orphan.sourcePostId, 'post2');
+    expect(orphan.placeIds, ['local-from-post2-0', 'local-from-post2-1']);
+    expect(orphan.waypoints.length, 2);
+    // Stops still resolve, and grouping is idempotent.
+    expect(
+      grouped.placeExtras.map((place) => place.id),
+      containsAll([
+        'local-123',
+        'local-from-post1-0',
+        'local-from-post2-1',
+      ]),
+    );
+    final again = JourneyStore.groupTripPoints(grouped);
+    expect(again.customPlaces.length, 1);
+    expect(again.customRoutes.length, 2);
+    // Embedded waypoints round-trip through local json.
+    final restored = TravelRoute.fromLocalJson(route.toLocalJson());
+    expect(restored.waypoints.map((place) => place.id), route.placeIds);
+    expect(restored.sourcePostId, 'post1');
+  });
+
   test('uniquePlaces keeps first occurrence of a looped pagoda id', () {
     const start = Pagoda(
       id: 'start',

@@ -70,7 +70,11 @@ class _MapPageState extends State<MapPage> {
       );
       if (!mounted) return;
       setState(() {
-        _community = [for (final row in rows) Pagoda.fromSharedJson(row)];
+        _community = [
+          for (final row in rows)
+            if (!Pagoda.fromSharedJson(row).isTripPoint)
+              Pagoda.fromSharedJson(row),
+        ];
       });
     } catch (_) {}
   }
@@ -134,10 +138,12 @@ class _MapPageState extends State<MapPage> {
         return const Center(child: CircularProgressIndicator());
       }
       final journey = snapshot.data!;
-      final extras = journey.customPlaces.map(Pagoda.fromLocalJson);
+      final extras = journey.placeExtras;
+      // Map pins are standalone places; trip points show only as part
+      // of their trip's route line, never as individual pins.
       final places = Pagoda.mergeUnique([
         ...widget.data.places,
-        ...extras,
+        ...extras.where((place) => !place.isTripPoint),
         ..._community,
       ]).where((place) => place.hasLocation).toList();
       final activeRoute = [

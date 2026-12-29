@@ -116,7 +116,11 @@ class _ComposePostPageState extends State<ComposePostPage> {
     try {
       final cityId = TripSession.hasCity ? TripSession.city.id : '';
       final rows = await ApiClient.instance.sharedPlaces(cityId: cityId);
-      community = [for (final row in rows) Pagoda.fromSharedJson(row)];
+      community = [
+        for (final row in rows)
+          if (!Pagoda.fromSharedJson(row).isTripPoint)
+            Pagoda.fromSharedJson(row),
+      ];
     } catch (_) {}
     if (!mounted) return;
     setState(() {
@@ -175,7 +179,7 @@ class _ComposePostPageState extends State<ComposePostPage> {
     final route = _route;
     if (route == null) return const [];
     final extras = [
-      ..._app.journeyFor(TripSession.city.id).customPlaces.map(Pagoda.fromLocalJson),
+      ..._app.journeyFor(TripSession.city.id).placeExtras,
       ..._community,
       if (_place != null) _place!,
     ];

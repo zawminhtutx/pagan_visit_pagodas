@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
 
+import 'package:bagan_pilgrimage/models/pagoda.dart';
 import 'package:bagan_pilgrimage/models/place_state.dart';
 import 'package:bagan_pilgrimage/models/transport_mode.dart';
 import 'package:bagan_pilgrimage/models/travel_post.dart';
@@ -84,7 +85,91 @@ class JourneyStore {
     CityRegistry.setCustom([
       for (final raw in app.customCities) TripCity.fromLocalJson(raw),
     ]);
-    return app;
+    // Group legacy trip points into their trip unit on every load:
+    // older builds stored a shared trip's start/middle/end points as
+    // individual custom places (and pushed each to the server as its
+    // own place), which is how trip locations mixed into the
+    // recommended-places list. The grouped form persists on the next
+    // write and syncs as one route with embedded waypoints.
+    return app.copyWith(
+      cities: {
+        for (final entry in app.cities.entries)
+          entry.key: groupTripPoints(entry.value),
+      },
+    );
+  }
+
+  /// Move trip points out of [UserJourney.customPlaces] into the trip
+  /// they belong to, embedded as route `waypoints` (one trip unit).
+  ///
+  /// A point referenced by a route's placeIds embeds into that route.
+  /// Orphan shared-trip points (`local-from-<post>-<i>` with no route)
+  /// group into a synthesized saved-trip route for that post, ordered
+  /// by their index. Unreferenced recommended snapshots stay put:
+  /// they are copies of recommended places, not trip locations.
+  /// Idempotent — already-grouped data passes through unchanged.
+  static UserJourney groupTripPoints(UserJourney journey) {
+    bool isPoint(Map<String, dynamic> place) =>
+        Pagoda.fromLocalJson(place).isTripPoint;
+    if (!journey.customPlaces.any(isPoint)) return journey;
+    final pointsById = <String, Map<String, dynamic>>{
+      for (final place in journey.customPlaces)
+        if (isPoint(place)) place['id']?.toString() ?? '': place,
+    }..remove('');
+    final embedded = <String>{};
+    final routes = <Map<String, dynamic>>[];
+    for (final raw in journey.customRoutes) {
+      final route = Map<String, dynamic>.from(raw);
+      final waypoints = <Map<String, dynamic>>[
+        for (final item in route['waypoints'] as List? ?? const [])
+          if (item is Map) Map<String, dynamic>.from(item),
+      ];
+      final known = {for (final w in waypoints) w['id']?.toString()};
+      for (final id in route['placeIds'] as List? ?? const []) {
+        final point = pointsById[id.toString()];
+        if (point == null) continue;
+        embedded.add(id.toString());
+        if (known.add(id.toString())) waypoints.add(point);
+      }
+      if (waypoints.isNotEmpty) route['waypoints'] = waypoints;
+      routes.add(route);
+    }
+    // Orphan shared-trip points: one synthesized trip per source post.
+    final orphans = <String, List<(int, Map<String, dynamic>)>>{};
+    final pattern = RegExp(r'^local-from-(.+)-(\d+)$');
+    for (final entry in pointsById.entries) {
+      if (embedded.contains(entry.key)) continue;
+      final match = pattern.firstMatch(entry.key);
+      if (match == null) continue;
+      orphans
+          .putIfAbsent(match.group(1)!, () => [])
+          .add((int.parse(match.group(2)!), entry.value));
+      embedded.add(entry.key);
+    }
+    for (final entry in orphans.entries) {
+      final points = [...entry.value]..sort((a, b) => a.$1.compareTo(b.$1));
+      final routeId = 'local-route-from-${entry.key}';
+      if (routes.any((route) => route['id'] == routeId)) continue;
+      routes.add({
+        'id': routeId,
+        'name': 'မျှဝေခရီးစဉ်',
+        'description': 'မျှဝေထားသော ခရီးလမ်းကြောင်း',
+        'placeIds': [for (final point in points) point.$2['id']],
+        'waypoints': [for (final point in points) point.$2],
+        'cityId': points.first.$2['cityId']?.toString() ?? 'bagan',
+        'sourcePostId': entry.key,
+        'syncStatus': 'local',
+        'updatedAt': DateTime.now().toUtc().toIso8601String(),
+      });
+    }
+    if (embedded.isEmpty) return journey;
+    return journey.copyWith(
+      customPlaces: [
+        for (final place in journey.customPlaces)
+          if (!embedded.contains(place['id']?.toString())) place,
+      ],
+      customRoutes: routes,
+    );
   }
 
   static Future<void> setActiveCity(String cityId) async {
@@ -275,33 +360,37 @@ class JourneyStore {
     return saved;
   }
 
-  /// Merge recommended-place snapshots carried by a personal-trip
-  /// result (`places`) into customPlaces so the trip's stops resolve
-  /// offline / after restart. Local only: never pushed as the user's
-  /// own shared place, and saved-places UI skips snapshots.
-  List<Map<String, dynamic>> _customPlacesWithRouteSnapshots(
-    UserJourney latest,
-    Object? raw,
+  /// Embed stop snapshots carried by a trip result (`places`, or an
+  /// already-embedded `waypoints` list) into the route itself, so the
+  /// trip is one unit locally and on the server. Snapshots are never
+  /// individual custom places: as standalone places they mixed into
+  /// recommended/community lists and were pushed one by one.
+  Map<String, dynamic> _routeWithEmbeddedWaypoints(
+    Map<String, dynamic> route,
   ) {
-    if (raw is! List) return latest.customPlaces;
-    final merged = [...latest.customPlaces];
-    final ids = {for (final item in merged) item['id']?.toString()};
-    for (final item in raw) {
-      if (item is! Map) continue;
-      final place = Map<String, dynamic>.from(item);
-      final id = place['id']?.toString() ?? '';
-      if (id.isEmpty || ids.contains(id)) continue;
-      ids.add(id);
-      merged.add({
-        ...place,
-        'cityId': place['cityId']?.toString().isNotEmpty == true
-            ? place['cityId']
-            : cityId,
-        'syncStatus': 'local',
-        'updatedAt': DateTime.now().toUtc().toIso8601String(),
-      });
+    final snapshots = route.remove('places');
+    final waypoints = <Map<String, dynamic>>[];
+    final ids = <String>{};
+    void addAll(Object? raw) {
+      if (raw is! List) return;
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final place = Map<String, dynamic>.from(item);
+        final id = place['id']?.toString() ?? '';
+        if (id.isEmpty || !ids.add(id)) continue;
+        waypoints.add({
+          ...place,
+          'cityId': place['cityId']?.toString().isNotEmpty == true
+              ? place['cityId']
+              : cityId,
+        });
+      }
     }
-    return merged;
+
+    addAll(route['waypoints']);
+    addAll(snapshots);
+    if (waypoints.isNotEmpty) route['waypoints'] = waypoints;
+    return route;
   }
 
   Future<UserJourney> addCustomRoute(
@@ -309,8 +398,9 @@ class JourneyStore {
     Map<String, dynamic> route,
   ) async {
     final latest = await load();
-    final routeCopy = Map<String, dynamic>.from(route);
-    final snapshots = routeCopy.remove('places');
+    final routeCopy = _routeWithEmbeddedWaypoints(
+      Map<String, dynamic>.from(route),
+    );
     final stamped = {
       ...routeCopy,
       'cityId': cityId,
@@ -320,7 +410,6 @@ class JourneyStore {
     final routeId = stamped['id']?.toString();
     final saved = await _save(
       latest.copyWith(
-        customPlaces: _customPlacesWithRouteSnapshots(latest, snapshots),
         customRoutes: [...latest.customRoutes, stamped],
         routePlaceOrders: {
           ...latest.routePlaceOrders,
@@ -343,10 +432,48 @@ class JourneyStore {
     final latest = await load();
     final routeId = route['id']?.toString();
     if (routeId == null || routeId.isEmpty) return latest;
-    final exists = latest.customRoutes.any((item) => item['id'] == routeId);
-    if (!exists) return latest;
-    final routeCopy = Map<String, dynamic>.from(route);
-    final snapshots = routeCopy.remove('places');
+    Map<String, dynamic>? existing;
+    for (final item in latest.customRoutes) {
+      if (item['id'] == routeId) existing = item;
+    }
+    if (existing == null) return latest;
+    final routeCopy = _routeWithEmbeddedWaypoints(
+      Map<String, dynamic>.from(route),
+    );
+    // The route picker cannot show auto trip points, so an edit must
+    // not drop the trip unit's embedded waypoints / source post.
+    final existingWaypoints = existing['waypoints'];
+    if (existingWaypoints is List && existingWaypoints.isNotEmpty) {
+      final kept = <Map<String, dynamic>>[
+        for (final item in routeCopy['waypoints'] as List? ?? const [])
+          if (item is Map) Map<String, dynamic>.from(item),
+      ];
+      final keptIds = {for (final item in kept) item['id']?.toString()};
+      for (final item in existingWaypoints) {
+        if (item is! Map) continue;
+        final waypoint = Map<String, dynamic>.from(item);
+        if (!Pagoda.fromLocalJson(waypoint).isAutoRouteWaypoint) continue;
+        if (keptIds.add(waypoint['id']?.toString())) kept.add(waypoint);
+      }
+      if (kept.isNotEmpty) routeCopy['waypoints'] = kept;
+      final placeIds = [
+        for (final id in routeCopy['placeIds'] as List? ?? const [])
+          id.toString(),
+      ];
+      for (final waypoint in kept) {
+        final id = waypoint['id']?.toString() ?? '';
+        if (id.isNotEmpty &&
+            Pagoda.fromLocalJson(waypoint).isAutoRouteWaypoint &&
+            !placeIds.contains(id)) {
+          placeIds.add(id);
+        }
+      }
+      routeCopy['placeIds'] = placeIds;
+    }
+    if ((routeCopy['sourcePostId']?.toString() ?? '').isEmpty &&
+        (existing['sourcePostId']?.toString() ?? '').isNotEmpty) {
+      routeCopy['sourcePostId'] = existing['sourcePostId'];
+    }
     final stamped = {
       ...routeCopy,
       'cityId': cityId,
@@ -355,7 +482,6 @@ class JourneyStore {
     };
     final saved = await _save(
       latest.copyWith(
-        customPlaces: _customPlacesWithRouteSnapshots(latest, snapshots),
         customRoutes: [
           for (final item in latest.customRoutes)
             if (item['id'] == routeId) stamped else item,
@@ -407,38 +533,36 @@ class JourneyStore {
     if (waypoints.isEmpty) {
       throw const FormatException('လမ်းကြောင်း မရှိပါ။');
     }
-    var latest = journey;
-    final placeIds = <String>[];
-    for (var i = 0; i < waypoints.length; i++) {
-      final point = waypoints[i];
-      final placeId = 'local-from-$postId-$i';
-      placeIds.add(placeId);
-      if (latest.customPlaces.any((item) => item['id'] == placeId)) continue;
-      latest = await store.addCustomPlace(
-        latest,
-        {
-          'id': placeId,
-          'kind': 'other',
-          'mmName': point.name,
-          'engName': point.subtitle,
-          'latitude': point.latitude,
-          'longitude': point.longitude,
-          'description': post.authorName.isEmpty
-              ? 'မျှဝေထားသော ခရီးမှတ်တိုင်'
-              : '${post.authorName} မျှဝေသော ခရီးမှ',
-          'cityId': city.id,
-          'images': const <String>[],
-        },
-        markVisited: false,
-      );
-    }
-    await store.addCustomRoute(latest, {
+    // One trip unit: start/middle/end points embed in the route as
+    // waypoints. They are not individual custom places and are never
+    // pushed to the server place-by-place, so they cannot mix into
+    // recommended/community place lists.
+    final placeIds = [
+      for (var i = 0; i < waypoints.length; i++) 'local-from-$postId-$i',
+    ];
+    await store.addCustomRoute(journey, {
       'id': routeId,
       'name': routeName,
       'description': post.authorName.isEmpty
           ? 'မျှဝေထားသော ခရီးလမ်းကြောင်း'
           : '${post.authorName} မျှဝေသော ခရီးလမ်းကြောင်း',
       'placeIds': placeIds,
+      'waypoints': [
+        for (var i = 0; i < waypoints.length; i++)
+          {
+            'id': placeIds[i],
+            'kind': 'other',
+            'mmName': waypoints[i].name,
+            'engName': waypoints[i].subtitle,
+            'latitude': waypoints[i].latitude,
+            'longitude': waypoints[i].longitude,
+            'description': post.authorName.isEmpty
+                ? 'မျှဝေထားသော ခရီးမှတ်တိုင်'
+                : '${post.authorName} မျှဝေသော ခရီးမှ',
+            'cityId': city.id,
+            'images': const <String>[],
+          },
+      ],
       'cityId': city.id,
       'sourcePostId': postId,
     });
@@ -668,6 +792,11 @@ class JourneyStore {
                 for (final id in (route['placeIds'] as List<dynamic>? ?? const []))
                   if (id != placeId) id,
               ],
+              if (route['waypoints'] is List)
+                'waypoints': [
+                  for (final item in route['waypoints'] as List)
+                    if (item is Map && item['id'] != placeId) item,
+                ],
             },
         ],
       ),
@@ -1013,6 +1142,9 @@ class JourneyStore {
   }
 
   static void _pushPlace(Map<String, dynamic> place) {
+    // Trip points sync inside their trip unit (route waypoints),
+    // never as individual server places.
+    if (Pagoda.fromLocalJson(place).isTripPoint) return;
     if (!AppSettings.instance.isLoggedIn) return;
     unawaited(() async {
       try {
@@ -1108,6 +1240,13 @@ class JourneyStore {
       'placeIds': [
         for (final id in route['placeIds'] as List? ?? const []) id.toString(),
       ],
+      if (route['waypoints'] is List)
+        'waypoints': [
+          for (final item in route['waypoints'] as List)
+            if (item is Map) Map<String, dynamic>.from(item),
+        ],
+      if ((route['sourcePostId']?.toString() ?? '').isNotEmpty)
+        'sourcePostId': route['sourcePostId'].toString(),
       'syncStatus': 'synced',
       'updatedAt':
           route['updatedAt']?.toString() ??
@@ -1169,6 +1308,15 @@ class JourneyStore {
       final latest = await loadApp();
       final cities = {...latest.cities};
       for (final raw in places) {
+        // Legacy individual trip-point rows on the server must not
+        // come back as custom places; the trip unit carries them as
+        // embedded waypoints. Delete the stray row so it stays gone.
+        final clientId = raw['clientId']?.toString() ?? '';
+        if (clientId.startsWith('local-from-') ||
+            clientId.startsWith('recommended-')) {
+          _deleteRemotePlace(clientId);
+          continue;
+        }
         final local = _fromServerPlace(raw);
         final cityKey = local['cityId']?.toString() ?? 'bagan';
         if (cityKey.isEmpty) continue;

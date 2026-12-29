@@ -70,7 +70,7 @@ class _StartTripSectionState extends State<StartTripSection> {
   }
 
   List<Pagoda> _placesFor(TravelRoute route, UserJourney journey) {
-    final extras = journey.customPlaces.map(Pagoda.fromLocalJson).toList();
+    final extras = journey.placeExtras;
     return widget.data.uniquePlaces(route.placeIds, extra: extras);
   }
 

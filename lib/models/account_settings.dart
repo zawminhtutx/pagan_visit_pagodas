@@ -8,6 +8,8 @@ class AccountSettingsData {
     this.defaultPostVisibility = 'PUBLIC',
     this.friendRequestPolicy = 'EVERYONE',
     this.liveLocationSharing = true,
+    this.isPrivate = false,
+    this.discoverableByContacts = true,
     this.notifyFriendRequests = true,
     this.notifyComments = true,
     this.notifyLikes = true,
@@ -52,7 +54,12 @@ class AccountSettingsData {
           ? policy
           : 'EVERYONE',
       liveLocationSharing: pickBool(
-        ['liveLocationSharing', 'locationSharing', 'live_location_sharing'],
+        ['liveLocationSharing', 'locationSharing', 'live_location_sharing', 'locationSharingEnabled'],
+        true,
+      ),
+      isPrivate: pickBool(['isPrivate', 'privateProfile'], false),
+      discoverableByContacts: pickBool(
+        ['discoverableByContacts', 'discoverable'],
         true,
       ),
       notifyFriendRequests: pickBool(
@@ -77,6 +84,12 @@ class AccountSettingsData {
   /// Whether live location/trip sharing is allowed at all.
   final bool liveLocationSharing;
 
+  /// Private profile: hidden from friend search/discovery.
+  final bool isPrivate;
+
+  /// Whether contacts who have my number can find me.
+  final bool discoverableByContacts;
+
   final bool notifyFriendRequests;
   final bool notifyComments;
   final bool notifyLikes;
@@ -86,6 +99,8 @@ class AccountSettingsData {
     'defaultPostVisibility': defaultPostVisibility,
     'friendRequestPolicy': friendRequestPolicy,
     'liveLocationSharing': liveLocationSharing,
+    'isPrivate': isPrivate,
+    'discoverableByContacts': discoverableByContacts,
     'notifyFriendRequests': notifyFriendRequests,
     'notifyComments': notifyComments,
     'notifyLikes': notifyLikes,
@@ -96,6 +111,8 @@ class AccountSettingsData {
     String? defaultPostVisibility,
     String? friendRequestPolicy,
     bool? liveLocationSharing,
+    bool? isPrivate,
+    bool? discoverableByContacts,
     bool? notifyFriendRequests,
     bool? notifyComments,
     bool? notifyLikes,
@@ -104,6 +121,9 @@ class AccountSettingsData {
     defaultPostVisibility: defaultPostVisibility ?? this.defaultPostVisibility,
     friendRequestPolicy: friendRequestPolicy ?? this.friendRequestPolicy,
     liveLocationSharing: liveLocationSharing ?? this.liveLocationSharing,
+    isPrivate: isPrivate ?? this.isPrivate,
+    discoverableByContacts:
+        discoverableByContacts ?? this.discoverableByContacts,
     notifyFriendRequests: notifyFriendRequests ?? this.notifyFriendRequests,
     notifyComments: notifyComments ?? this.notifyComments,
     notifyLikes: notifyLikes ?? this.notifyLikes,

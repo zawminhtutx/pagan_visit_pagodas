@@ -29,4 +29,19 @@ void main() {
     expect(nested.defaultPostVisibility, 'PUBLIC');
     expect(const AccountSettingsData().toJson()['friendRequestPolicy'], 'EVERYONE');
   });
+
+  test('privacy visibility controls parse and round-trip', () {
+    final data = AccountSettingsData.fromJson({
+      'isPrivate': true,
+      'discoverableByContacts': false,
+      'locationSharingEnabled': false,
+    });
+    expect(data.isPrivate, isTrue);
+    expect(data.discoverableByContacts, isFalse);
+    expect(data.liveLocationSharing, isFalse);
+    expect(data.copyWith(isPrivate: false).toJson()['isPrivate'], isFalse);
+    // Defaults: discoverable, not private (user can opt in to private).
+    expect(const AccountSettingsData().isPrivate, isFalse);
+    expect(const AccountSettingsData().discoverableByContacts, isTrue);
+  });
 }

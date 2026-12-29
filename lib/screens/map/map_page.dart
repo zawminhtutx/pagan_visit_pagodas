@@ -130,10 +130,9 @@ class _MapPageState extends State<MapPage> {
     await _loadCommunity();
   }
 
-  /// Add-place entry moved here from the removed records screen:
-  /// opens the same form, pinned at the current location when known
-  /// and otherwise at the centre of the visible map. Long-pressing
-  /// the map still adds a place at that exact point.
+  /// Add-place button (the only add entry on this screen; no
+  /// long-press-to-add): opens the form pinned at the current
+  /// location when known, otherwise at the centre of the map.
   Future<void> _addPlace() =>
       _addAt(_current ?? _mapController.camera.center);
 
@@ -184,7 +183,6 @@ class _MapPageState extends State<MapPage> {
                   setState(() => _rotation = next);
                 }
               },
-              onLongPress: (_, point) => _addAt(point),
             ),
             children: [
               MapBasemap.layer(satellite: _satellite),

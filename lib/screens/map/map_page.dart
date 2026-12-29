@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
@@ -45,6 +46,21 @@ class _MapPageState extends State<MapPage> {
   bool _locating = false;
   bool _satellite = false;
   List<Pagoda> _community = const [];
+
+  /// Long-press direction selection: points the user long-pressed,
+  /// in selection order. Display/route order is nearest-first from
+  /// the current GPS position (see [MapDirection.orderNearestFirst]).
+  final List<LatLng> _selected = [];
+  List<LatLng> _routePoints = const [];
+  double? _routeKm;
+  bool _routing = false;
+  bool _routeIsRoad = false;
+  int _routeSeq = 0;
+
+  bool get _isMy => Localizations.localeOf(context).languageCode == 'my';
+
+  List<LatLng> get _orderedSelected =>
+      MapDirection.orderNearestFirst(_selected, current: _current);
 
   @override
   void initState() {
@@ -136,6 +152,101 @@ class _MapPageState extends State<MapPage> {
   Future<void> _addPlace() =>
       _addAt(_current ?? _mapController.camera.center);
 
+  /// Long-press selects a point for directions; long-pressing near
+  /// an already-selected point (or tapping its numbered pin)
+  /// deselects it. Two or more selected points draw the route.
+  void _toggleSelected(LatLng point) {
+    final existing = _selected.indexWhere(
+      (selected) => MapDirection.metersBetween(selected, point) < 40,
+    );
+    setState(() {
+      if (existing >= 0) {
+        _selected.removeAt(existing);
+      } else {
+        _selected.add(point);
+      }
+    });
+    unawaited(_refreshRoute());
+  }
+
+  void _clearSelected() {
+    _routeSeq++;
+    setState(() {
+      _selected.clear();
+      _routePoints = const [];
+      _routeKm = null;
+      _routing = false;
+      _routeIsRoad = false;
+    });
+  }
+
+  /// Recompute the direction route for the current selection.
+  /// Road route via OSRM through current GPS (when known) then the
+  /// stops nearest-first; offline/failure falls back to straight
+  /// lines so the direction is still visible.
+  Future<void> _refreshRoute() async {
+    final seq = ++_routeSeq;
+    if (_selected.length < 2) {
+      setState(() {
+        _routePoints = const [];
+        _routeKm = null;
+        _routing = false;
+        _routeIsRoad = false;
+      });
+      return;
+    }
+    // Nearest-first needs the current position; fetch it silently
+    // (no map move) the first time a route is drawn.
+    if (_current == null) {
+      try {
+        final current = await _location.current();
+        if (!mounted || seq != _routeSeq) return;
+        TripSession.here = current;
+        setState(() => _current = current);
+      } catch (_) {
+        // No GPS: order from the first selected point instead.
+      }
+    }
+    if (!mounted || seq != _routeSeq) return;
+    final waypoints = <LatLng>[
+      ?_current,
+      ..._orderedSelected,
+    ];
+    // Straight-line preview immediately, replaced by the road
+    // route when OSRM answers.
+    setState(() {
+      _routePoints = waypoints;
+      _routeKm = MapDirection.straightDistanceKm(waypoints);
+      _routeIsRoad = false;
+      _routing = true;
+    });
+    try {
+      final response = await http
+          .get(
+            MapDirection.osrmUri(waypoints),
+            headers: const {
+              'User-Agent': 'com.baganpilgrimage.bagan_pilgrimage',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      if (!mounted || seq != _routeSeq) return;
+      if (response.statusCode != 200) {
+        throw Exception('route unavailable');
+      }
+      final parsed = OsrmRoute.parse(response.body);
+      setState(() {
+        _routePoints = parsed.points;
+        _routeKm = parsed.distanceKm;
+        _routeIsRoad = true;
+        _routing = false;
+      });
+    } catch (_) {
+      if (!mounted || seq != _routeSeq) return;
+      // Keep the straight-line direction already on screen.
+      setState(() => _routing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<UserJourney>(
     future: _journey,
@@ -174,6 +285,7 @@ class _MapPageState extends State<MapPage> {
                   ? (TripSession.here == null ? 6 : 15)
                   : 12,
               maxZoom: MapBasemap.maxZoomFor(_satellite),
+              onLongPress: (tapPosition, point) => _toggleSelected(point),
               onMapReady: widget.followUser
                   ? () => unawaited(_goToMyLocation(silent: true))
                   : null,
@@ -186,6 +298,22 @@ class _MapPageState extends State<MapPage> {
             ),
             children: [
               MapBasemap.layer(satellite: _satellite),
+              if (_routePoints.length >= 2)
+                PolylineLayer(
+                  polylines: [
+                    // White casing under a Google-Maps-style blue line.
+                    Polyline(
+                      points: _routePoints,
+                      strokeWidth: 9,
+                      color: Colors.white,
+                    ),
+                    Polyline(
+                      points: _routePoints,
+                      strokeWidth: 6,
+                      color: const Color(0xFF1A73E8),
+                    ),
+                  ],
+                ),
               MarkerLayer(
                 markers: [
                   for (final place in places)
@@ -202,6 +330,40 @@ class _MapPageState extends State<MapPage> {
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => PlaceDetailPage(place: place),
+                          ),
+                        ),
+                      ),
+                    ),
+                  // Numbered direction stops in visit order
+                  // (nearest to current GPS first); tap to deselect.
+                  for (final (index, point) in _orderedSelected.indexed)
+                    Marker(
+                      point: point,
+                      width: 36,
+                      height: 36,
+                      child: GestureDetector(
+                        onTap: () => _toggleSelected(point),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1A73E8),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2.5),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Colors.black26,
+                                blurRadius: 4,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '${index + 1}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
                           ),
                         ),
                       ),
@@ -286,6 +448,53 @@ class _MapPageState extends State<MapPage> {
               ],
             ),
           ),
+          if (_selected.isNotEmpty)
+            Positioned(
+              left: 12,
+              right: 72,
+              bottom: 40,
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.directions,
+                        size: 20,
+                        color: Color(0xFF1A73E8),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _selected.length < 2
+                              ? (_isMy
+                                    ? 'နေရာ ၁ ခု ရွေးထားသည် — နောက်တစ်နေရာ ကြာကြာနှိပ်ပါ'
+                                    : '1 place selected — long-press another')
+                              : '${_isMy ? 'နေရာ' : ''} ${_selected.length} ${_isMy ? 'ခု' : 'places'}'
+                                    '${_routeKm == null ? '' : ' • ${_routeKm!.toStringAsFixed(1)} km'}'
+                                    '${_routing ? ' …' : _routeIsRoad ? '' : (_isMy ? ' (မျဉ်းဖြောင့်)' : ' (straight line)')}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      if (_routing)
+                        const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      TextButton.icon(
+                        onPressed: _clearSelected,
+                        icon: const Icon(Icons.clear, size: 18),
+                        label: Text(_isMy ? 'ရှင်းမည်' : 'Clear'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             right: 12,
             bottom: 40,

@@ -172,7 +172,7 @@ class AppLocalizationsMy extends AppLocalizations {
   }
 
   @override
-  String get mapLongPressHint => 'နေရာအသစ်ထည့်ရန် မြေပုံပေါ် ကြာကြာနှိပ်ပါ';
+  String get mapLongPressHint => 'လမ်းညွှန်ရန် မြေပုံပေါ် ကြာကြာနှိပ်ပြီး နေရာရွေးပါ';
 
   @override
   String get shareWithWhom => 'မည်သူ့ကို မျှဝေမည်';

@@ -453,66 +453,6 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
     return filtered;
   }
 
-  /// Select-box options: All, then server cities with places, plus
-  /// Bagan when local BaganMap pagodas exist but the server list has
-  /// no Bagan entry, plus the current value so it always resolves.
-  List<({String id, String label})> get _cityOptions {
-    final data = _data;
-    final options = <({String id, String label})>[
-      (id: '', label: _isMy ? 'မြို့အားလုံး' : 'All cities'),
-    ];
-    if (data != null) {
-      // Only the selected country's cities. Listing every country
-      // (selected first) is what made unrelated countries' cities
-      // appear after changing country.
-      final cities = [
-        for (final city in data.cities)
-          if ((_countryId.isEmpty || city.countryId == _countryId) &&
-              (city.placeCount > 0 ||
-                  data.places.any((place) => place.cityId == city.id)))
-            city,
-      ];
-      for (final city in cities) {
-        final count = city.placeCount > 0 ? ' (${city.placeCount})' : '';
-        // Country context for non-Myanmar cities, e.g.
-        // "Bangkok • Thailand (12)" / "ဘန်ကောက် • ထိုင်းနိုင်ငံ (12)".
-        final country = city.isMyanmar
-            ? ''
-            : ' • ${city.countryName(isMy: _isMy)}';
-        options.add((
-          id: city.id,
-          label: '${city.displayName(isMy: _isMy)}$country$count',
-        ));
-      }
-    }
-    final hasBaganLocal = widget.localPlaces.any(
-      (place) => place.cityId == 'bagan',
-    );
-    if (hasBaganLocal &&
-        (_countryId.isEmpty || _countryId == 'myanmar') &&
-        !options.any(
-          (option) => option.id == 'bagan' || option.id == 'city-bagan',
-        )) {
-      options.add((id: 'bagan', label: _isMy ? 'ပုဂံ' : 'Bagan'));
-    }
-    if (_cityId.isNotEmpty &&
-        _cityInSelectedCountry(_cityId) &&
-        !options.any((option) => option.id == _cityId)) {
-      final selectedCountry = widget.selectedCountryId.trim().toLowerCase();
-      final country =
-          selectedCountry.isEmpty || selectedCountry == 'myanmar'
-          ? ''
-          : ' • ${recommendedCountryName(selectedCountry, isMy: _isMy)}';
-      options.add((
-        id: _cityId,
-        label: widget.selectedCityLabel.isNotEmpty
-            ? '${widget.selectedCityLabel}$country'
-            : _cityId,
-      ));
-    }
-    return options;
-  }
-
   @override
   Widget build(BuildContext context) {
     final items = _items;
@@ -569,22 +509,6 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
             ],
           ),
           const SizedBox(height: 10),
-          // Recommended-city selector: only before a city is chosen.
-          // Once a city is selected (app selection or picked here) it
-          // hides — the cards below are already that city's places.
-          if (_cityId.isEmpty) ...[
-            _CitySelectBox(
-              // Never hand the dropdown a value outside its options
-              // (e.g. previous country's city before data loads).
-              value: _cityOptions.any((option) => option.id == _cityId)
-                  ? _cityId
-                  : '',
-              options: _cityOptions,
-              label: _isMy ? 'အကြံပြုမြို့' : 'Recommended city',
-              onChanged: (value) => setState(() => _cityId = value ?? ''),
-            ),
-            const SizedBox(height: 10),
-          ],
           if (_showLogin) ...[
             _LoginPrompt(onLogIn: _logIn),
             const SizedBox(height: 10),
@@ -685,79 +609,6 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
           },
         );
       },
-    );
-  }
-}
-
-/// Recommended-city select box: cream field, terracotta border, city
-/// icon — matching the kind select box on Explore.
-class _CitySelectBox extends StatelessWidget {
-  const _CitySelectBox({
-    required this.value,
-    required this.options,
-    required this.label,
-    required this.onChanged,
-  });
-
-  final String value;
-  final List<({String id, String label})> options;
-  final String label;
-  final ValueChanged<String?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return DropdownButtonFormField<String>(
-      key: ValueKey('recommended-city-$value-${options.length}'),
-      initialValue: value,
-      isExpanded: true,
-      icon: const Icon(Icons.expand_more, color: Brand.terracotta),
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: const Icon(
-          Icons.location_city_outlined,
-          color: Brand.terracotta,
-        ),
-        filled: true,
-        fillColor: Brand.cream,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-            color: Brand.terracotta.withValues(alpha: 0.45),
-          ),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-            color: Brand.terracotta.withValues(alpha: 0.45),
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Brand.terracotta, width: 1.6),
-        ),
-      ),
-      items: [
-        for (final option in options)
-          DropdownMenuItem(
-            value: option.id,
-            child: Row(
-              children: [
-                Icon(
-                  option.id.isEmpty
-                      ? Icons.public_outlined
-                      : Icons.location_city_outlined,
-                  size: 18,
-                  color: Brand.terracotta,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(option.label, overflow: TextOverflow.ellipsis),
-                ),
-              ],
-            ),
-          ),
-      ],
-      onChanged: onChanged,
     );
   }
 }

@@ -149,6 +149,18 @@ void main() {
         isTrue,
       );
       expect(isExploreCardPlace(place(id: 'recommended-y1')), isTrue);
+      // Regression: the server recommended card itself carries id /
+      // clientId `recommended-<id>`; it must survive the Explore
+      // state/kind filters or no recommended place ever shows.
+      expect(
+        placeMatchesFilters(
+          place(id: 'recommended-y1', clientId: 'recommended-y1'),
+          journey: null,
+          state: PlaceStateFilter.notVisited,
+          kind: null,
+        ),
+        isTrue,
+      );
       expect(isExploreCardPlace(place(id: 'ananda')), isTrue);
     });
   });

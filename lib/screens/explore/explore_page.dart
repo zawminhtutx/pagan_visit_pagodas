@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/city/city_select_page.dart';
 import 'package:bagan_pilgrimage/screens/explore/place_filter.dart';
 import 'package:bagan_pilgrimage/screens/explore/recommended_places_section.dart';
+import 'package:bagan_pilgrimage/screens/routes/create_custom_route_page.dart'
+    show customTripCitiesForCountry, customTripDefaultCountryCity;
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/city_transit_card.dart';
 
@@ -82,10 +85,186 @@ class _ExplorePageState extends State<ExplorePage> {
   List<Pagoda> _community = const [];
   int _refreshSeq = 0;
 
+  /// Country/city select boxes above the place search. The default
+  /// selection prioritizes the user's current GPS location (its
+  /// country + nearest city); without a GPS city it falls back to
+  /// the browsing city / stored country. Picking by hand stops GPS
+  /// from overriding the boxes.
+  List<TravelCountry> _countries = const [TravelCountry.myanmar];
+  List<TripCity> _remoteCities = const [];
+  List<RecommendedCity> _recommendedCities = const [];
+  String _countryId = TravelCountry.defaultCountryId;
+  String _cityId = '';
+  TripCity? _selectedCity;
+  LatLng? _origin = TripSession.here;
+  bool _userPickedCountryCity = false;
 
   @override
   void initState() {
     super.initState();
+    final defaults = customTripDefaultCountryCity(
+      gpsCity: TripSession.here == null
+          ? null
+          : TripSession.nearestKnownCity(TripSession.here!),
+      selectedCity: TripSession.hasCity ? TripSession.city : null,
+      selectedCountryId: AppSettings.instance.selectedCountryId,
+    );
+    _countryId = defaults.countryId;
+    _cityId = defaults.cityId;
+    _selectedCity = _cityId.isEmpty ? null : cityById(_cityId);
+    _refresh();
+    _loadCountriesCities();
+    _loadGpsDefault();
+  }
+
+  List<TripCity> get _cities => customTripCitiesForCountry(
+    local: CityRegistry.all,
+    remote: _remoteCities,
+    recommended: _recommendedCities,
+    countryId: _countryId,
+    origin: _origin,
+  );
+
+  TripCity? get _cityObject {
+    for (final city in _cities) {
+      if (city.id == _cityId) return city;
+    }
+    return _selectedCity?.id == _cityId ? _selectedCity : null;
+  }
+
+  /// Fresh GPS fix: until the user picks by hand, the country/city
+  /// shown follow their current location.
+  Future<void> _loadGpsDefault() async {
+    final origin = await const LocationService().currentOrNull();
+    if (!mounted || origin == null) return;
+    TripSession.here = origin;
+    final gpsCity = TripSession.nearestKnownCity(origin);
+    setState(() {
+      _origin = origin;
+      if (!_userPickedCountryCity && gpsCity != null) {
+        _countryId = gpsCity.countryId;
+        _cityId = gpsCity.id;
+        _selectedCity = gpsCity;
+      }
+    });
+    if (!_userPickedCountryCity && gpsCity != null) {
+      await _loadRemoteCities();
+      _refresh();
+    }
+  }
+
+  Future<void> _loadCountriesCities() async {
+    try {
+      final countries = await ApiClient.instance.countries();
+      if (!mounted) return;
+      if (countries.isNotEmpty) {
+        setState(() {
+          _countries = countries;
+          // Stored ids can be ISO codes (MM) while the catalog uses
+          // names (myanmar): adopt the catalog's own id.
+          for (final country in countries) {
+            if (normalizeRecommendedCountryId(country.id) ==
+                normalizeRecommendedCountryId(_countryId)) {
+              _countryId = country.id;
+              break;
+            }
+          }
+          if (!countries.any((country) => country.id == _countryId)) {
+            _countries = [
+              TravelCountry(
+                id: _countryId,
+                mmName: _countryId,
+                engName: _countryId,
+              ),
+              ...countries,
+            ];
+          }
+        });
+      }
+    } catch (_) {
+      // Offline / old backend: Myanmar + local cities still work.
+      if (mounted && _countryId != TravelCountry.defaultCountryId) {
+        setState(
+          () => _countries = [
+            TravelCountry(
+              id: _countryId,
+              mmName: _countryId,
+              engName: _countryId,
+            ),
+            TravelCountry.myanmar,
+          ],
+        );
+      }
+    }
+    if (ApiClient.instance.isLoggedIn) {
+      try {
+        final data = await RecommendedPlacesLoader().load();
+        if (mounted) {
+          setState(() => _recommendedCities = data.cities);
+        }
+      } catch (_) {
+        // City options still come from local/remote catalogs; the
+        // recommended section reports its own load state.
+      }
+    }
+    await _loadRemoteCities();
+  }
+
+  Future<void> _loadRemoteCities() async {
+    try {
+      final cities = await ApiClient.instance.citiesByCountry(_countryId);
+      if (!mounted) return;
+      setState(() => _remoteCities = cities);
+    } catch (_) {
+      if (mounted) setState(() => _remoteCities = const []);
+    }
+  }
+
+  Future<void> _syncBrowsingCity(TripCity? city) async {
+    if (city == null) return;
+    TripSession.city = city;
+    await JourneyStore.setActiveCity(city.id);
+  }
+
+  Future<void> _pickCountry(String? countryId) async {
+    if (countryId == null || countryId == _countryId) return;
+    final gpsCity = _origin == null
+        ? null
+        : TripSession.nearestKnownCity(_origin!);
+    final inGpsCountry =
+        gpsCity != null &&
+        normalizeRecommendedCountryId(gpsCity.countryId) ==
+            normalizeRecommendedCountryId(countryId);
+    setState(() {
+      _userPickedCountryCity = true;
+      _countryId = countryId;
+      _remoteCities = const [];
+      // Back in the GPS country, default to the GPS city again;
+      // otherwise all cities of the picked country (so its
+      // recommended places show instead of an empty city).
+      _cityId = inGpsCountry ? gpsCity.id : '';
+      _selectedCity = inGpsCountry ? gpsCity : null;
+    });
+    await AppSettings.instance.setSelectedCountryId(countryId);
+    await AppSettings.instance.setManualCountryCitySelection(true);
+    await _syncBrowsingCity(_selectedCity);
+    await _loadRemoteCities();
+    _refresh();
+  }
+
+  Future<void> _pickCity(String? cityId) async {
+    if (cityId == null || cityId == _cityId) return;
+    TripCity? city;
+    for (final candidate in _cities) {
+      if (candidate.id == cityId) city = candidate;
+    }
+    setState(() {
+      _userPickedCountryCity = true;
+      _cityId = cityId;
+      _selectedCity = city;
+    });
+    await AppSettings.instance.setManualCountryCitySelection(true);
+    await _syncBrowsingCity(city);
     _refresh();
   }
 
@@ -96,7 +275,7 @@ class _ExplorePageState extends State<ExplorePage> {
     final journey = await _store.load();
     var community = const <Pagoda>[];
     try {
-      final cityId = TripSession.hasCity ? TripSession.city.id : '';
+      final cityId = _cityId;
       final rows = await ApiClient.instance.sharedPlaces(
         cityId: cityId,
         kind: _kindFilter?.id ?? '',
@@ -167,8 +346,20 @@ class _ExplorePageState extends State<ExplorePage> {
   Widget build(BuildContext context) {
     return Column(
       children: [
+        // Country + city select boxes above the place search,
+        // defaulting to the user's current GPS country/city.
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          child: Row(
+            children: [
+              Expanded(child: _countrySelectBox(context)),
+              const SizedBox(width: 10),
+              Expanded(child: _citySelectBox(context)),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           child: SearchBar(
             leading: const Icon(Icons.search, color: Brand.terracotta),
             hintText: context.l10n.searchByPlaceName,
@@ -245,42 +436,31 @@ class _ExplorePageState extends State<ExplorePage> {
         // Selected city's transit lines (Yangon YBS / Bangkok /
         // Prague), right in Explore — selecting the city must
         // surface its lines here, wherever the user physically is.
-        if (TripSession.hasCity &&
+        if (_cityObject != null &&
             transitEntryCityIdFor(
-                  TripSession.city.id,
-                  engName: TripSession.city.engName,
+                  _cityObject!.id,
+                  engName: _cityObject!.engName,
                 ) !=
                 null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: CityTransitCard(city: TripSession.city),
+            child: CityTransitCard(city: _cityObject!),
           ),
         const SizedBox(height: 6),
         Expanded(
           child: RecommendedPlacesSection(
             query: widget.query,
-            // The manually selected city is authoritative for
-            // browsing: its recommended places show even when the
-            // stored selected country is stale (e.g. Thailand left
-            // over while Yangon is picked), which used to filter
-            // every recommended place out. The country scope follows
-            // the selected city; with no city selected it follows
-            // the stored country selection.
-            selectedCityId: TripSession.hasCity ? TripSession.city.id : '',
-            selectedCityLabel: TripSession.hasCity
-                ? (_isMy
-                      ? TripSession.city.mmName
-                      : TripSession.city.engName)
-                : '',
-            selectedCityMmName: TripSession.hasCity
-                ? TripSession.city.mmName
-                : '',
-            selectedCityEngName: TripSession.hasCity
-                ? TripSession.city.engName
-                : '',
-            // No country scope in Explore: selected city shows all
-            // its places; no city shows all recommended places.
-            selectedCountryId: '',
+            // The country/city select boxes above the search drive
+            // browsing (GPS country/city by default).
+            selectedCityId: _cityId,
+            selectedCityLabel: _cityObject == null
+                ? ''
+                : (_isMy ? _cityObject!.mmName : _cityObject!.engName),
+            selectedCityMmName: _cityObject?.mmName ?? '',
+            selectedCityEngName: _cityObject?.engName ?? '',
+            // Country scope applies to the all-cities view; a
+            // selected city shows all of its recommended places.
+            selectedCountryId: _countryId,
             localPlaces: _localPlaces(),
             journey: _journey,
             stateFilter: _stateFilter,
@@ -290,6 +470,109 @@ class _ExplorePageState extends State<ExplorePage> {
           ),
         ),
       ],
+    );
+  }
+
+
+  String _countryName(TravelCountry country) => _isMy
+      ? (country.mmName.isNotEmpty ? country.mmName : country.engName)
+      : (country.engName.isNotEmpty ? country.engName : country.mmName);
+
+  String _cityName(TripCity city) => _isMy
+      ? (city.mmName.isNotEmpty ? city.mmName : city.engName)
+      : (city.engName.isNotEmpty ? city.engName : city.mmName);
+
+  InputDecoration _selectDecoration(String label, IconData icon) =>
+      InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: Brand.terracotta),
+        filled: true,
+        fillColor: Brand.cream,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(
+            color: Brand.terracotta.withValues(alpha: 0.45),
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(
+            color: Brand.terracotta.withValues(alpha: 0.45),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Brand.terracotta, width: 1.6),
+        ),
+      );
+
+  Widget _countrySelectBox(BuildContext context) {
+    final options = _countries.any((c) => c.id == _countryId)
+        ? _countries
+        : [
+            TravelCountry(
+              id: _countryId,
+              mmName: _countryId,
+              engName: _countryId,
+            ),
+            ..._countries,
+          ];
+    return DropdownButtonFormField<String>(
+      key: ValueKey('explore-country-$_countryId-${options.length}'),
+      initialValue: _countryId,
+      isExpanded: true,
+      menuMaxHeight: 420,
+      icon: const Icon(Icons.expand_more, color: Brand.terracotta),
+      decoration: _selectDecoration(
+        _isMy ? 'နိုင်ငံ' : 'Country',
+        Icons.public_outlined,
+      ),
+      items: [
+        for (final country in options)
+          DropdownMenuItem(
+            value: country.id,
+            child: Text(
+              _countryName(country),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: _pickCountry,
+    );
+  }
+
+  Widget _citySelectBox(BuildContext context) {
+    final cities = [
+      // Keep the GPS/selected city visible before remote lists load.
+      if (_cityObject != null && !_cities.any((c) => c.id == _cityId))
+        _cityObject!,
+      ..._cities,
+    ];
+    final value = _cityId.isEmpty || cities.any((c) => c.id == _cityId)
+        ? _cityId
+        : '';
+    return DropdownButtonFormField<String>(
+      key: ValueKey('explore-city-$value-${cities.length}-$_countryId'),
+      initialValue: value,
+      isExpanded: true,
+      menuMaxHeight: 420,
+      icon: const Icon(Icons.expand_more, color: Brand.terracotta),
+      decoration: _selectDecoration(
+        _isMy ? 'မြို့' : 'City',
+        Icons.location_city_outlined,
+      ),
+      items: [
+        DropdownMenuItem(
+          value: '',
+          child: Text(_isMy ? 'မြို့အားလုံး' : 'All cities'),
+        ),
+        for (final city in cities)
+          DropdownMenuItem(
+            value: city.id,
+            child: Text(_cityName(city), overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: _pickCity,
     );
   }
 

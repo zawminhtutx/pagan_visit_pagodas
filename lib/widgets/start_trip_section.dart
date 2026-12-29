@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
-import 'package:bagan_pilgrimage/screens/trips/start_trip_map_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_log_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_tracking_page.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
@@ -106,23 +105,49 @@ class _StartTripSectionState extends State<StartTripSection> {
     _refreshSelf();
   }
 
-  /// Opens the live map in its "ready" state: current location only,
-  /// nothing recorded. The trip begins only when Start is tapped there;
-  /// backing out creates nothing.
-  Future<void> _openReadyMap(AppUserData app) async {
+  /// Starts the trip immediately, like a regular trip: tapping
+  /// Start Trip goes straight to live tracking. No settings
+  /// dialog/sheet and no second Start button on a ready map.
+  /// Defaults apply (private, last-used transport, live share off,
+  /// default title); settings are editable during the trip from
+  /// the tracking screen and after it from the trip detail/post.
+  Future<void> _startTripDirectly(AppUserData app) async {
     if (_busy) return;
+    final l10n = context.l10n;
     if (app.openTripRef != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.tripAlreadyOngoing)),
+        SnackBar(content: Text(l10n.tripAlreadyOngoing)),
       );
       return;
     }
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => StartTripMapPage(data: widget.data),
-      ),
-    );
-    _refreshSelf();
+    setState(() => _busy = true);
+    try {
+      final started = await FreeTripService.startDirectly(
+        titleFor: (placeName, date) => placeName.isEmpty
+            ? l10n.defaultFreeTripTitleNoPlace(date)
+            : l10n.defaultFreeTripTitle(placeName, date),
+      );
+      final fresh = await JourneyStore.loadApp();
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await _openTracking(started.log, started.cityId, fresh);
+    } on StateError {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.tripAlreadyOngoing)));
+      _refreshSelf();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+      _refreshSelf();
+    }
   }
 
   Future<void> _finishOngoing(LiveTripRef ongoing) async {
@@ -340,8 +365,9 @@ class _StartTripSectionState extends State<StartTripSection> {
   }
 
   /// Polished start card in the app's brand language (terracotta/gold/
-  /// cream): tapping it opens the ready live map, it does not start
-  /// recording yet. Command labels stay in English in both language
+  /// cream): tapping Start Trip starts recording immediately and
+  /// opens live tracking, with no settings dialog in between.
+  /// Command labels stay in English in both language
   /// modes (Zaw's preference); descriptive text is localized.
   Widget _startButton(AppUserData app) {
     final l10n = context.l10n;
@@ -426,8 +452,17 @@ class _StartTripSectionState extends State<StartTripSection> {
                   SizedBox(
                     height: 54,
                     child: FilledButton.icon(
-                      onPressed: _busy ? null : () => _openReadyMap(app),
-                      icon: const Icon(Icons.play_arrow_rounded, size: 26),
+                      onPressed: _busy ? null : () => _startTripDirectly(app),
+                      icon: _busy
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: Brand.terracotta,
+                              ),
+                            )
+                          : const Icon(Icons.play_arrow_rounded, size: 26),
                       label: Text(
                         l10n.startTripButton,
                         style: const TextStyle(

@@ -213,7 +213,7 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
   int get _photoCount => _log.timeline.where((m) => !m.isVideo).length;
   int get _videoCount => _log.timeline.where((m) => m.isVideo).length;
 
-  bool get _overFreeLimit => PremiumLimit.overLimit(
+  bool get _overLimit => PremiumLimit.overLimit(
     isPremium: PremiumService.isPremium,
     config: PremiumService.config,
     photos: _photoCount,
@@ -366,7 +366,7 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
                 ),
               ),
             ),
-          if (_overFreeLimit && !_log.isOpen)
+          if (_overLimit && !_log.isOpen)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: Card(
@@ -385,7 +385,9 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
                           SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Free ကန့်သတ်ချက် ကျော်နေပါသည်',
+                              PremiumService.isPremium
+                                  ? 'Premium ကန့်သတ်ချက် ကျော်နေပါသည်'
+                                  : 'Free ကန့်သတ်ချက် ကျော်နေပါသည်',
                               style: TextStyle(fontWeight: FontWeight.w800),
                             ),
                           ),
@@ -393,10 +395,10 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'ဓာတ်ပုံ $_photoCount/${PremiumService.config.freePhotosPerTrip} ပုံ၊ '
-                        'video $_videoCount/${PremiumService.config.freeVideosPerTrip} ခု။ '
-                        'Premium ဝယ်ရင် အကန့်အသတ်မဲ့ တင်နိုင်ပါတယ်။ '
-                        'မဝယ်လျှင် ကန့်သတ်ချက်အတွင်း ရောက်အောင် '
+                        'ဓာတ်ပုံ $_photoCount/${PremiumLimit.limitFor(isPremium: PremiumService.isPremium, config: PremiumService.config, video: false)} ပုံ၊ '
+                        'video $_videoCount/${PremiumLimit.limitFor(isPremium: PremiumService.isPremium, config: PremiumService.config, video: true)} ခု။ '
+                        '${PremiumService.isPremium ? '' : 'Premium ဝယ်ရင် ဓာတ်ပုံ ${PremiumService.config.premiumPhotosPerTrip} ပုံ၊ video ${PremiumService.config.premiumVideosPerTrip} ခုအထိ တင်နိုင်ပါတယ်။ '}'
+                        'ကန့်သတ်ချက်အတွင်း ရောက်အောင် '
                         'မလိုချင်တဲ့ ပုံ/video တွေကို ကိုယ်တိုင် ဖယ်ပေးပါ။',
                       ),
                       const SizedBox(height: 12),
@@ -404,7 +406,7 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
                         onPressed: () => showPremiumUpsell(
                           context,
                           reason:
-                              'ဒီခရီးစဉ်မှာ free ကန့်သတ်ချက်ထက် '
+                              'ဒီခရီးစဉ်မှာ ကန့်သတ်ချက်ထက် '
                               'ပုံ/video ပိုများနေပါသည်။',
                         ),
                         style: FilledButton.styleFrom(

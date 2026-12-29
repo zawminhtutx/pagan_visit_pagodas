@@ -1367,10 +1367,10 @@ Start a trip and finish it to share your journey.';
   String get premiumTitle => 'Premium';
 
   @override
-  String get premiumSettingsSubtitle => 'Unlimited trip photos & videos, higher quality';
+  String get premiumSettingsSubtitle => 'More trip photos & videos, higher quality';
 
   @override
-  String get premiumHeroBody => 'Keep every moment of the trip — no per-trip photo or video limit.';
+  String get premiumHeroBody => 'Keep more moments of every trip — Premium raises the per-trip photo and video limits.';
 
   @override
   String get premiumCurrentPlan => 'Current plan';
@@ -1385,6 +1385,12 @@ Start a trip and finish it to share your journey.';
   String premiumUntil(String date) {
     return 'Premium until $date';
   }
+
+  @override
+  String get premiumViewPremium => 'View Premium';
+
+  @override
+  String get premiumRequiredNotice => 'This moment could not upload: the per-trip limit for your plan is reached.';
 
   @override
   String get premiumFreePlan => 'Free';
@@ -1403,10 +1409,14 @@ Start a trip and finish it to share your journey.';
   }
 
   @override
-  String get premiumUnlimitedPhotos => 'Unlimited photos per trip';
+  String premiumUnlimitedPhotos(int count) {
+    return '$count photos per trip';
+  }
 
   @override
-  String get premiumUnlimitedVideos => 'Unlimited videos per trip';
+  String premiumUnlimitedVideos(int count) {
+    return '$count videos per trip';
+  }
 
   @override
   String get premiumStandardQuality => 'Standard photo quality';
@@ -1418,7 +1428,7 @@ Start a trip and finish it to share your journey.';
   String get premiumManualActivationTitle => 'How to activate';
 
   @override
-  String get premiumManualActivationBody => 'Online payment is not available yet. Pay manually and contact the admin/developer — after payment, the admin activates Premium on your account.';
+  String get premiumManualActivationBody => 'Buy a 1, 2 or 3 month package from the admin/developer and enter the package code below — Premium starts right away and stacks on any time you already have.';
 
   @override
   String get premiumLoginPrompt => 'Sign in to see your Premium status and activate Premium on your account.';
@@ -1427,24 +1437,67 @@ Start a trip and finish it to share your journey.';
   String get premiumOfflineNote => 'Showing the last price and status saved on this phone. Connect to the internet to refresh.';
 
   @override
-  String get premiumPriceNote => 'The price and free limits are set by the admin and may change; the values shown here are the latest from the server.';
+  String get premiumPriceNote => 'Package prices and per-trip limits are set by the admin and may change; the values shown here are the latest from the server.';
 
   @override
   String get premiumLimitTitle => 'Free limit reached';
 
   @override
-  String premiumLimitPhotoBody(int count) {
-    return 'Free trips can add up to $count photos per trip. Go Premium for unlimited photos and videos.';
+  String premiumLimitPhotoBody(int count, int premiumCount) {
+    return 'Free trips can add up to $count photos per trip. Go Premium for $premiumCount photos per trip.';
   }
 
   @override
-  String premiumLimitVideoBody(int count) {
-    return 'Free trips can add up to $count videos per trip. Go Premium for unlimited photos and videos.';
+  String premiumLimitVideoBody(int count, int premiumCount) {
+    return 'Free trips can add up to $count videos per trip. Go Premium for $premiumCount videos per trip.';
   }
 
   @override
-  String get premiumViewPremium => 'View Premium';
+  String get premiumPackagesTitle => 'Packages';
 
   @override
-  String get premiumRequiredNotice => 'This moment could not upload: the free per-trip limit is reached. Go Premium for unlimited photos and videos.';
+  String premiumPackageMonths(int months) {
+    return '$months month package';
+  }
+
+  @override
+  String premiumPackageMonthsPlural(int months) {
+    return '$months months package';
+  }
+
+  @override
+  String get premiumRedeemTitle => 'Enter package code';
+
+  @override
+  String get premiumRedeemHint => 'TN-XXXX-XXXX-XXXX';
+
+  @override
+  String get premiumRedeemButton => 'Activate Premium';
+
+  @override
+  String premiumRedeemSuccess(String date) {
+    return 'Premium activated until $date.';
+  }
+
+  @override
+  String get premiumRedeemInvalid => 'Package code not found. Check the code and try again.';
+
+  @override
+  String get premiumRedeemUsed => 'This package code has already been used.';
+
+  @override
+  String get premiumRedeemError => 'Could not activate. Check your internet and try again.';
+
+  @override
+  String get premiumPlanLimitTitle => 'Premium limit reached';
+
+  @override
+  String premiumPlanLimitPhotoBody(int count) {
+    return 'Premium trips can add up to $count photos per trip. Remove a photo to add another.';
+  }
+
+  @override
+  String premiumPlanLimitVideoBody(int count) {
+    return 'Premium trips can add up to $count videos per trip. Remove a video to add another.';
+  }
 }

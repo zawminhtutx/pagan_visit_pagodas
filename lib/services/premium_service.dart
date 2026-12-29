@@ -119,6 +119,19 @@ class PremiumService {
     }
   }
 
+  /// Redeem a package code, cache the new status/expiry, and return
+  /// it. Throws on an invalid/used code or offline (caller shows
+  /// the error); the cached status is left untouched on failure.
+  static Future<PremiumStatus> redeemCode(String code) async {
+    await loadCached();
+    final fresh = await ApiClient.instance.redeemPremiumCode(code);
+    _status = fresh;
+    _config = fresh.config;
+    _lastRefreshAttempt = DateTime.now();
+    await _persist();
+    return fresh;
+  }
+
   /// Fire-and-forget refresh for capture/settings entry points.
   static void refreshInBackground() {
     unawaited(refresh());

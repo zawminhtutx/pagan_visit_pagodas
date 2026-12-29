@@ -38,9 +38,7 @@ class _ResolvedMediaBuilderState extends State<ResolvedMediaBuilder> {
     super.initState();
     // Backend flagged the server file missing: kick the owner
     // re-upload heal now, not only after a tile fails to load.
-    for (final item in widget.post.media) {
-      if (item.needsRepair) TripMomentSync.noteBrokenUrl(item.url);
-    }
+    _noteBroken(widget.post);
     _resolve();
   }
 
@@ -50,7 +48,22 @@ class _ResolvedMediaBuilderState extends State<ResolvedMediaBuilder> {
     if (oldWidget.post.id != widget.post.id ||
         oldWidget.post.media != widget.post.media) {
       _media = widget.post.media;
+      _noteBroken(widget.post);
       _resolve();
+    }
+  }
+
+  void _noteBroken(TravelPost post) {
+    for (final item in post.media) {
+      if (!item.needsRepair) continue;
+      TripMomentSync.noteBrokenUrl(
+        item.url,
+        clientId: item.clientId,
+        serverId: item.id,
+        serverTripId: post.clipTripId.isNotEmpty
+            ? post.clipTripId
+            : (post.serverTripId ?? ''),
+      );
     }
   }
 

@@ -1,7 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
 
 import 'package:bagan_pilgrimage/models/travel_post.dart';
 import 'package:bagan_pilgrimage/models/trip_log.dart';
+import 'package:bagan_pilgrimage/models/user_journey.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/trip_media_store.dart';
 
@@ -163,14 +168,15 @@ class LocalMediaIndex {
 
   static Future<LocalMediaIndex> _load() async {
     final files = <LocalMomentFile>[];
-    try {
-      final app = await JourneyStore.loadApp();
+    final seen = <String>{};
+    Future<void> collect(AppUserData app) async {
       for (final journey in app.cities.values) {
         for (final log in journey.tripLogs) {
           for (final moment in log.media) {
             if (moment.relativePath.isEmpty) continue;
             final file = await TripMediaStore.resolve(moment.relativePath);
             if (!await file.exists()) continue;
+            if (!seen.add('${moment.id}|${file.path}')) continue;
             files.add(
               LocalMomentFile(
                 clientId: moment.id,
@@ -188,9 +194,34 @@ class LocalMediaIndex {
           }
         }
       }
+    }
+
+    try {
+      await collect(await JourneyStore.loadApp());
+      // The old trip may live in another account/guest/legacy data
+      // file after Gmail account switches: the moment file is still
+      // on this device, but the current account's store has no log
+      // for it, so matching (and heal) silently found nothing and
+      // the tile stayed 'cannot open'. Scan sibling data files too;
+      // matching is by exact clientId/serverId/dead URL.
+      final docs = await getApplicationDocumentsDirectory();
+      await for (final entity in docs.list()) {
+        if (entity is! File) continue;
+        final name = entity.uri.pathSegments.last;
+        if (!name.startsWith('bagan_user_data') || !name.endsWith('.json')) {
+          continue;
+        }
+        try {
+          final decoded = jsonDecode(await entity.readAsString());
+          if (decoded is Map) {
+            await collect(
+              AppUserData.fromJson(Map<String, dynamic>.from(decoded)),
+            );
+          }
+        } catch (_) {}
+      }
     } catch (_) {
-      // No local data (fresh install / other account): server URLs
-      // are used as-is.
+      // No local data (fresh install): server URLs are used as-is.
     }
     final index = LocalMediaIndex._(files);
     _cached = index;

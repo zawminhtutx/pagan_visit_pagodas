@@ -197,7 +197,11 @@ class _PostDetailPageState extends State<PostDetailPage> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) =>
-            PostMediaGalleryPage(media: _galleryMedia, initialIndex: index),
+            PostMediaGalleryPage(
+              media: _galleryMedia,
+              initialIndex: index,
+              serverTripId: _tripId,
+            ),
       ),
     );
   }
@@ -445,10 +449,12 @@ class PostMediaGalleryPage extends StatefulWidget {
     super.key,
     required this.media,
     this.initialIndex = 0,
+    this.serverTripId = '',
   });
 
   final List<PostMedia> media;
   final int initialIndex;
+  final String serverTripId;
 
   @override
   State<PostMediaGalleryPage> createState() => _PostMediaGalleryPageState();
@@ -490,7 +496,12 @@ class _PostMediaGalleryPageState extends State<PostMediaGalleryPage> {
             return BrokenMediaPlaceholder(
               isVideo: false,
               onRetry: () {
-                TripMomentSync.noteBrokenUrl(item.url);
+                TripMomentSync.noteBrokenUrl(
+                  item.url,
+                  clientId: item.clientId,
+                  serverId: item.id,
+                  serverTripId: widget.serverTripId,
+                );
                 setState(() => _attempt += 1);
               },
             );
@@ -504,11 +515,21 @@ class _PostMediaGalleryPageState extends State<PostMediaGalleryPage> {
                 image: image,
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) {
-                  TripMomentSync.noteBrokenUrl(item.url);
+                  TripMomentSync.noteBrokenUrl(
+                  item.url,
+                  clientId: item.clientId,
+                  serverId: item.id,
+                  serverTripId: widget.serverTripId,
+                );
                   return BrokenMediaPlaceholder(
                     isVideo: false,
                     onRetry: () {
-                      TripMomentSync.noteBrokenUrl(item.url);
+                      TripMomentSync.noteBrokenUrl(
+                  item.url,
+                  clientId: item.clientId,
+                  serverId: item.id,
+                  serverTripId: widget.serverTripId,
+                );
                       ProfilePhoto.evict(item.url);
                       setState(() => _attempt += 1);
                     },

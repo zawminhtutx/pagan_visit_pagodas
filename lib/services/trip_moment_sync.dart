@@ -124,7 +124,15 @@ class TripMomentSync {
   }
 
   static final Map<String, bool> _deadUrlCache = {};
-  static final Set<String> _brokenUrlNotes = {};
+  static final Map<String, DateTime> _brokenUrlNotes = {};
+
+  /// Pure, for tests: a broken-URL note may retry after a short
+  /// cooldown. The old once-per-session set meant one failed heal
+  /// attempt (wrong account bucket, transient network, not yet
+  /// logged in) blocked repair until app restart, and the Retry
+  /// button did nothing.
+  static bool shouldNoteBroken(DateTime? last, DateTime now) =>
+      last == null || now.difference(last) > const Duration(seconds: 30);
 
   /// True only when [url] definitively answers 404/410 (HEAD, with
   /// a ranged-GET fallback for hosts that reject HEAD). Offline,
@@ -221,29 +229,46 @@ class TripMomentSync {
     ]);
   }
 
-  /// A surface just failed to load [url] (image/video error). If it
-  /// is one of this device's synced moments with a local file,
-  /// re-queue and re-upload it now instead of leaving a broken
-  /// tile. Fire-and-forget, once per URL per session.
-  static void noteBrokenUrl(String url) {
-    if (!url.startsWith('http') || !_brokenUrlNotes.add(url)) return;
+  /// A surface just failed to load [url] (image/video error), or
+  /// the backend flagged it needsRepair. If it is one of this
+  /// device's moments with a local file, re-upload it now instead
+  /// of leaving a broken tile. Matching is by clientId/serverId/
+  /// dead URL/file name (exact-URL-only matching missed logs whose
+  /// recorded remoteUrl differed by host/route), and when the log
+  /// is not in the current account store (account switch) the
+  /// local file is uploaded directly for [serverTripId].
+  /// Fire-and-forget, with a short cooldown so Retry works.
+  static void noteBrokenUrl(
+    String url, {
+    String clientId = '',
+    String serverId = '',
+    String serverTripId = '',
+  }) {
+    if (!url.startsWith('http')) return;
+    final key = clientId.isNotEmpty ? clientId : url;
+    if (!shouldNoteBroken(_brokenUrlNotes[key], DateTime.now())) return;
+    _brokenUrlNotes[key] = DateTime.now();
     unawaited(() async {
+      var healed = false;
       try {
         if (!ApiClient.instance.isLoggedIn) return;
         if (!await isServerFileDead(url, force: true)) return;
+        bool matches(TripMedia item) =>
+            item.relativePath.isNotEmpty &&
+            ((clientId.isNotEmpty && item.id == clientId) ||
+                (serverId.isNotEmpty && item.serverId == serverId) ||
+                item.remoteUrl == url ||
+                _sameFileName(item.remoteUrl, url));
         final app = await JourneyStore.loadApp();
         for (final entry in app.cities.entries) {
           for (final log in entry.value.tripLogs) {
-            if (log.serverTripId.isEmpty) continue;
-            final hit = log.media.any(
-              (item) =>
-                  item.remoteUrl == url && item.relativePath.isNotEmpty,
-            );
-            if (!hit) continue;
+            final tripId =
+                log.serverTripId.isNotEmpty ? log.serverTripId : serverTripId;
+            if (tripId.isEmpty || !log.media.any(matches)) continue;
             final store = JourneyStore(entry.key);
             final queued = await _storeMedia(store, log.id, [
               for (final item in log.media)
-                if (item.remoteUrl == url && item.relativePath.isNotEmpty)
+                if (matches(item))
                   item.copyWith(
                     syncPending: true,
                     syncAttempts: 0,
@@ -253,16 +278,67 @@ class TripMomentSync {
                 else
                   item,
             ]);
-            await syncTrip(queued, store, force: true);
+            await syncTrip(
+              queued.copyWith(serverTripId: tripId),
+              store,
+              force: true,
+            );
+            healed = true;
             LocalMediaIndex.invalidate();
             return;
           }
         }
+        // No log in the current account store: upload the matched
+        // local file (any account/guest/legacy bucket on this
+        // device) straight to the post's trip.
+        if (serverTripId.isEmpty) return;
+        final index = await LocalMediaIndex.load(force: true);
+        for (final local in index.all) {
+          final hit =
+              (clientId.isNotEmpty && local.clientId == clientId) ||
+              (serverId.isNotEmpty && local.serverId == serverId) ||
+              local.remoteUrl == url ||
+              _sameFileName(local.remoteUrl, url);
+          if (!hit) continue;
+          final path = local.fileUrl.startsWith('file:')
+              ? local.fileUrl.substring(5)
+              : local.fileUrl;
+          await ApiClient.instance.uploadTripMoment(
+            serverTripId: serverTripId,
+            moment: TripMedia(
+              id: local.clientId,
+              kind: local.isVideo
+                  ? TripMediaKind.video
+                  : TripMediaKind.photo,
+              relativePath: path,
+              capturedAt: local.capturedAt ?? DateTime.now(),
+              latitude: local.latitude,
+              longitude: local.longitude,
+              remoteUrl: url,
+              serverId: local.serverId,
+              syncPending: true,
+              syncError: serverFileMissing,
+            ),
+            filePath: path,
+          );
+          healed = true;
+          _deadUrlCache.remove(url);
+          LocalMediaIndex.invalidate();
+          return;
+        }
       } catch (_) {
-        // Best effort: the placeholder/retry UI remains, and the
-        // periodic repair scan will try again.
+        // Best effort: placeholder/retry remains, cooldown expires.
+      } finally {
+        if (!healed) _brokenUrlNotes.remove(key);
       }
     }());
+  }
+
+  static bool _sameFileName(String a, String b) {
+    String name(String url) =>
+        Uri.tryParse(url)?.pathSegments.lastOrNull ?? '';
+    final na = name(a);
+    return na.isNotEmpty && na.contains('-') && na == name(b);
   }
 
   /// Merges server moments into the local list. Matching is by

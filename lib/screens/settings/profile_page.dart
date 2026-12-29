@@ -529,7 +529,10 @@ class _ProfilePageState extends State<ProfilePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          height: 236,
+          // Avatar (top 112 + 152 diameter) ends at 264; keep the
+          // header box taller than that so the name below clears
+          // the circle instead of sitting against it.
+          height: 270,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -631,7 +634,7 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

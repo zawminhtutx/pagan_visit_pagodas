@@ -13,11 +13,11 @@ import 'package:bagan_pilgrimage/theme/brand.dart';
 
 /// Explore's place cards: server recommended places merged with the
 /// local catalog / custom / community places ([localPlaces]) into one
-/// card list — there is no separate plain list any more. Every
-/// BaganMap.json pagoda is part of Recommended Bagan, so Bagan catalog
-/// places carry the Recommended badge and duplicates of a recommended
-/// place collapse into a single card (keeping the catalog identity so
-/// want-to-go / visited marks keep working).
+/// card list — there is no separate plain list any more. Bagan's 53
+/// pagodas live only in Recommended Bagan, so Bagan places carry the
+/// Recommended badge and duplicates of a recommended place collapse
+/// into a single card (keeping the local identity so want-to-go /
+/// visited marks keep working).
 ///
 /// The recommended-city select box only shows before a city is
 /// chosen: once a city is selected (the app's [selectedCityId], or one
@@ -67,8 +67,8 @@ class RecommendedPlacesSection extends StatefulWidget {
   final String selectedCountryId;
 
   /// Catalog + custom + community places for the selected city,
-  /// merged into the cards (Bagan catalog pagodas become part of
-  /// Recommended Bagan).
+  /// merged into the cards (Bagan pagodas are part of Recommended
+  /// Bagan).
   final List<Pagoda> localPlaces;
   final UserJourney? journey;
   final PlaceStateFilter stateFilter;
@@ -419,7 +419,7 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
       // must not merge into / replace a recommended card either.
       if (!isExploreCardPlace(local)) continue;
       if (!_localMatchesCity(local) || !_localMatchesQuery(local)) continue;
-      // Local catalog cards follow the country scope too (BaganMap
+      // Local catalog cards follow the country scope too (Bagan
       // pagodas are Myanmar and must not appear under Thailand).
       if (!_cityInSelectedCountry(local.cityId)) continue;
       // A local copy of a recommended place merges into its card,

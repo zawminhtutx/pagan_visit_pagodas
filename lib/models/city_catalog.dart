@@ -20,13 +20,6 @@ class CityCatalog {
         ? Map<String, dynamic>.from(json['payload'] as Map)
         : json;
     final details = <String, String>{};
-    for (final raw in payload['Tbl_BaganMapInfoDetailData'] as List? ?? const []) {
-      if (raw is! Map) continue;
-      final row = Map<String, dynamic>.from(raw);
-      final placeId = row['Id']?.toString();
-      if (placeId == null || placeId.isEmpty) continue;
-      details[placeId] = row['Description']?.toString() ?? '';
-    }
     for (final raw in payload['details'] as List? ?? const []) {
       if (raw is! Map) continue;
       final row = Map<String, dynamic>.from(raw);
@@ -34,14 +27,8 @@ class CityCatalog {
       if (placeId == null || placeId.isEmpty) continue;
       details[placeId] = (row['description'] ?? row['Description'])?.toString() ?? '';
     }
-    final placeRows =
-        payload['places'] as List? ??
-        payload['Tbl_BaganMapInfoData'] as List? ??
-        const [];
-    final routeRows =
-        payload['routes'] as List? ??
-        payload['Tbl_TravelRouteListData'] as List? ??
-        const [];
+    final placeRows = payload['places'] as List? ?? const [];
+    final routeRows = payload['routes'] as List? ?? const [];
     return CityCatalog(
       city: TripCity(
         id: id,
@@ -58,7 +45,7 @@ class CityCatalog {
             Pagoda.fromCatalog(
               Map<String, dynamic>.from(raw),
               cityId: id,
-              description: details[(raw['id'] ?? raw['Id'])?.toString()],
+              description: details[raw['id']?.toString()],
             ),
       ],
       routes: [

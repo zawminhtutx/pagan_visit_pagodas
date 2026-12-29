@@ -9,7 +9,6 @@ import 'package:bagan_pilgrimage/screens/routes/create_custom_route_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/route_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/transit_routes_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/ybs_routes_page.dart';
-import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/start_trip_section.dart';
@@ -22,28 +21,12 @@ class RoutesPage extends StatefulWidget {
   State<RoutesPage> createState() => _RoutesPageState();
 }
 
-/// Own shared trip posts shown on the Trips screen (newest first).
-/// Place reviews are not trips and other users' posts are never deletable
-/// from here.
-List<TravelPost> ownSharedTripPosts(
-  List<TravelPost> posts, {
-  required String userId,
-  String name = '',
-}) {
-  final own = [
-    for (final post in posts)
-      if (!post.isPlaceReview && post.ownedBy(userId, name: name)) post,
-  ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-  return own;
-}
-
 class _RoutesPageState extends State<RoutesPage> {
   // Browsing store: catalog/recommended routes and saved/custom
   // routes for the selected city. It never decides where the user
   // is — current-location features below use GPS instead.
   final _store = JourneyStore();
   late Future<UserJourney> _journey = _store.load();
-  late Future<List<TravelPost>> _sharedPosts = _loadSharedPosts();
 
   /// Current GPS fix (or the last known one). On the Trips screen the
   /// user's current location is authoritative, whichever city is
@@ -73,56 +56,9 @@ class _RoutesPageState extends State<RoutesPage> {
     setState(() => _current = point);
   }
 
-  Future<List<TravelPost>> _loadSharedPosts() async {
-    final app = await JourneyStore.loadApp();
-    return ownSharedTripPosts(
-      app.posts,
-      userId: AppSettings.instance.authUserId,
-      name: AppSettings.instance.authName,
-    );
-  }
-
   void _refresh() => setState(() {
     _journey = _store.load();
-    _sharedPosts = _loadSharedPosts();
   });
-
-  /// Delete an own shared trip post: confirm first, then remove it from
-  /// the server (feed) and from local storage, including any saved-route
-  /// copy of it on this screen.
-  Future<void> _deleteSharedPost(
-    UserJourney journey,
-    TravelPost post,
-  ) async {
-    final ok = await confirmAction(
-      context,
-      title: context.l10n.deletePostTitle,
-      message: post.title,
-    );
-    if (!ok) return;
-    try {
-      await SocialService.instance.deletePost(post);
-      final ids = {post.id, post.engagementId, post.serverTripId ?? ''}
-        ..removeWhere((id) => id.isEmpty);
-      for (final route in journey.customRoutes) {
-        if (ids.contains(route['sourcePostId']?.toString())) {
-          await _store.removeCustomRoute(journey, route['id'].toString());
-        }
-      }
-      if (!mounted) return;
-      _refresh();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('ဖျက်ပြီးပါပြီ။')));
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
-        ),
-      );
-    }
-  }
 
   /// Delete a saved/custom (incl. shared-from-others) route from the
   /// Trips screen after confirmation.
@@ -330,42 +266,6 @@ class _RoutesPageState extends State<RoutesPage> {
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),
-          FutureBuilder<List<TravelPost>>(
-            future: _sharedPosts,
-            builder: (context, sharedSnapshot) {
-              final shared = sharedSnapshot.data ?? const <TravelPost>[];
-              if (shared.isEmpty) return const SizedBox.shrink();
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'မျှဝေထားသော ခရီးစဉ်',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 12),
-                  for (final post in shared)
-                    Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      child: ListTile(
-                        leading: const Icon(Icons.share_outlined),
-                        title: Text(post.title),
-                        subtitle: Text(
-                          post.routeName.isEmpty
-                              ? post.visibility.label
-                              : '${post.routeName}  •  ${post.visibility.label}',
-                        ),
-                        trailing: IconButton(
-                          tooltip: 'ဖျက်ရန်',
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => _deleteSharedPost(journey, post),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 12),
-                ],
-              );
-            },
-          ),
           Row(
             children: [
               Expanded(

@@ -583,17 +583,8 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               Positioned(
                 right: 12,
-                top: 128,
-                child: FilledButton.tonalIcon(
-                  onPressed: _busy ? null : _pickCover,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: const Icon(Icons.camera_alt, size: 16),
-                  label: Text(cover == null ? 'Cover ထည့်မည်' : 'Cover ပြင်မည်'),
-                ),
+                top: 138,
+                child: _camButton(onTap: _pickCover),
               ),
               Positioned(
                 left: 16,
@@ -715,32 +706,6 @@ class _ProfilePageState extends State<ProfilePage> {
                         foregroundColor: Colors.black,
                       ),
                       child: const Text('ပရိုဖိုင် ပြင်မည်'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              // Both photos editable, with labelled buttons — the
-              // profile photo used to hide behind a small camera
-              // badge while the cover had a big tap target + button.
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _busy ? null : _pickAvatar,
-                      icon: const Icon(
-                        Icons.account_circle_outlined,
-                        size: 18,
-                      ),
-                      label: const Text('Edit profile photo'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _busy ? null : _pickCover,
-                      icon: const Icon(Icons.panorama_outlined, size: 18),
-                      label: const Text('Edit cover photo'),
                     ),
                   ),
                 ],

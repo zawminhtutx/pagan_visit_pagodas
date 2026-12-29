@@ -16,6 +16,8 @@ class AppSettings extends ChangeNotifier {
   static const _autoPauseKey = 'auto_pause';
   static const _keepAwakeKey = 'keep_awake';
   static const _voiceGuidanceKey = 'voice_guidance_enabled';
+  static const _blogTemplateKey = 'trip_blog_template';
+  static const _blogMusicKey = 'trip_blog_music';
   static const _apiUrlKey = 'api_base_url';
   static const _tokenKey = 'auth_token';
   static const _emailKey = 'auth_email';
@@ -223,6 +225,23 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> setVoiceGuidanceEnabled(bool value) async {
     await _prefs?.setBool(_voiceGuidanceKey, value);
+    notifyListeners();
+  }
+
+  /// Trip-blog presentation choices (template / music track ids,
+  /// see trip_blog_style.dart). Free defaults; premium ids are only
+  /// stored after the upsell, never applied silently.
+  String get blogTemplateId => _prefs?.getString(_blogTemplateKey) ?? '';
+
+  String get blogMusicId => _prefs?.getString(_blogMusicKey) ?? '';
+
+  Future<void> setBlogTemplateId(String id) async {
+    await _prefs?.setString(_blogTemplateKey, id);
+    notifyListeners();
+  }
+
+  Future<void> setBlogMusicId(String id) async {
+    await _prefs?.setString(_blogMusicKey, id);
     notifyListeners();
   }
 

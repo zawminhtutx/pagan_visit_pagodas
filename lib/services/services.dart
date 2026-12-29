@@ -35,3 +35,4 @@ export 'local_db.dart';
 export 'transit_cache.dart';
 export 'trip_voice_guidance.dart';
 export 'premium_service.dart';
+export 'trip_blog_style.dart';

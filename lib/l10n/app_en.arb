@@ -179,6 +179,8 @@
   "autoPauseSubtitle": "Automatically pauses the trip when you stop.",
   "keepAwakeTitle": "Keep screen on",
   "keepAwakeSubtitle": "Prevent the screen from turning off while travelling.",
+  "voiceGuidanceTitle": "Voice guidance",
+  "voiceGuidanceSubtitle": "Announces every 1 km and route turns by voice. Works offline.",
   "lastTransport": "Last selected transport",
   "syncOffline": "Offline. You can keep using the app on your phone.",
   "syncOnlineHint": "Online. Posts will be uploaded/downloaded automatically.",

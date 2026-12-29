@@ -671,6 +671,18 @@ Share places around the city — pagodas, restaurants, viewpoints, playgrounds a
   /// **'Prevent the screen from turning off while travelling.'**
   String get keepAwakeSubtitle;
 
+  /// No description provided for @{voiceGuidanceTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice guidance'**
+  String get voiceGuidanceTitle;
+
+  /// No description provided for @{voiceGuidanceSubtitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Announces every 1 km and route turns by voice. Works offline.'**
+  String get voiceGuidanceSubtitle;
+
   /// No description provided for @{lastTransport}.
   ///
   /// In en, this message translates to:

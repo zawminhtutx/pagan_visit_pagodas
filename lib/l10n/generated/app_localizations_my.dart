@@ -319,6 +319,13 @@ class AppLocalizationsMy extends AppLocalizations {
   String get keepAwakeSubtitle => 'ခရီးသွားနေစဉ် စခရင် ပိတ်မသွားစေရန်။';
 
   @override
+  String get voiceGuidanceTitle => 'အသံလမ်းညွှန်';
+
+  @override
+  String get voiceGuidanceSubtitle =>
+      '၁ ကီလိုမီတာ ပြည့်တိုင်းနှင့် အကွေ့ရောက်ရင် အသံနှင့် ပြောမည်။ Offline ရသည်။';
+
+  @override
   String get lastTransport => 'နောက်ဆုံးရွေးထားသော ယာဉ်';
 
   @override

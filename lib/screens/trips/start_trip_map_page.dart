@@ -559,6 +559,66 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
             ],
           ),
         ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: Brand.cream,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                AppSettings.instance.voiceGuidanceEnabled
+                    ? Icons.volume_up_rounded
+                    : Icons.volume_off_rounded,
+                color: Brand.terracotta,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.voiceGuidanceTitle,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: const Color(0xFF3E2A20),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      l10n.voiceGuidanceSubtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: const Color(0xFF6B4A3A),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: AppSettings.instance.voiceGuidanceEnabled,
+                onChanged: _starting
+                    ? null
+                    : (value) async {
+                        await AppSettings.instance
+                            .setVoiceGuidanceEnabled(value);
+                        if (mounted) setState(() {});
+                      },
+                thumbColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? Brand.cream
+                      : null,
+                ),
+                trackColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? Brand.terracotta
+                      : null,
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }

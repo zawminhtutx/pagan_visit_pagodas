@@ -23,6 +23,30 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, videoChannelName)
             .setMethodCallHandler { call, result ->
+                if (call.method == "encodeFrames") {
+                    val framesDir = call.argument<String>("framesDir").orEmpty()
+                    val output = call.argument<String>("output").orEmpty()
+                    val fps = call.argument<Number>("fps")?.toInt() ?: 12
+                    val width = call.argument<Number>("width")?.toInt() ?: 720
+                    val height = call.argument<Number>("height")?.toInt() ?: 1280
+                    if (framesDir.isEmpty() || output.isEmpty()) {
+                        result.error("bad_args", "Missing encode paths", null)
+                        return@setMethodCallHandler
+                    }
+                    // Encoding paces frames in real time; keep it off
+                    // the UI thread.
+                    Thread {
+                        try {
+                            RecapVideoEncoder.encode(framesDir, output, fps, width, height)
+                            runOnUiThread { result.success(output) }
+                        } catch (error: Exception) {
+                            runOnUiThread {
+                                result.error("encode_failed", error.message, null)
+                            }
+                        }
+                    }.start()
+                    return@setMethodCallHandler
+                }
                 if (call.method != "trim") {
                     result.notImplemented()
                     return@setMethodCallHandler

@@ -97,6 +97,8 @@
   "autoPauseSubtitle": "ရပ်နေရင် ခရီးစဉ်ကို အလိုအလျောက် ခဏရပ်သည်။",
   "keepAwakeTitle": "မျက်နှာပြင် လင်းထားမည်",
   "keepAwakeSubtitle": "ခရီးသွားနေစဉ် စခရင် ပိတ်မသွားစေရန်။",
+  "voiceGuidanceTitle": "အသံလမ်းညွှန်",
+  "voiceGuidanceSubtitle": "၁ ကီလိုမီတာ ပြည့်တိုင်းနှင့် အကွေ့ရောက်ရင် အသံနှင့် ပြောမည်။ Offline ရသည်။",
   "lastTransport": "နောက်ဆုံးရွေးထားသော ယာဉ်",
   "syncOffline": "Offline ဖြစ်နေသည်။ ဖုန်းထဲတွင် ဆက်သုံးနိုင်သည်။",
   "syncOnlineHint": "Internet ရှိသည်။ ပို့စ်များကို အလိုအလျောက် တင်/ဆွဲယူမည်။",

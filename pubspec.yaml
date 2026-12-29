@@ -17,7 +17,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 # versionName+versionCode — bump the +number each release so Android updates in place.
-version: 1.6.49+57
+version: 1.6.50+58
 
 environment:
   sdk: ^3.12.0-295.0.dev
@@ -72,6 +72,11 @@ dependencies:
   # (POST /me/device-tokens). See docs/push-notifications-setup.md.
   firebase_core: ^4.15.1
   firebase_messaging: ^16.7.0
+  # On-device text-to-speech for offline trip voice guidance
+  # (every 1 km + planned-route turns). No network is used; the
+  # phone's installed Burmese/English voice speaks. See
+  # lib/services/trip_voice_guidance.dart.
+  flutter_tts: ^4.2.0
 
 dev_dependencies:
   flutter_test:

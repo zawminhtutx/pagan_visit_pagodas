@@ -305,7 +305,7 @@
   "finishTripConfirmMessage": "The end time and place will be saved and the trip added to your history.",
   "cancelTrip": "Cancel Trip",
   "cancelTripConfirmTitle": "Cancel this trip?",
-  "cancelTripConfirmMessage": "The trip will stop now and stay in your history as cancelled. You can delete it there.",
+  "cancelTripConfirmMessage": "The trip will stop now and be deleted. It will not be saved as private or public, and will not appear on your timeline.",
   "tripFinished": "Trip finished",
   "tripCancelled": "Trip cancelled",
   "tripCancelledLabel": "Cancelled",

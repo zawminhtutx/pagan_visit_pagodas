@@ -340,7 +340,11 @@ class SocialService {
     final extras = <TravelPost>[];
     for (final journey in app.cities.values) {
       for (final log in journey.tripLogs) {
-        if (log.isOpen || log.track.length < 2) continue;
+        // Cancelled trips are deleted, never saved private/public
+        // or shown on the timeline as a replay extra.
+        if (log.isOpen || log.isCancelled || log.track.length < 2) {
+          continue;
+        }
         if (seen.contains(log.id)) continue;
         if (log.serverTripId.isNotEmpty &&
             clipTripIds.contains(log.serverTripId)) {

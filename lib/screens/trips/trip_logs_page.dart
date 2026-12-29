@@ -140,9 +140,13 @@ class _TripLogsPageState extends State<TripLogsPage> {
       }
       final app = snapshot.data!;
       final journey = app.journeyFor(_store.cityId);
+      // Cancelled trips are deleted, not history: hide the hidden
+      // pending-delete tombstone and any legacy cancelled record.
       final logs = [
         for (final log in journey.tripLogs.reversed)
-          if (widget.routeId == null || log.routeId == widget.routeId) log,
+          if (!log.isCancelled &&
+              (widget.routeId == null || log.routeId == widget.routeId))
+            log,
       ];
       return Scaffold(
         appBar: AppBar(

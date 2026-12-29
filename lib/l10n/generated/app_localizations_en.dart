@@ -584,7 +584,7 @@ Start a trip and finish it to share your journey.';
   String get cancelTripConfirmTitle => 'Cancel this trip?';
 
   @override
-  String get cancelTripConfirmMessage => 'The trip will stop now and stay in your history as cancelled. You can delete it there.';
+  String get cancelTripConfirmMessage => 'The trip will stop now and be deleted. It will not be saved as private or public, and will not appear on your timeline.';
 
   @override
   String get tripFinished => 'Trip finished';

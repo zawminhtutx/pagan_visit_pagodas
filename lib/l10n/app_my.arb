@@ -175,7 +175,7 @@
   "finishTripConfirmMessage": "ပြီးဆုံးချိန်နှင့် နေရာကို သိမ်းပြီး ခရီးမှတ်တမ်းထဲ ထည့်မည်။",
   "cancelTrip": "Cancel Trip",
   "cancelTripConfirmTitle": "ခရီး ပယ်ဖျက်မည်လား",
-  "cancelTripConfirmMessage": "ခရီးကို ယခု ရပ်ပြီး ပယ်ဖျက်ထားအဖြစ် မှတ်တမ်းထဲ ထားမည်။ နောက်မှ ဖျက်နိုင်ပါသည်။",
+  "cancelTripConfirmMessage": "ခရီးကို ယခု ရပ်ပြီး ဖျက်ပစ်မည်။ Private/Public အဖြစ် မသိမ်းပါ၊ timeline မှာလည်း မပေါ်ပါ။",
   "tripFinished": "ခရီး ပြီးဆုံးပါပြီ",
   "tripCancelled": "ခရီး ပယ်ဖျက်ပြီးပါပြီ",
   "tripCancelledLabel": "ပယ်ဖျက်ထားသည်",

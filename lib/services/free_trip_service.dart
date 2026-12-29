@@ -23,15 +23,21 @@ import 'package:bagan_pilgrimage/services/trip_moment_sync.dart';
 /// ends only when the user taps finish (or cancels); auto-pause may pause
 /// the moving clock while still, but never ends the trip.
 ///
-/// Backend sync is local-first: starting/finishing/cancelling always
-/// succeeds locally first, then syncs when logged in via
-/// POST /api/v1/trips/start, POST /api/v1/trips/:id/finish,
-/// POST /api/v1/trips/:id/cancel and GET /api/v1/me/trips/active
-/// (see [ApiClient.startTripFromHere] and friends). A failed sync leaves
-/// the log in a pending [TripSyncState]; [retryPending] (called from
-/// JourneySync and the trips screen) retries it, and a finish/cancel
-/// whose start never synced sends start-then-finish/cancel, using the
-/// local trip id as the idempotent `clientId`.
+/// Backend sync is local-first: starting/finishing always succeeds
+/// locally first, then syncs when logged in via
+/// POST /api/v1/trips/start, POST /api/v1/trips/:id/finish and
+/// GET /api/v1/me/trips/active (see [ApiClient.startTripFromHere] and
+/// friends). A failed sync leaves the log in a pending
+/// [TripSyncState]; [retryPending] (called from JourneySync and the
+/// trips screen) retries it, and a finish whose start never synced
+/// sends start-then-finish, using the local trip id as the idempotent
+/// `clientId`.
+///
+/// Cancelling is different: a cancelled trip is deleted, never saved
+/// as a private/public post or timeline entry. When the server may
+/// already hold the trip, a hidden pending-cancel tombstone queues a
+/// server DELETE and is purged locally once that lands; a trip that
+/// never reached the server is purged locally at once.
 class FreeTripService {
   FreeTripService._();
 
@@ -240,8 +246,27 @@ class FreeTripService {
     return next;
   }
 
-  /// Cancels the ongoing trip. The cancelled record stays in history
-  /// (and can be deleted there) so a queued server cancel can retry.
+  /// Whether cancelling [log] must queue a server DELETE before the
+  /// local record can be purged: the server already holds the trip,
+  /// or a start sync may have reached it (pending start / a previous
+  /// pending cancel / synced without a stored id). A purely local
+  /// trip (guest, or started logged out and never synced) needs no
+  /// server round-trip and is deleted locally at once. Pure, for
+  /// tests.
+  static bool cancelMustQueueServerDelete(TripLog log) =>
+      log.isFromHere &&
+      (log.serverTripId.isNotEmpty ||
+          log.syncState == TripSyncState.pendingStart ||
+          log.syncState == TripSyncState.pendingCancel ||
+          log.syncState == TripSyncState.synced);
+
+  /// Cancels the ongoing trip and deletes it: a cancelled trip is
+  /// never auto-saved to private, public or the timeline. Callers
+  /// confirm with the user first. When the server may hold the trip,
+  /// a hidden pending-cancel tombstone (filtered out of history,
+  /// feed and timeline) queues the server DELETE and is purged once
+  /// it lands, retrying via [retryPending] while offline/logged out;
+  /// otherwise the local record and its media are removed now.
   static Future<TripLog> cancelHere({
     required TripLog log,
     required JourneyStore store,
@@ -255,18 +280,37 @@ class FreeTripService {
     final cancelled = tracker.log?.id == log.id
         ? await tracker.cancel() ?? TripEngine.cancel(latest, DateTime.now())
         : TripEngine.cancel(latest, DateTime.now());
-    if (tracker.log?.id != log.id) await tracker.discard();
-    // A cancelled trip never posts publicly: force it private
-    // locally, and the server cancel does the same (no feed/Clips
-    // entry is ever created for a cancelled trip).
-    final next = cancelled.copyWith(
+    // The tracker copy may predate the start sync, so recover the
+    // server id / sync state from the stored copy before deciding
+    // whether a server DELETE is owed.
+    final journey = await store.load();
+    TripLog? stored;
+    for (final item in journey.tripLogs) {
+      if (item.id == log.id) stored = item;
+    }
+    final base = cancelled.copyWith(
       visibility: 'PRIVATE',
       endLatitude: latest.lastLatitude,
       endLongitude: latest.lastLongitude,
-      syncState: _terminalSyncState(cancelled, TripSyncState.pendingCancel),
+      serverTripId: cancelled.serverTripId.isNotEmpty
+          ? cancelled.serverTripId
+          : (stored?.serverTripId ?? latest.serverTripId),
+      syncState: stored?.syncState ?? cancelled.syncState,
     );
+    // No post/cache entry for this trip may survive the cancel.
+    await JourneyStore.deletePost(base.id);
+    if (base.serverTripId.isNotEmpty) {
+      await JourneyStore.deletePost(base.serverTripId);
+    }
+    if (!cancelMustQueueServerDelete(base)) {
+      await store.removeTripLog(base.id);
+      await tracker.discard();
+      return base;
+    }
+    final next = base.copyWith(syncState: TripSyncState.pendingCancel);
     await store.upsertTripLog(next);
-    if (next.syncState == TripSyncState.pendingCancel) {
+    await tracker.discard();
+    if (ApiClient.instance.isLoggedIn) {
       unawaited(syncCancel(next, store));
     }
     return next;
@@ -385,27 +429,45 @@ class FreeTripService {
     }
   }
 
+  /// Deletes a cancelled trip on the server, then purges the local
+  /// tombstone. Returns null once purged; while offline/logged out
+  /// the hidden tombstone stays queued for [retryPending]. Legacy
+  /// cancelled records saved as private trips take this same path,
+  /// so they are deleted rather than kept.
   static Future<TripLog?> syncCancel(TripLog log, JourneyStore store) async {
     if (!log.isFromHere || !ApiClient.instance.isLoggedIn) return log;
     try {
-      final serverId = await _ensureServerTrip(log, store);
-      // Best-effort: make it private before cancelling too (the
-      // server cancel also forces PRIVATE and never creates a
-      // feed/Clips post for a cancelled trip).
-      try {
-        await ApiClient.instance.updatePost(
-          tripId: serverId,
+      var serverId = log.serverTripId;
+      if (serverId.isEmpty) {
+        // The start sync may have reached the server with its
+        // response lost. Resolve the idempotent clientId (forced
+        // PRIVATE, so nothing can surface publicly) and delete
+        // whatever it returns; if the trip never existed server-side
+        // this creates a private shell only to delete it at once,
+        // leaving nothing saved.
+        serverId = await ApiClient.instance.startTripFromHere(
+          clientId: log.id,
+          title: log.routeName,
+          startedAt: log.startedAt,
+          startLat: log.startLatitude,
+          startLng: log.startLongitude,
+          startPlaceName: log.startPlaceName,
           visibility: 'PRIVATE',
+          mode: log.mode.apiValue,
         );
-      } catch (_) {}
-      await ApiClient.instance.cancelTripFromHere(serverId);
-      return _storeSyncResult(
-        store,
-        log.id,
-        serverTripId: serverId,
-        state: TripSyncState.synced,
-        forceState: true,
-      );
+      }
+      try {
+        await ApiClient.instance.deleteTrip(serverId);
+      } on ApiException catch (error) {
+        // Already gone server-side counts as deleted.
+        if (error.statusCode != 404) rethrow;
+      }
+      await JourneyStore.deletePost(log.id);
+      await JourneyStore.deletePost(serverId);
+      await store.removeTripLog(log.id);
+      final tracker = LiveTripTracker.instance;
+      if (tracker.log?.id == log.id) await tracker.discard();
+      return null;
     } catch (_) {
       return _storeSyncResult(
         store,
@@ -448,14 +510,19 @@ class FreeTripService {
         final store = JourneyStore(entry.key);
         for (final log in entry.value.tripLogs) {
           if (!log.isFromHere) continue;
+          // Cancelled trips are deleted, never kept: even a legacy
+          // cancelled record that already synced as a private trip
+          // goes through the server DELETE + local purge.
+          if (log.isCancelled) {
+            await syncCancel(log, store);
+            continue;
+          }
           if (log.syncState == TripSyncState.synced &&
               !log.trackSyncPending) {
             continue;
           }
           if (log.isOpen) {
             await syncStart(log, store);
-          } else if (log.isCancelled) {
-            await syncCancel(log, store);
           } else {
             // Also covers synced trips whose track upload is queued.
             await syncFinish(log, store);
@@ -487,6 +554,13 @@ class FreeTripService {
         for (final log in entry.value.tripLogs) {
           if (log.serverTripId == serverId ||
               (clientId.isNotEmpty && log.id == clientId)) {
+            if (log.isCancelled) {
+              // Cancelled here but the server DELETE has not landed
+              // yet: retry it instead of resurrecting the trip as
+              // ongoing / timeline content.
+              unawaited(syncCancel(log, JourneyStore(entry.key)));
+              return null;
+            }
             if (log.serverTripId.isEmpty) {
               return _storeSyncResult(
                 JourneyStore(entry.key),

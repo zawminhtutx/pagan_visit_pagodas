@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -40,6 +42,11 @@ class _ProfilePageState extends State<ProfilePage> {
   final _settings = AppSettings.instance;
   UserProfileData _profile = const UserProfileData.empty();
   List<TravelPost> _posts = const [];
+
+  /// Gallery items resolved local-first (owner's moment files
+  /// replace dead server URLs; local trip moments the timeline
+  /// payload did not embed are included). Null until resolved.
+  List<_GalleryItem>? _resolvedPhotos;
   List<Friendship> _friends = const [];
   List<StoryItem> _stories = const [];
   List<TripLog> _events = const [];
@@ -77,6 +84,7 @@ class _ProfilePageState extends State<ProfilePage> {
     setState(() {
       _profile = const UserProfileData.empty();
       _posts = const [];
+      _resolvedPhotos = null;
       _friends = const [];
       _stories = const [];
       _events = const [];
@@ -135,6 +143,37 @@ class _ProfilePageState extends State<ProfilePage> {
       _clips = clips;
       _loading = false;
     });
+    unawaited(_resolvePhotos(posts, stories));
+  }
+
+  Future<void> _resolvePhotos(
+    List<TravelPost> posts,
+    List<StoryItem> stories,
+  ) async {
+    try {
+      final index = await LocalMediaIndex.load();
+      final seen = <String>{};
+      final items = <_GalleryItem>[
+        for (final story in stories)
+          if (story.mediaUrl.isNotEmpty)
+            _GalleryItem(
+              url: story.mediaUrl,
+              isVideo: story.isVideo,
+              story: story,
+            ),
+      ];
+      for (final post in posts) {
+        for (final item in index.resolvePost(post)) {
+          if (item.url.isEmpty) continue;
+          final key = item.clientId.isNotEmpty
+              ? 'c:${item.clientId}'
+              : (item.id.isNotEmpty ? 'i:${item.id}' : 'u:${item.url}');
+          if (!seen.add(key)) continue;
+          items.add(_GalleryItem(url: item.url, isVideo: item.isVideo));
+        }
+      }
+      if (mounted) setState(() => _resolvedPhotos = items);
+    } catch (_) {}
   }
 
   Future<void> _saveProfile(UserProfileData next) async {
@@ -390,6 +429,8 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   List<_GalleryItem> get _photos {
+    final resolved = _resolvedPhotos;
+    if (resolved != null) return resolved;
     final items = <_GalleryItem>[
       for (final story in _stories)
         if (story.mediaUrl.isNotEmpty)

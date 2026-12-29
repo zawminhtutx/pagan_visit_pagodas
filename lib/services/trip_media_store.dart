@@ -24,7 +24,16 @@ class TripMediaStore {
   }
 
   static Future<File> resolve(String relativePath) async {
-    return File('${(await root()).path}${Platform.pathSeparator}$relativePath');
+    // Tolerate absolute / file: paths: replay enrichment from the
+    // local-media index hands over the resolved on-device path.
+    final path = relativePath.startsWith('file:')
+        ? relativePath.substring(5)
+        : relativePath;
+    if (path.startsWith(Platform.pathSeparator) ||
+        RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path)) {
+      return File(path);
+    }
+    return File('${(await root()).path}${Platform.pathSeparator}$path');
   }
 
   static Future<void> delete(String relativePath) async {

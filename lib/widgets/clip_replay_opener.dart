@@ -67,6 +67,22 @@ Future<void> openClipReplay(BuildContext context, TravelPost post) async {
     try {
       moments = await ApiClient.instance.tripMoments(tripId);
     } catch (_) {}
+    // Even without a matching local trip log, this device may hold
+    // the moment files (matched by clientId): prefer them over
+    // server URLs that may be dead, and kick repair for any that
+    // fail to load in replay.
+    try {
+      final index = await LocalMediaIndex.load();
+      moments = [
+        for (final moment in moments)
+          if (index.matchMoment(moment) case final local?)
+            moment.copyWith(
+              relativePath: local.fileUrl.substring(5),
+            )
+          else
+            moment,
+      ];
+    } catch (_) {}
   }
   if (!context.mounted) return;
   Navigator.of(context).pop(); // loading dialog

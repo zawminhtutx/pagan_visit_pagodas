@@ -49,6 +49,10 @@ class PostMedia {
     required this.url,
     this.id = '',
     this.isVideo = false,
+    this.clientId = '',
+    this.latitude,
+    this.longitude,
+    this.capturedAt,
   });
 
   factory PostMedia.fromJson(Map<String, dynamic> json) => PostMedia(
@@ -63,17 +67,70 @@ class PostMedia {
         json['isVideo'] == true ||
         (json['type'] ?? json['kind'])?.toString().toLowerCase() ==
             'video',
+    // Moment identity + capture location. These used to be dropped,
+    // so the app could not match a server media row back to the
+    // local moment file (clientId) or pin it on the route map
+    // (lat/lng) — when the server file was lost (pre-R2 uploads on
+    // Render's ephemeral disk, now 404) the photo/video simply
+    // vanished from card, detail, map and profile even though the
+    // owner still had the file on the phone.
+    clientId: json['clientId']?.toString() ?? '',
+    latitude: (json['lat'] as num? ?? json['latitude'] as num?)?.toDouble(),
+    longitude: (json['lng'] as num? ?? json['longitude'] as num?)?.toDouble(),
+    capturedAt: DateTime.tryParse(
+      (json['capturedAt'] ?? json['createdAt'] ?? '').toString(),
+    )?.toLocal(),
   );
 
+  /// Server row id (falls back to clientId on older payloads).
   final String id;
   final String url;
   final bool isVideo;
+
+  /// Local moment id the owner uploaded with; '' for plain post
+  /// media. Matches [TripMedia.id] on the owner's device.
+  final String clientId;
+  final double? latitude;
+  final double? longitude;
+  final DateTime? capturedAt;
+
+  bool get hasLocation =>
+      latitude != null &&
+      longitude != null &&
+      latitude!.abs() > 0.0001 &&
+      longitude!.abs() > 0.0001;
+
+  /// True when [url] is the owner's on-device file, preferred over
+  /// the server copy so a dead server file never hides the moment.
+  bool get isLocalFile => url.startsWith('file:');
+
+  PostMedia copyWith({
+    String? url,
+    bool? isVideo,
+    String? clientId,
+    double? latitude,
+    double? longitude,
+    DateTime? capturedAt,
+  }) => PostMedia(
+    id: id,
+    url: url ?? this.url,
+    isVideo: isVideo ?? this.isVideo,
+    clientId: clientId ?? this.clientId,
+    latitude: latitude ?? this.latitude,
+    longitude: longitude ?? this.longitude,
+    capturedAt: capturedAt ?? this.capturedAt,
+  );
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'url': url,
     'isVideo': isVideo,
     'type': isVideo ? 'VIDEO' : 'IMAGE',
+    if (clientId.isNotEmpty) 'clientId': clientId,
+    if (latitude != null) 'lat': latitude,
+    if (longitude != null) 'lng': longitude,
+    if (capturedAt != null)
+      'capturedAt': capturedAt!.toUtc().toIso8601String(),
   };
 }
 

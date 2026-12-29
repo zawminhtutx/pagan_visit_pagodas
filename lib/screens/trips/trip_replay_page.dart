@@ -843,7 +843,10 @@ class _MomentPhoto extends StatelessWidget {
       return Image.network(
         moment.remoteUrl,
         fit: fit,
-        errorBuilder: (_, _, _) => const _MomentPlaceholder(isVideo: false),
+        errorBuilder: (_, _, _) {
+          TripMomentSync.noteBrokenUrl(moment.remoteUrl);
+          return const _MomentPlaceholder(isVideo: false);
+        },
       );
     }
     return const _MomentPlaceholder(isVideo: false);
@@ -902,6 +905,9 @@ class _MomentVideoState extends State<_MomentVideo> {
       setState(() => _ready = true);
       if (widget.playing) await controller.play();
     } catch (_) {
+      // Dead server file: queue the owner's re-upload repair; the
+      // placeholder below keeps the moment visible meanwhile.
+      TripMomentSync.noteBrokenUrl(widget.moment.remoteUrl);
       if (mounted) setState(() => _failed = true);
     }
   }
@@ -963,10 +969,22 @@ class _MomentPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Icon(
-        isVideo ? Icons.videocam_off_outlined : Icons.image_not_supported_outlined,
-        color: Colors.white54,
-        size: 64,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isVideo
+                ? Icons.videocam_off_outlined
+                : Icons.image_not_supported_outlined,
+            color: Colors.white54,
+            size: 64,
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'ပုံ/ဗီဒီယို ဖွင့်မရသေးပါ',
+            style: TextStyle(color: Colors.white70),
+          ),
+        ],
       ),
     );
   }

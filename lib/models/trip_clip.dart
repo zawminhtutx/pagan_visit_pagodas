@@ -111,7 +111,9 @@ TripLog replayLogFromClip(
     media = [
       for (var i = 0; i < items.length; i++)
         TripMedia(
-          id: items[i].id.isNotEmpty ? items[i].id : 'clip-media-$i',
+          id: items[i].clientId.isNotEmpty
+              ? items[i].clientId
+              : (items[i].id.isNotEmpty ? items[i].id : 'clip-media-$i'),
           kind: items[i].isVideo ? TripMediaKind.video : TripMediaKind.photo,
           relativePath: '',
           capturedAt: atFraction(
@@ -119,6 +121,8 @@ TripLog replayLogFromClip(
           ),
           remoteUrl: items[i].url,
           serverId: items[i].id,
+          latitude: items[i].latitude,
+          longitude: items[i].longitude,
           syncPending: false,
         ),
     ];
@@ -164,29 +168,61 @@ List<PostMedia> postMediaWithMoments(
   List<PostMedia> postMedia,
   List<TripMedia> moments,
 ) {
-  final seenIds = <String>{};
-  final seenUrls = <String>{};
-  final merged = <PostMedia>[];
-  void add(PostMedia item) {
-    if (item.url.isEmpty) return;
-    if (item.id.isNotEmpty && !seenIds.add(item.id)) return;
-    if (!seenUrls.add(item.url)) return;
-    merged.add(item);
-  }
-
-  for (final item in postMedia) {
-    add(item);
-  }
   final ordered = [...moments]
     ..sort((a, b) => a.capturedAt.compareTo(b.capturedAt));
-  for (final moment in ordered) {
-    add(
-      PostMedia(
-        id: moment.serverId.isNotEmpty ? moment.serverId : moment.id,
-        url: moment.remoteUrl,
-        isVideo: moment.isVideo,
-      ),
-    );
+  final momentItems = [
+    for (final moment in ordered)
+      if (moment.remoteUrl.isNotEmpty)
+        PostMedia(
+          id: moment.serverId.isNotEmpty ? moment.serverId : moment.id,
+          url: moment.remoteUrl,
+          isVideo: moment.isVideo,
+          clientId: moment.id,
+          latitude: moment.latitude,
+          longitude: moment.longitude,
+          capturedAt: moment.capturedAt,
+        ),
+  ];
+  bool sameMoment(PostMedia a, PostMedia b) =>
+      (a.id.isNotEmpty && a.id == b.id) ||
+      (a.clientId.isNotEmpty &&
+          (a.clientId == b.clientId || a.clientId == b.id)) ||
+      (b.clientId.isNotEmpty && b.clientId == a.id) ||
+      a.url == b.url;
+
+  final merged = <PostMedia>[];
+  // Post-only media first (existing gallery order), but when a
+  // moment is the same item, the moment's copy wins in place: the
+  // post payload carries the server URL, which may be dead (lost
+  // pre-R2 file), while the owner's moment carries the local file.
+  // The old dedupe kept the dead URL and dropped the local copy.
+  for (final item in postMedia) {
+    if (item.url.isEmpty) continue;
+    PostMedia? match;
+    for (final momentItem in momentItems) {
+      if (sameMoment(item, momentItem)) {
+        match = momentItem;
+        break;
+      }
+    }
+    if (match == null) {
+      if (!merged.any((existing) => sameMoment(existing, item))) {
+        merged.add(item);
+      }
+    } else if (!merged.any((existing) => sameMoment(existing, match!))) {
+      merged.add(
+        match.copyWith(
+          latitude: match.latitude ?? item.latitude,
+          longitude: match.longitude ?? item.longitude,
+          capturedAt: match.capturedAt ?? item.capturedAt,
+        ),
+      );
+    }
+  }
+  for (final momentItem in momentItems) {
+    if (!merged.any((existing) => sameMoment(existing, momentItem))) {
+      merged.add(momentItem);
+    }
   }
   return merged;
 }

@@ -33,3 +33,4 @@ export 'contact_suggestions.dart';
 export 'push_notifications.dart';
 export 'local_db.dart';
 export 'transit_cache.dart';
+export 'trip_voice_guidance.dart';

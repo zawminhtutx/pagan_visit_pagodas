@@ -16,6 +16,7 @@ import 'package:bagan_pilgrimage/services/trip_engine.dart';
 import 'package:bagan_pilgrimage/services/live_share.dart';
 import 'package:bagan_pilgrimage/services/trip_keep_alive.dart';
 import 'package:bagan_pilgrimage/services/trip_tracking_policy.dart';
+import 'package:bagan_pilgrimage/services/trip_voice_guidance.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LiveTripTracker extends ChangeNotifier {
@@ -25,6 +26,7 @@ class LiveTripTracker extends ChangeNotifier {
   static final LiveTripTracker instance = LiveTripTracker._();
 
   final _location = const LocationService();
+  final _voiceEngine = VoiceGuidanceEngine();
   JourneyStore _store = JourneyStore();
   StreamSubscription<Position>? _sub;
   Timer? _persistTimer;
@@ -203,6 +205,7 @@ class LiveTripTracker extends ChangeNotifier {
     await LiveShare.instance.stop();
     log = done;
     notifyListeners();
+    unawaited(TripVoiceGuidance.instance.stop());
     await WakelockPlus.disable();
     return done;
   }
@@ -231,6 +234,7 @@ class LiveTripTracker extends ChangeNotifier {
     await LiveShare.instance.stop();
     log = cancelled;
     notifyListeners();
+    unawaited(TripVoiceGuidance.instance.stop());
     await WakelockPlus.disable();
     return cancelled;
   }
@@ -313,6 +317,7 @@ class LiveTripTracker extends ChangeNotifier {
     cityId = null;
     currentSpeedMps = 0;
     error = null;
+    unawaited(TripVoiceGuidance.instance.stop());
     await WakelockPlus.disable();
     notifyListeners();
   }
@@ -324,7 +329,39 @@ class LiveTripTracker extends ChangeNotifier {
     _persistTimer = null;
   }
 
+  /// Registers the planned-route geometry for offline voice turn
+  /// guidance (ordered route points/stops). Free trips never call
+  /// this, so they only get the every-1-km announcements.
+  void setPlannedRoute(List<LatLng> points) {
+    _voiceEngine.setPlannedRoute(points);
+  }
+
+  /// Feeds the live distance/position into the voice engine and
+  /// speaks whatever became due. Runs in the main isolate for both
+  /// GPS paths: direct positions and keep-alive log updates, so
+  /// guidance continues while the app is backgrounded (but not
+  /// after the app process is killed).
+  void _voiceUpdate(TripLog current) {
+    if (current.status != TripStatus.tracking) return;
+    _voiceEngine.startTrip(current.id, current.distanceMeters);
+    if (!_settings.voiceGuidanceEnabled) return;
+    for (final announcement in _voiceEngine.update(
+      distanceMeters: current.distanceMeters,
+      position: current.lastPoint,
+    )) {
+      unawaited(
+        TripVoiceGuidance.instance.speakAnnouncement(
+          announcement,
+          _settings.localeCode,
+        ),
+      );
+    }
+  }
+
   Future<void> applySettings() async {
+    if (!_settings.voiceGuidanceEnabled) {
+      unawaited(TripVoiceGuidance.instance.stop());
+    }
     if (_keepAlive) {
       TripKeepAlive.send({'cmd': 'autoPause', 'value': _settings.autoPause});
     }
@@ -410,6 +447,7 @@ class LiveTripTracker extends ChangeNotifier {
     final statusChanged = next.status != current.status;
     log = next;
     if (next.status == TripStatus.paused) currentSpeedMps = 0;
+    _voiceUpdate(next);
     notifyListeners();
     _pushLive(next.lastPoint);
     if (statusChanged) {
@@ -442,6 +480,7 @@ class LiveTripTracker extends ChangeNotifier {
       _bindCity(incomingCity);
     }
     log = next;
+    _voiceUpdate(next);
     final speed = (payload['speedMps'] as num?)?.toDouble();
     if (speed != null) currentSpeedMps = speed;
     error = null;

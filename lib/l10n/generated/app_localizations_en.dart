@@ -327,6 +327,13 @@ Start a trip and finish it to share your journey.';
   String get keepAwakeSubtitle => 'Prevent the screen from turning off while travelling.';
 
   @override
+  String get voiceGuidanceTitle => 'Voice guidance';
+
+  @override
+  String get voiceGuidanceSubtitle =>
+      'Announces every 1 km and route turns by voice. Works offline.';
+
+  @override
   String get lastTransport => 'Last selected transport';
 
   @override

@@ -55,6 +55,14 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     super.initState();
     _tracker.addListener(_onTracker);
     _settings.addListener(_onTracker);
+    // Planned-route geometry for offline voice turn guidance:
+    // the ordered route stops. Re-registering the same route is
+    // a no-op in the engine, so reopening this screen does not
+    // repeat announced turns.
+    _tracker.setPlannedRoute([
+      for (final place in widget.places)
+        if (place.hasLocation) place.point!,
+    ]);
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
@@ -603,6 +611,21 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
+                  secondary: Icon(
+                    _settings.voiceGuidanceEnabled
+                        ? Icons.volume_up_outlined
+                        : Icons.volume_off_outlined,
+                  ),
+                  title: Text(context.l10n.voiceGuidanceTitle),
+                  subtitle: Text(context.l10n.voiceGuidanceSubtitle),
+                  value: _settings.voiceGuidanceEnabled,
+                  onChanged: (value) async {
+                    await _settings.setVoiceGuidanceEnabled(value);
+                    await _tracker.applySettings();
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
                   secondary: const Icon(Icons.public),
                   title: const Text('Public Live'),
                   subtitle: const Text('လမ်းကြောင်းကို လူထုသို့ တိုက်ရိုက်ပြမည်'),
@@ -701,6 +724,20 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
       appBar: AppBar(
         title: Text(widget.route.name),
         actions: [
+          IconButton(
+            tooltip: context.l10n.voiceGuidanceTitle,
+            onPressed: () async {
+              await _settings.setVoiceGuidanceEnabled(
+                !_settings.voiceGuidanceEnabled,
+              );
+              await _tracker.applySettings();
+            },
+            icon: Icon(
+              _settings.voiceGuidanceEnabled
+                  ? Icons.volume_up_outlined
+                  : Icons.volume_off_outlined,
+            ),
+          ),
           IconButton(
             tooltip: 'ဆက်တင်',
             onPressed: _openSettings,

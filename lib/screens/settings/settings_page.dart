@@ -222,6 +222,21 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
+            secondary: Icon(
+              _settings.voiceGuidanceEnabled
+                  ? Icons.volume_up_outlined
+                  : Icons.volume_off_outlined,
+            ),
+            title: Text(context.l10n.voiceGuidanceTitle),
+            subtitle: Text(context.l10n.voiceGuidanceSubtitle),
+            value: _settings.voiceGuidanceEnabled,
+            onChanged: (value) async {
+              await _settings.setVoiceGuidanceEnabled(value);
+              await LiveTripTracker.instance.applySettings();
+            },
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
             title: Text(context.l10n.keepAwakeTitle),
             subtitle: Text(context.l10n.keepAwakeSubtitle),
             value: _settings.keepAwake,

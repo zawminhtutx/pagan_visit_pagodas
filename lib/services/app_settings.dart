@@ -15,6 +15,7 @@ class AppSettings extends ChangeNotifier {
   static const _modeKey = 'last_transport_mode';
   static const _autoPauseKey = 'auto_pause';
   static const _keepAwakeKey = 'keep_awake';
+  static const _voiceGuidanceKey = 'voice_guidance_enabled';
   static const _apiUrlKey = 'api_base_url';
   static const _tokenKey = 'auth_token';
   static const _emailKey = 'auth_email';
@@ -62,6 +63,12 @@ class AppSettings extends ChangeNotifier {
   bool get autoPause => _prefs?.getBool(_autoPauseKey) ?? true;
 
   bool get keepAwake => _prefs?.getBool(_keepAwakeKey) ?? true;
+
+  /// Offline voice guidance during a trip (every 1 km + turns).
+  /// On by default; the mute toggles on the live map / trip
+  /// settings / Settings turn it off.
+  bool get voiceGuidanceEnabled =>
+      _prefs?.getBool(_voiceGuidanceKey) ?? true;
 
   bool get hideAccountEmail => _prefs?.getBool(_hideEmailKey) ?? false;
 
@@ -211,6 +218,11 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> setKeepAwake(bool value) async {
     await _prefs?.setBool(_keepAwakeKey, value);
+    notifyListeners();
+  }
+
+  Future<void> setVoiceGuidanceEnabled(bool value) async {
+    await _prefs?.setBool(_voiceGuidanceKey, value);
     notifyListeners();
   }
 

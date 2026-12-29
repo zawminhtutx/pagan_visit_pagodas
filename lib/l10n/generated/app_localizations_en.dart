@@ -1362,4 +1362,89 @@ Start a trip and finish it to share your journey.';
 
   @override
   String get noRouteRecord => 'No route record attached to this post.';
+
+  @override
+  String get premiumTitle => 'Premium';
+
+  @override
+  String get premiumSettingsSubtitle => 'Unlimited trip photos & videos, higher quality';
+
+  @override
+  String get premiumHeroBody => 'Keep every moment of the trip — no per-trip photo or video limit.';
+
+  @override
+  String get premiumCurrentPlan => 'Current plan';
+
+  @override
+  String get premiumStatusPremium => 'Premium active';
+
+  @override
+  String get premiumStatusFree => 'Free plan';
+
+  @override
+  String premiumUntil(String date) {
+    return 'Premium until $date';
+  }
+
+  @override
+  String get premiumFreePlan => 'Free';
+
+  @override
+  String get premiumPremiumPlan => 'Premium';
+
+  @override
+  String premiumFreePhotos(int count) {
+    return '$count photos per trip';
+  }
+
+  @override
+  String premiumFreeVideos(int count) {
+    return '$count videos per trip';
+  }
+
+  @override
+  String get premiumUnlimitedPhotos => 'Unlimited photos per trip';
+
+  @override
+  String get premiumUnlimitedVideos => 'Unlimited videos per trip';
+
+  @override
+  String get premiumStandardQuality => 'Standard photo quality';
+
+  @override
+  String get premiumHigherQuality => 'Higher photo quality (no downscaling)';
+
+  @override
+  String get premiumManualActivationTitle => 'How to activate';
+
+  @override
+  String get premiumManualActivationBody => 'Online payment is not available yet. Pay manually and contact the admin/developer — after payment, the admin activates Premium on your account.';
+
+  @override
+  String get premiumLoginPrompt => 'Sign in to see your Premium status and activate Premium on your account.';
+
+  @override
+  String get premiumOfflineNote => 'Showing the last price and status saved on this phone. Connect to the internet to refresh.';
+
+  @override
+  String get premiumPriceNote => 'The price and free limits are set by the admin and may change; the values shown here are the latest from the server.';
+
+  @override
+  String get premiumLimitTitle => 'Free limit reached';
+
+  @override
+  String premiumLimitPhotoBody(int count) {
+    return 'Free trips can add up to $count photos per trip. Go Premium for unlimited photos and videos.';
+  }
+
+  @override
+  String premiumLimitVideoBody(int count) {
+    return 'Free trips can add up to $count videos per trip. Go Premium for unlimited photos and videos.';
+  }
+
+  @override
+  String get premiumViewPremium => 'View Premium';
+
+  @override
+  String get premiumRequiredNotice => 'This moment could not upload: the free per-trip limit is reached. Go Premium for unlimited photos and videos.';
 }

@@ -2473,6 +2473,96 @@ Use “Add a city” below to add one yourself.'**
 
   /// **'No route record attached to this post.'**
   String get noRouteRecord;
+
+  /// **'Premium'**
+  String get premiumTitle;
+
+  /// **'Unlimited trip photos & videos, higher quality'**
+  String get premiumSettingsSubtitle;
+
+  /// **'Keep every moment of the trip — no per-trip photo or video limit.'**
+  String get premiumHeroBody;
+
+  /// **'Current plan'**
+  String get premiumCurrentPlan;
+
+  /// **'Premium active'**
+  String get premiumStatusPremium;
+
+  /// **'Free plan'**
+  String get premiumStatusFree;
+
+  /// No description provided for @{premiumUntil}.
+  ///
+  /// In en, this message translates to:
+  /// **'Premium until {date}'**
+  String premiumUntil(String date);
+
+  /// **'Free'**
+  String get premiumFreePlan;
+
+  /// **'Premium'**
+  String get premiumPremiumPlan;
+
+  /// No description provided for @{premiumFreePhotos}.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} photos per trip'**
+  String premiumFreePhotos(int count);
+
+  /// No description provided for @{premiumFreeVideos}.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} videos per trip'**
+  String premiumFreeVideos(int count);
+
+  /// **'Unlimited photos per trip'**
+  String get premiumUnlimitedPhotos;
+
+  /// **'Unlimited videos per trip'**
+  String get premiumUnlimitedVideos;
+
+  /// **'Standard photo quality'**
+  String get premiumStandardQuality;
+
+  /// **'Higher photo quality (no downscaling)'**
+  String get premiumHigherQuality;
+
+  /// **'How to activate'**
+  String get premiumManualActivationTitle;
+
+  /// **'Online payment is not available yet. Pay manually and contact the admin/developer — after payment, the admin activates Premium on your account.'**
+  String get premiumManualActivationBody;
+
+  /// **'Sign in to see your Premium status and activate Premium on your account.'**
+  String get premiumLoginPrompt;
+
+  /// **'Showing the last price and status saved on this phone. Connect to the internet to refresh.'**
+  String get premiumOfflineNote;
+
+  /// **'The price and free limits are set by the admin and may change; the values shown here are the latest from the server.'**
+  String get premiumPriceNote;
+
+  /// **'Free limit reached'**
+  String get premiumLimitTitle;
+
+  /// No description provided for @{premiumLimitPhotoBody}.
+  ///
+  /// In en, this message translates to:
+  /// **'Free trips can add up to {count} photos per trip. Go Premium for unlimited photos and videos.'**
+  String premiumLimitPhotoBody(int count);
+
+  /// No description provided for @{premiumLimitVideoBody}.
+  ///
+  /// In en, this message translates to:
+  /// **'Free trips can add up to {count} videos per trip. Go Premium for unlimited photos and videos.'**
+  String premiumLimitVideoBody(int count);
+
+  /// **'View Premium'**
+  String get premiumViewPremium;
+
+  /// **'This moment could not upload: the free per-trip limit is reached. Go Premium for unlimited photos and videos.'**
+  String get premiumRequiredNotice;
 }
 
 

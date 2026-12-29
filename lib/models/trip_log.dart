@@ -149,6 +149,10 @@ class TripMedia {
       syncPending &&
       (syncError == 'tooLarge' ||
           syncError == 'missingFile' ||
+          // Server Premium gate: uploading again only helps after
+          // upgrading (manual Retry clears the block), so do not
+          // auto-retry it forever.
+          syncError == 'premiumRequired' ||
           syncError.startsWith('http4'));
 
   bool get hasLocation =>

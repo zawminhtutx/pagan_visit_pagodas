@@ -5,6 +5,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:bagan_pilgrimage/models/premium.dart';
 import 'package:bagan_pilgrimage/models/trip_log.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
@@ -93,6 +94,7 @@ class TripMomentSync {
   /// look blocked.
   static String errorCodeFor(Object error) {
     if (error is ApiException) {
+      if (error.isPremiumRequired) return 'premiumRequired';
       final status = error.statusCode;
       if (status == null) return 'network';
       if (status == 401) return 'auth';

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/social/post_detail_page.dart';
+import 'package:bagan_pilgrimage/services/api_client.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/profile_photo.dart';
@@ -80,6 +81,44 @@ class TravelPostCard extends StatelessWidget {
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (post.isReshare) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 14,
+                    backgroundColor:
+                        theme.colorScheme.surfaceContainerHighest,
+                    backgroundImage:
+                        ProfilePhoto.provider(post.sharedByAvatar),
+                    child: ProfilePhoto.provider(post.sharedByAvatar) == null
+                        ? const Icon(Icons.person, size: 16)
+                        : null,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${post.sharedByName.isEmpty ? 'ခရီးသည်' : post.sharedByName} က မျှဝေထားသည်',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Icon(post.visibility.icon, size: 14, color: muted),
+                ],
+              ),
+            ),
+            if (post.shareCaption.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                child: Text(
+                  post.shareCaption,
+                  style: theme.textTheme.bodyLarge,
+                ),
+              ),
+            const Divider(height: 16),
+          ],
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 4, 0),
             child: Row(
@@ -98,7 +137,7 @@ class TravelPostCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        name,
+                        post.isReshare ? 'မူရင်း: $name' : name,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -227,7 +266,10 @@ class TravelPostCard extends StatelessWidget {
               ],
             ),
           ),
-          if (post.likeCount > 0 || post.commentCount > 0 || post.liked)
+          if (post.likeCount > 0 ||
+              post.commentCount > 0 ||
+              post.shareCount > 0 ||
+              post.liked)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
               child: Row(
@@ -255,6 +297,11 @@ class TravelPostCard extends StatelessWidget {
                     TextButton(
                       onPressed: onComment,
                       child: Text('မှတ်ချက် ${post.commentCount} ခု'),
+                    ),
+                  if (post.shareCount > 0)
+                    Text(
+                      'မျှဝေ ${post.shareCount} ကြိမ်',
+                      style: theme.textTheme.bodySmall,
                     ),
                 ],
               ),
@@ -292,10 +339,14 @@ class TravelPostCard extends StatelessWidget {
                 ),
                 Expanded(
                   child: _Action(
-                    icon: Icons.open_in_full_outlined,
-                    label: 'ကြည့်မည်',
-                    color: muted,
-                    onPressed: () => _openDetail(context),
+                    icon: post.sharedByMe
+                        ? Icons.share
+                        : Icons.share_outlined,
+                    label: post.sharedByMe ? 'မျှဝေပြီး' : 'မျှဝေမည်',
+                    color: post.sharedByMe ? likeColor : muted,
+                    onPressed: post.canReshare
+                        ? () => _share(context)
+                        : null,
                   ),
                 ),
               ],
@@ -603,6 +654,17 @@ class TravelPostCard extends StatelessWidget {
                   _saveRoute(host);
                 },
               ),
+            if (post.canReshare)
+              ListTile(
+                leading: const Icon(Icons.share_outlined),
+                title: Text(
+                  post.sharedByMe ? 'မျှဝေမှု ပြင်မည်' : 'မျှဝေမည်',
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _share(host);
+                },
+              ),
             if (_mine && onEdit != null)
               ListTile(
                 leading: const Icon(Icons.edit_outlined),
@@ -630,6 +692,135 @@ class TravelPostCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Facebook-style share sheet: pick the audience (never wider
+  /// than the original post — friends-only posts offer no public
+  /// option, private posts cannot be shared at all) and an optional
+  /// caption. The original author keeps credit; nothing is copied.
+  Future<void> _share(BuildContext host) async {
+    if (!ApiClient.instance.isLoggedIn) {
+      ScaffoldMessenger.of(host).showSnackBar(
+        const SnackBar(content: Text('မျှဝေရန် login ဝင်ပါ။')),
+      );
+      return;
+    }
+    final allowed = post.allowedShareVisibilities;
+    var selected = allowed.contains(PostVisibility.friends)
+        ? PostVisibility.friends
+        : allowed.first;
+    final captionController = TextEditingController();
+    final action = await showModalBottomSheet<String>(
+      context: host,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              16 + MediaQuery.of(context).viewInsets.bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'မျှဝေမည်',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'မူရင်း: ${post.authorName.isEmpty ? 'ခရီးသည်' : post.authorName}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: captionController,
+                  maxLength: 500,
+                  decoration: const InputDecoration(
+                    hintText: 'မှတ်ချက် ရေးရန် (မဖြစ်မနေ မဟုတ်)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                for (final option in allowed)
+                  RadioListTile<PostVisibility>(
+                    value: option,
+                    groupValue: selected,
+                    onChanged: (value) =>
+                        setSheetState(() => selected = value ?? selected),
+                    secondary: Icon(option.icon),
+                    title: Text(switch (option) {
+                      PostVisibility.public => 'အားလုံး (Public)',
+                      PostVisibility.friends => 'သူငယ်ချင်းများ',
+                      PostVisibility.private => 'ကိုယ့် timeline သာ',
+                    }),
+                    dense: true,
+                  ),
+                if (post.originalPostVisibility == PostVisibility.friends)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'သူငယ်ချင်းများသာ post ဖြစ်လို့ public မျှဝေ၍မရပါ။',
+                    ),
+                  ),
+                Row(
+                  children: [
+                    if (post.sharedByMe)
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, 'unshare'),
+                        child: const Text('မျှဝေမှု ဖြုတ်မည်'),
+                      ),
+                    const Spacer(),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(context, 'share'),
+                      child: const Text('Share'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (action == null || !host.mounted) return;
+    try {
+      if (action == 'unshare') {
+        await ApiClient.instance.unshareTrip(post.engagementId);
+        if (!host.mounted) return;
+        ScaffoldMessenger.of(host).showSnackBar(
+          const SnackBar(content: Text('မျှဝေမှု ဖြုတ်ပြီးပါပြီ။')),
+        );
+      } else {
+        await ApiClient.instance.reshareTrip(
+          post.engagementId,
+          visibility: selected,
+          caption: captionController.text,
+        );
+        if (!host.mounted) return;
+        ScaffoldMessenger.of(host).showSnackBar(
+          const SnackBar(
+            content: Text('မျှဝေပြီးပါပြီ။ Feed ကို refresh လုပ်ကြည့်ပါ။'),
+          ),
+        );
+      }
+    } catch (error) {
+      if (!host.mounted) return;
+      ScaffoldMessenger.of(host).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
+      );
+    } finally {
+      captionController.dispose();
+    }
   }
 
   Future<void> _pickReaction(BuildContext context) async {

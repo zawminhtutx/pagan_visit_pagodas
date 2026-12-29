@@ -220,6 +220,14 @@ class TravelPost {
     this.clipKind = '',
     this.clipTripId = '',
     this.clipTripVisibility,
+    this.shareCount = 0,
+    this.sharedByMe = false,
+    this.reshareId = '',
+    this.sharedById = '',
+    this.sharedByName = '',
+    this.sharedByAvatar = '',
+    this.shareCaption = '',
+    this.originalVisibility,
     this.tripStartedAt,
     this.tripEndedAt,
   });
@@ -275,6 +283,16 @@ class TravelPost {
     clipTripVisibility: json['clipTripVisibility'] == null
         ? null
         : PostVisibilityUi.fromRaw(json['clipTripVisibility'].toString()),
+    shareCount: (json['shareCount'] as num?)?.toInt() ?? 0,
+    sharedByMe: json['sharedByMe'] == true,
+    reshareId: json['reshareId']?.toString() ?? '',
+    sharedById: json['sharedById']?.toString() ?? '',
+    sharedByName: json['sharedByName']?.toString() ?? '',
+    sharedByAvatar: json['sharedByAvatar']?.toString() ?? '',
+    shareCaption: json['shareCaption']?.toString() ?? '',
+    originalVisibility: json['originalVisibility'] == null
+        ? null
+        : PostVisibilityUi.fromRaw(json['originalVisibility'].toString()),
     tripStartedAt: DateTime.tryParse(
       json['tripStartedAt']?.toString() ?? '',
     )?.toLocal(),
@@ -302,6 +320,12 @@ class TravelPost {
     }
     final profile = user['profile'] is Map
         ? Map<String, dynamic>.from(user['profile'] as Map)
+        : <String, dynamic>{};
+    final sharedBy = json['sharedBy'] is Map
+        ? Map<String, dynamic>.from(json['sharedBy'] as Map)
+        : <String, dynamic>{};
+    final sharedByProfile = sharedBy['profile'] is Map
+        ? Map<String, dynamic>.from(sharedBy['profile'] as Map)
         : <String, dynamic>{};
     return TravelPost(
       id: json['id']?.toString() ?? '',
@@ -348,6 +372,22 @@ class TravelPost {
       clipKind: _clipKindFrom(json),
       clipTripId: _clipTripIdFrom(json),
       clipTripVisibility: _clipTripVisibilityFrom(json),
+      shareCount: (json['shareCount'] as num?)?.toInt() ?? 0,
+      sharedByMe: json['sharedByMe'] == true,
+      reshareId: json['reshareId']?.toString() ?? '',
+      sharedById: sharedBy['id']?.toString() ?? '',
+      sharedByName:
+          sharedByProfile['displayName']?.toString().isNotEmpty == true
+          ? sharedByProfile['displayName'].toString()
+          : (sharedBy['name']?.toString() ?? ''),
+      sharedByAvatar: sharedByProfile['avatarUrl']?.toString() ?? '',
+      shareCaption: json['shareCaption']?.toString() ?? '',
+      originalVisibility: json['originalVisibility'] == null
+          ? null
+          : PostVisibilityUi.fromRaw(json['originalVisibility'].toString()),
+      feedType: json['type']?.toString() == 'trip_reshare'
+          ? 'trip_reshare'
+          : 'trip',
       tripStartedAt: _tripTimeFrom(json, const ['startedAt', 'startAt']),
       tripEndedAt: _tripTimeFrom(json, const ['endedAt', 'finishedAt', 'endAt']),
     );
@@ -632,10 +672,51 @@ class TravelPost {
   /// clip must never be more visible than its trip; the feed guard
   /// uses the more restrictive of the two.
   final PostVisibility? clipTripVisibility;
+
+  /// Facebook-style reshare state. A reshare references the original
+  /// trip post (no copy): [authorName]/[authorId] stay the original
+  /// author (credit), [sharedByName] is who shared it, [visibility]
+  /// is the sharer's chosen audience and [originalVisibility] the
+  /// original author's, which caps any further reshare.
+  final int shareCount;
+  final bool sharedByMe;
+  final String reshareId;
+  final String sharedById;
+  final String sharedByName;
+  final String sharedByAvatar;
+  final String shareCaption;
+  final PostVisibility? originalVisibility;
   final DateTime? tripStartedAt;
   final DateTime? tripEndedAt;
 
   bool get isPlaceReview => feedType == 'place_review';
+  bool get isReshare => feedType == 'trip_reshare' || reshareId.isNotEmpty;
+
+  /// The original post's visibility (for a plain post, its own).
+  PostVisibility get originalPostVisibility =>
+      originalVisibility ?? visibility;
+
+  /// Audiences this post may be reshared to. Private posts cannot be
+  /// reshared; friends-only posts cannot be widened to public.
+  List<PostVisibility> get allowedShareVisibilities =>
+      switch (originalPostVisibility) {
+        PostVisibility.public => const [
+          PostVisibility.public,
+          PostVisibility.friends,
+          PostVisibility.private,
+        ],
+        PostVisibility.friends => const [
+          PostVisibility.friends,
+          PostVisibility.private,
+        ],
+        PostVisibility.private => const [],
+      };
+
+  bool get canReshare =>
+      fromServer &&
+      !isPlaceReview &&
+      (serverTripId?.isNotEmpty ?? false) &&
+      allowedShareVisibilities.isNotEmpty;
   bool get isTripReplayClip =>
       clipKind == 'trip_replay' || feedType == 'clip';
 
@@ -709,6 +790,14 @@ class TravelPost {
     'clipKind': clipKind,
     'clipTripId': clipTripId,
     'clipTripVisibility': clipTripVisibility?.name,
+    'shareCount': shareCount,
+    'sharedByMe': sharedByMe,
+    'reshareId': reshareId,
+    'sharedById': sharedById,
+    'sharedByName': sharedByName,
+    'sharedByAvatar': sharedByAvatar,
+    'shareCaption': shareCaption,
+    'originalVisibility': originalVisibility?.name,
     'tripStartedAt': tripStartedAt?.toUtc().toIso8601String(),
     'tripEndedAt': tripEndedAt?.toUtc().toIso8601String(),
   };
@@ -747,6 +836,8 @@ class TravelPost {
     String? clipKind,
     String? clipTripId,
     String? feedType,
+    int? shareCount,
+    bool? sharedByMe,
   }) => TravelPost(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -784,6 +875,14 @@ class TravelPost {
     clipKind: clipKind ?? this.clipKind,
     clipTripId: clipTripId ?? this.clipTripId,
     clipTripVisibility: clipTripVisibility,
+    shareCount: shareCount ?? this.shareCount,
+    sharedByMe: sharedByMe ?? this.sharedByMe,
+    reshareId: reshareId,
+    sharedById: sharedById,
+    sharedByName: sharedByName,
+    sharedByAvatar: sharedByAvatar,
+    shareCaption: shareCaption,
+    originalVisibility: originalVisibility,
     tripStartedAt: tripStartedAt,
     tripEndedAt: tripEndedAt,
   );

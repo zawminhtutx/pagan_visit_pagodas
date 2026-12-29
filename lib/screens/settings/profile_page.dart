@@ -686,6 +686,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                 ),
               ),
+              if (_profile.introItems.isNotEmpty) _compactIntro(),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -767,38 +768,6 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ),
         if (_friends.isNotEmpty) _friendsPreview(),
-        if (_introTiles().isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            child: Card(
-              margin: EdgeInsets.zero,
-              elevation: 0.4,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'မိတ်ဆက်',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ..._introTiles(),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: _editProfile,
-                        child: const Text('အကြောင်းအရာ ပြင်မည်'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
         if (_visiblePosts.isEmpty)
           const Padding(
             padding: EdgeInsets.all(32),
@@ -1317,58 +1286,59 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  List<Widget> _introTiles() {
-    final tiles = <Widget>[];
-    if (_profile.occupation.isNotEmpty) {
-      tiles.add(
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.work_outline),
-          title: Text(_profile.occupation),
-          subtitle: const Text('အလုပ်အကိုင်'),
+  /// Facebook-style intro under the bio: one compact row per item,
+  /// small muted icon + short text. Tapping opens Edit Profile.
+  Widget _compactIntro() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: InkWell(
+        onTap: _editProfile,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (index, item) in _profile.introItems.indexed) ...[
+              if (index > 0) const SizedBox(height: 4),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(_introIcon(item.kind), size: 16, color: _muted),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      item.text,
+                      style: const TextStyle(fontSize: 13.5, height: 1.3),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
         ),
-      );
-    }
-    if (_profile.city.isNotEmpty) {
-      tiles.add(
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.home_outlined),
-          title: Text('${_profile.city} တွင် နေသည်'),
-        ),
-      );
-    }
-    final from = [
-      if (_profile.region.isNotEmpty) _profile.region,
-      if (_profile.country.isNotEmpty) _profile.country,
-    ].join(', ');
-    if (from.isNotEmpty) {
-      tiles.add(
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.location_on_outlined),
-          title: Text('$from မှ'),
-        ),
-      );
-    }
-    if (_profile.gender.isNotEmpty) {
-      tiles.add(
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.person_outline),
-          title: Text(_genderLabel(_profile.gender)),
-        ),
-      );
-    }
-    return tiles;
+      ),
+    );
   }
 
-  String _genderLabel(String raw) => switch (raw) {
-    'male' => 'ကျား',
-    'female' => 'မ',
-    'other' => 'အခြား',
-    _ => raw,
+  IconData _introIcon(String kind) => switch (kind) {
+    'occupation' => Icons.work_outline,
+    'city' => Icons.home_outlined,
+    'from' => Icons.location_on_outlined,
+    _ => Icons.person_outline,
   };
+
+  List<Widget> _introTiles() {
+    return [
+      for (final item in _profile.introItems)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(_introIcon(item.kind)),
+          title: Text(item.text),
+          subtitle: item.kind == 'occupation'
+              ? const Text('အလုပ်အကိုင်')
+              : null,
+        ),
+    ];
+  }
+
 
   Future<void> _openAccounts({bool fromLogout = false}) async {
     await _settings.rememberAccount(avatarUrl: _profile.avatarUrl);
@@ -1949,3 +1919,4 @@ class _EditProfilePageState extends State<_EditProfilePage> {
     );
   }
 }
+

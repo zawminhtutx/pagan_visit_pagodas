@@ -65,6 +65,36 @@ class UserProfileData {
 
   String get handle => username.trim().isEmpty ? '' : '@${username.trim()}';
 
+  /// Compact Facebook-style intro lines shown under the bio on the
+  /// profile timeline. Only fields the user actually filled in are
+  /// included; [kind] tells the UI which small icon to draw.
+  List<({String kind, String text})> get introItems {
+    final items = <({String kind, String text})>[];
+    if (occupation.trim().isNotEmpty) {
+      items.add((kind: 'occupation', text: occupation.trim()));
+    }
+    if (city.trim().isNotEmpty) {
+      items.add((kind: 'city', text: '${city.trim()} တွင် နေသည်'));
+    }
+    final from = [
+      if (region.trim().isNotEmpty) region.trim(),
+      if (country.trim().isNotEmpty) country.trim(),
+    ].join(', ');
+    if (from.isNotEmpty) {
+      items.add((kind: 'from', text: '$from မှ'));
+    }
+    if (gender.trim().isNotEmpty) {
+      final label = switch (gender.trim()) {
+        'male' => 'ကျား',
+        'female' => 'မ',
+        'other' => 'အခြား',
+        final raw => raw,
+      };
+      items.add((kind: 'gender', text: label));
+    }
+    return items;
+  }
+
   String get shortName {
     final name = displayName.trim();
     if (name.isNotEmpty) return name;
@@ -141,3 +171,4 @@ class UserProfileData {
     coverUrl: coverUrl ?? this.coverUrl,
   );
 }
+

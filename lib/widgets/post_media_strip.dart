@@ -193,6 +193,7 @@ class _VideoFill extends StatefulWidget {
 class _VideoFillState extends State<_VideoFill> {
   VideoPlayerController? _controller;
   bool _ended = false;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -207,6 +208,7 @@ class _VideoFillState extends State<_VideoFill> {
       _controller?.removeListener(_onTick);
       _controller?.dispose();
       _ended = false;
+      _failed = false;
       _retries = 0;
       unawaited(_open());
       return;
@@ -238,6 +240,10 @@ class _VideoFillState extends State<_VideoFill> {
         await controller.dispose();
         await Future<void>.delayed(const Duration(seconds: 2));
         if (mounted && _controller == controller) await _open();
+      } else if (mounted && _controller == controller) {
+        // Give up visibly with a tap-to-retry instead of a static
+        // icon forever (expired/deleted media, cold server).
+        setState(() => _failed = true);
       }
       return;
     }
@@ -290,8 +296,33 @@ class _VideoFillState extends State<_VideoFill> {
     });
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) {
+      if (_failed) {
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            setState(() {
+              _failed = false;
+              _retries = 0;
+            });
+            unawaited(_open());
+          },
+          child: const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.refresh, color: Colors.white70, size: 40),
+                SizedBox(height: 8),
+                Text(
+                  'ပြန်ကြည့်ရန် နှိပ်ပါ',
+                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       return const Center(
-        child: Icon(Icons.videocam, color: Colors.white54, size: 48),
+        child: CircularProgressIndicator(color: Colors.white54),
       );
     }
     return GestureDetector(

@@ -237,6 +237,13 @@ class StoryItem {
   final PostVisibility visibility;
   final DateTime createdAt;
   final DateTime expiresAt;
+
+  /// Stories live 24h; after that the server purges the row and
+  /// deletes the media, so a cached copy can neither autoplay
+  /// nor open. Callers must drop expired items instead of
+  /// showing dead covers.
+  bool get isExpired => !expiresAt.isAfter(DateTime.now());
+  bool get isPlayable => !isExpired && mediaUrl.isNotEmpty;
 }
 
 class LiveSharePoint {

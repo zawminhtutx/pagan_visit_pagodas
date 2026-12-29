@@ -80,6 +80,46 @@ void main() {
     expect(settings.authName, 'Renamed A');
   });
 
+  test('signing in again with same/existing Gmail switches back, no duplicate', () async {
+    final settings = AppSettings.instance;
+    // Account A signs in with Gmail, then account B is added.
+    await settings.setSession(
+      token: _tokenFor('user-a'),
+      email: 'a@example.com',
+      name: 'Account A',
+      userId: 'user-a',
+      provider: 'google',
+    );
+    await settings.setSession(
+      token: _tokenFor('user-b'),
+      email: 'b@example.com',
+      name: 'Account B',
+      userId: 'user-b',
+      provider: 'google',
+    );
+    expect(settings.authEmail, 'b@example.com');
+
+    // Account change -> Gmail picker -> picks the same/existing Gmail A.
+    // The backend returns the existing user A (fresh token); the app
+    // must switch back to A and keep exactly one saved entry per Gmail.
+    await settings.setSession(
+      token: '${_tokenFor('user-a')}-fresh',
+      email: 'a@example.com',
+      name: 'Account A',
+      userId: 'user-a',
+      provider: 'google',
+    );
+    expect(settings.authEmail, 'a@example.com');
+    expect(settings.authUserId, 'user-a');
+    expect(
+      settings.savedAccounts.map((account) => account.email).toList()..sort(),
+      ['a@example.com', 'b@example.com'],
+    );
+    expect(settings.otherAccounts.map((account) => account.email), [
+      'b@example.com',
+    ]);
+  });
+
   test('local journey/profile data file is per account', () {
     expect(
       JourneyStore.dataFileNameFor('user-a'),

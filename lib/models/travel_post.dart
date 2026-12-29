@@ -54,6 +54,8 @@ class PostMedia {
     this.longitude,
     this.capturedAt,
     this.needsRepair = false,
+    this.sizeBytes,
+    this.durationSec,
   });
 
   factory PostMedia.fromJson(Map<String, dynamic> json) => PostMedia(
@@ -86,6 +88,8 @@ class PostMedia {
     // re-upload heal instead of rendering the dead URL forever.
     needsRepair:
         json['needsRepair'] == true || json['mediaAvailable'] == false,
+    sizeBytes: (json['sizeBytes'] as num?)?.toInt(),
+    durationSec: (json['durationSec'] as num?)?.toInt(),
   );
 
   /// Server row id (falls back to clientId on older payloads).
@@ -102,6 +106,8 @@ class PostMedia {
 
   /// Server file positively missing; owner device should re-upload.
   final bool needsRepair;
+  final int? sizeBytes;
+  final int? durationSec;
 
   bool get hasLocation =>
       latitude != null &&
@@ -121,6 +127,8 @@ class PostMedia {
     double? longitude,
     DateTime? capturedAt,
     bool? needsRepair,
+    int? sizeBytes,
+    int? durationSec,
   }) => PostMedia(
     id: id,
     url: url ?? this.url,
@@ -130,6 +138,8 @@ class PostMedia {
     longitude: longitude ?? this.longitude,
     capturedAt: capturedAt ?? this.capturedAt,
     needsRepair: needsRepair ?? this.needsRepair,
+    sizeBytes: sizeBytes ?? this.sizeBytes,
+    durationSec: durationSec ?? this.durationSec,
   );
 
   Map<String, dynamic> toJson() => {
@@ -142,6 +152,8 @@ class PostMedia {
     if (longitude != null) 'lng': longitude,
     if (capturedAt != null)
       'capturedAt': capturedAt!.toUtc().toIso8601String(),
+    if (sizeBytes != null) 'sizeBytes': sizeBytes,
+    if (durationSec != null) 'durationSec': durationSec,
   };
 }
 

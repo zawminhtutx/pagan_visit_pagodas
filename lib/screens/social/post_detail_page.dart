@@ -501,6 +501,10 @@ class _PostMediaGalleryPageState extends State<PostMediaGalleryPage> {
                   clientId: item.clientId,
                   serverId: item.id,
                   serverTripId: widget.serverTripId,
+                  sizeBytes: item.sizeBytes,
+                  isVideo: item.isVideo,
+                  capturedAt: item.capturedAt,
+                  durationSec: item.durationSec,
                 );
                 setState(() => _attempt += 1);
               },
@@ -520,6 +524,10 @@ class _PostMediaGalleryPageState extends State<PostMediaGalleryPage> {
                   clientId: item.clientId,
                   serverId: item.id,
                   serverTripId: widget.serverTripId,
+                  sizeBytes: item.sizeBytes,
+                  isVideo: item.isVideo,
+                  capturedAt: item.capturedAt,
+                  durationSec: item.durationSec,
                 );
                   return BrokenMediaPlaceholder(
                     isVideo: false,
@@ -529,6 +537,10 @@ class _PostMediaGalleryPageState extends State<PostMediaGalleryPage> {
                   clientId: item.clientId,
                   serverId: item.id,
                   serverTripId: widget.serverTripId,
+                  sizeBytes: item.sizeBytes,
+                  isVideo: item.isVideo,
+                  capturedAt: item.capturedAt,
+                  durationSec: item.durationSec,
                 );
                       ProfilePhoto.evict(item.url);
                       setState(() => _attempt += 1);

@@ -29,6 +29,38 @@ import 'package:bagan_pilgrimage/widgets/clip_replay_opener.dart';
 const _chipGrey = Color(0xFFE4E6EB);
 const _muted = Color(0xFF65676B);
 
+/// Label for the profile timeline post filter. A null filter means
+/// every post, which is distinct from the public visibility below.
+String profilePostFilterLabel(PostVisibility? filter) => switch (filter) {
+  null => 'ပို့စ်အားလုံး',
+  PostVisibility.public => 'အများပြည်သူ',
+  PostVisibility.friends => 'သူငယ်ချင်း',
+  PostVisibility.private => 'ကိုယ်ပိုင်',
+};
+
+String profilePostFilterHint(PostVisibility? filter) => switch (filter) {
+  null => 'မျှဝေထားသော ပို့စ်အားလုံး ပြမည်',
+  PostVisibility.public => 'အများမြင်ရသော ပို့စ်များသာ ပြမည်',
+  PostVisibility.friends => 'သူငယ်ချင်းများအတွက် ပို့စ်များသာ ပြမည်',
+  PostVisibility.private => 'ကိုယ်တိုင်သာ မြင်ရသော ပို့စ်များသာ ပြမည်',
+};
+
+IconData profilePostFilterIcon(PostVisibility? filter) =>
+    filter?.icon ?? Icons.dynamic_feed_outlined;
+
+bool profilePostMatchesFilter(
+  PostVisibility visibility,
+  PostVisibility? filter,
+) => filter == null || visibility == filter;
+
+/// Wraps the sheet result so choosing "all posts" (a null filter)
+/// is not confused with dismissing the sheet without choosing.
+class _PostSettingsResult {
+  const _PostSettingsResult(this.filter);
+
+  final PostVisibility? filter;
+}
+
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, this.data});
 
@@ -422,10 +454,82 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  List<TravelPost> get _visiblePosts {
-    final filter = _postFilter;
-    if (filter == null) return _posts;
-    return [for (final post in _posts) if (post.visibility == filter) post];
+  List<TravelPost> get _visiblePosts => [
+    for (final post in _posts)
+      if (profilePostMatchesFilter(post.visibility, _postFilter)) post,
+  ];
+
+  int _postFilterCount(PostVisibility? filter) => _posts
+      .where((post) => profilePostMatchesFilter(post.visibility, filter))
+      .length;
+
+  /// Facebook-style post settings: the timeline only shows the
+  /// current filter; changing it happens inside this sheet instead
+  /// of a row of inline chips.
+  Future<void> _openPostSettings() async {
+    final result = await showModalBottomSheet<_PostSettingsResult>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        Widget option(PostVisibility? filter) {
+          final isSelected = _postFilter == filter;
+          return ListTile(
+            leading: CircleAvatar(
+              backgroundColor: isSelected
+                  ? Brand.terracotta.withValues(alpha: 0.14)
+                  : _chipGrey,
+              foregroundColor: isSelected ? Brand.terracotta : _muted,
+              child: Icon(profilePostFilterIcon(filter), size: 20),
+            ),
+            title: Text(
+              profilePostFilterLabel(filter),
+              style: TextStyle(
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: isSelected ? Brand.terracotta : null,
+              ),
+            ),
+            subtitle: Text(
+              '${profilePostFilterHint(filter)} · ${_postFilterCount(filter)} ပို့စ်',
+            ),
+            trailing: isSelected
+                ? const Icon(Icons.check_circle, color: Brand.terracotta)
+                : const Icon(Icons.circle_outlined, color: _muted),
+            onTap: () =>
+                Navigator.of(sheetContext).pop(_PostSettingsResult(filter)),
+          );
+        }
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 4, 16, 2),
+                  child: Text(
+                    'ပို့စ် ဆက်တင်',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                    'Timeline မှာ ပြမည့် ပို့စ်အမျိုးအစား ရွေးပါ။',
+                    style: TextStyle(color: _muted),
+                  ),
+                ),
+                option(null),
+                for (final item in PostVisibility.values) option(item),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted || result == null || result.filter == _postFilter) return;
+    setState(() => _postFilter = result.filter);
   }
 
   List<_GalleryItem> get _photos {
@@ -747,34 +851,56 @@ class _ProfilePageState extends State<ProfilePage> {
         StoryStrip(stories: _stories, onChanged: _load),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-          child: Wrap(
-            spacing: 8,
+          child: Row(
             children: [
-              ChoiceChip(
-                label: Text('အားလုံး (${_posts.length})'),
-                selected: _postFilter == null,
-                onSelected: (_) => setState(() => _postFilter = null),
-              ),
-              for (final item in PostVisibility.values)
-                ChoiceChip(
-                  avatar: Icon(item.icon, size: 16),
-                  label: Text(
-                    '${item.label} (${_posts.where((post) => post.visibility == item).length})',
-                  ),
-                  selected: _postFilter == item,
-                  onSelected: (_) => setState(() => _postFilter = item),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'ပို့စ်များ',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '${profilePostFilterLabel(_postFilter)} · ${_visiblePosts.length} ပို့စ်',
+                      style: const TextStyle(color: _muted),
+                    ),
+                  ],
                 ),
+              ),
+              OutlinedButton.icon(
+                onPressed: _openPostSettings,
+                icon: const Icon(Icons.tune, size: 18),
+                label: const Text('ပို့စ် ဆက်တင်'),
+              ),
             ],
           ),
         ),
         if (_friends.isNotEmpty) _friendsPreview(),
         if (_visiblePosts.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(32),
+          Padding(
+            padding: const EdgeInsets.all(32),
             child: Center(
-              child: Text(
-                'ခရီးစဉ် ပြီးဆုံးရင် ပို့စ် ဒီမှာ ပေါ်လာမယ်။',
-                textAlign: TextAlign.center,
+              child: Column(
+                children: [
+                  Text(
+                    _posts.isEmpty
+                        ? 'ခရီးစဉ် ပြီးဆုံးရင် ပို့စ် ဒီမှာ ပေါ်လာမယ်။'
+                        : 'ရွေးထားသော အမျိုးအစားတွင် ပို့စ် မရှိသေးပါ။',
+                    textAlign: TextAlign.center,
+                  ),
+                  if (_posts.isNotEmpty && _postFilter != null) ...[
+                    const SizedBox(height: 12),
+                    TextButton.icon(
+                      onPressed: _openPostSettings,
+                      icon: const Icon(Icons.tune, size: 18),
+                      label: const Text('ပို့စ် ဆက်တင်'),
+                    ),
+                  ],
+                ],
               ),
             ),
           )

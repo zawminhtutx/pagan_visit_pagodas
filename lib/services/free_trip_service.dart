@@ -35,6 +35,14 @@ import 'package:bagan_pilgrimage/services/trip_moment_sync.dart';
 class FreeTripService {
   FreeTripService._();
 
+  /// Defaults for a trip started straight from the Start Trip
+  /// button, with no settings dialog in between: private (Only me)
+  /// and live share off. Transport type defaults to the last-used
+  /// one; title/visibility stay editable after the trip, activity
+  /// and live share during it.
+  static const defaultVisibility = 'PRIVATE';
+  static const defaultLiveShare = false;
+
   static const _location = LocationService();
   static bool _retrying = false;
 
@@ -118,7 +126,7 @@ class FreeTripService {
     required String title,
     LatLng? startPoint,
     String startPlaceName = '',
-    String visibility = 'PRIVATE',
+    String visibility = defaultVisibility,
     TransportMode? mode,
   }) async {
     final chosenMode = mode ?? AppSettings.instance.lastMode;
@@ -145,6 +153,48 @@ class FreeTripService {
       unawaited(syncStart(log, store));
     }
     return tracker.log?.id == log.id ? tracker.log! : log;
+  }
+
+  /// Starts a trip immediately from the current GPS location with
+  /// defaults — no settings dialog/sheet and no second Start tap.
+  /// Defaults: private (Only me), last-used transport type, live
+  /// share off, and a default title built by [titleFor] from the
+  /// start place name ('' when unknown) and today's date label.
+  /// Settings stay editable during the trip (tracking screen
+  /// settings: activity, live share, voice) and after it (trip
+  /// detail / post title and visibility). The current GPS location
+  /// is authoritative: the trip is filed under the city the fix is
+  /// actually in, never the selected browsing city. GPS denied/off
+  /// still starts, exactly as before. Throws [StateError] if a trip
+  /// is already ongoing.
+  static Future<({TripLog log, String cityId})> startDirectly({
+    required String Function(String placeName, String date) titleFor,
+  }) async {
+    final point = await currentPointOrNull();
+    if (point != null) TripSession.here = point;
+    var placeName = await placeNameFor(point);
+    if (placeName.isEmpty && point != null) {
+      // GPS-derived name only (nearest known city to the fix).
+      final city = TripSession.nearestKnownCity(point);
+      if (city != null) {
+        placeName = AppSettings.instance.localeCode == 'en'
+            ? city.engName
+            : city.mmName;
+      }
+    }
+    final store = JourneyStore(TripSession.authoritativeCityId(point));
+    final log = await startHere(
+      store: store,
+      title: titleFor(placeName, dateLabel(DateTime.now())),
+      startPoint: point,
+      startPlaceName: placeName,
+      visibility: defaultVisibility,
+      // mode defaults to the last-used
+      // transport type inside startHere; live share stays off until
+      // the user turns it on from the tracking screen.
+    );
+    await LiveTripTracker.instance.attach(log, cityId: store.cityId);
+    return (log: log, cityId: store.cityId);
   }
 
   /// Finishes the ongoing trip at the current/last known location.

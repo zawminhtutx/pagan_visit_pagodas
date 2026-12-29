@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bagan_pilgrimage/models/premium.dart';
@@ -243,6 +244,10 @@ class TripMomentSync {
     String clientId = '',
     String serverId = '',
     String serverTripId = '',
+    int? sizeBytes,
+    bool? isVideo,
+    DateTime? capturedAt,
+    int? durationSec,
   }) {
     if (!url.startsWith('http')) return;
     final key = clientId.isNotEmpty ? clientId : url;
@@ -278,14 +283,23 @@ class TripMomentSync {
                 else
                   item,
             ]);
-            await syncTrip(
+            final after = await syncTrip(
               queued.copyWith(serverTripId: tripId),
               store,
               force: true,
             );
-            healed = true;
             LocalMediaIndex.invalidate();
-            return;
+            // Only stop when the upload really landed. A missing
+            // local file / blocked upload used to count as healed
+            // here, so orphan/gallery fallback never ran and the
+            // tile stayed broken forever.
+            final stillBroken = after.media.any(
+              (item) => matches(item) && item.syncPending,
+            );
+            if (!stillBroken) {
+              healed = true;
+              return;
+            }
           }
         }
         // No log in the current account store: upload the matched
@@ -293,12 +307,21 @@ class TripMomentSync {
         // device) straight to the post's trip.
         if (serverTripId.isEmpty) return;
         final index = await LocalMediaIndex.load(force: true);
+        final sizeHits = (sizeBytes ?? 0) > 0
+            ? [
+                for (final local in index.all)
+                  if (local.sizeBytes == sizeBytes &&
+                      (isVideo == null || local.isVideo == isVideo))
+                    local,
+              ]
+            : const <LocalMomentFile>[];
         for (final local in index.all) {
           final hit =
               (clientId.isNotEmpty && local.clientId == clientId) ||
               (serverId.isNotEmpty && local.serverId == serverId) ||
               local.remoteUrl == url ||
-              _sameFileName(local.remoteUrl, url);
+              _sameFileName(local.remoteUrl, url) ||
+              (sizeHits.length == 1 && identical(sizeHits.single, local));
           if (!hit) continue;
           final path = local.fileUrl.startsWith('file:')
               ? local.fileUrl.substring(5)
@@ -306,18 +329,20 @@ class TripMomentSync {
           await ApiClient.instance.uploadTripMoment(
             serverTripId: serverTripId,
             moment: TripMedia(
-              id: local.clientId,
+              id: clientId.isNotEmpty ? clientId : local.clientId,
               kind: local.isVideo
                   ? TripMediaKind.video
                   : TripMediaKind.photo,
               relativePath: path,
-              capturedAt: local.capturedAt ?? DateTime.now(),
+              capturedAt: capturedAt ?? local.capturedAt ?? DateTime.now(),
               latitude: local.latitude,
               longitude: local.longitude,
               remoteUrl: url,
               serverId: local.serverId,
               syncPending: true,
               syncError: serverFileMissing,
+              sizeBytes: sizeBytes ?? local.sizeBytes,
+              durationSec: durationSec,
             ),
             filePath: path,
           );
@@ -326,12 +351,83 @@ class TripMomentSync {
           LocalMediaIndex.invalidate();
           return;
         }
+        // Last resort: the original may still be in the phone
+        // gallery (in-app camera / auto-add source) even when the
+        // trip_media copy and its log are both gone. Exact byte
+        // size + type + capture window only; never guess.
+        if ((sizeBytes ?? 0) > 0 && capturedAt != null) {
+          final galleryPath = await _galleryFileBySize(
+            sizeBytes: sizeBytes!,
+            isVideo: isVideo ?? false,
+            capturedAt: capturedAt,
+          );
+          if (galleryPath != null) {
+            await ApiClient.instance.uploadTripMoment(
+              serverTripId: serverTripId,
+              moment: TripMedia(
+                id: clientId,
+                kind: (isVideo ?? false)
+                    ? TripMediaKind.video
+                    : TripMediaKind.photo,
+                relativePath: galleryPath,
+                capturedAt: capturedAt,
+                remoteUrl: url,
+                serverId: serverId,
+                syncPending: true,
+                syncError: serverFileMissing,
+                sizeBytes: sizeBytes,
+                durationSec: durationSec,
+              ),
+              filePath: galleryPath,
+            );
+            healed = true;
+            _deadUrlCache.remove(url);
+            LocalMediaIndex.invalidate();
+            return;
+          }
+        }
       } catch (_) {
         // Best effort: placeholder/retry remains, cooldown expires.
       } finally {
         if (!healed) _brokenUrlNotes.remove(key);
       }
     }());
+  }
+
+  static Future<String?> _galleryFileBySize({
+    required int sizeBytes,
+    required bool isVideo,
+    required DateTime capturedAt,
+  }) async {
+    try {
+      final permission = await PhotoManager.requestPermissionExtend();
+      if (permission != PermissionState.authorized &&
+          permission != PermissionState.limited) {
+        return null;
+      }
+      final filter = FilterOptionGroup(
+        createTimeCond: DateTimeCond(
+          min: capturedAt.subtract(const Duration(minutes: 3)),
+          max: capturedAt.add(const Duration(minutes: 3)),
+        ),
+      );
+      final paths = await PhotoManager.getAssetPathList(
+        type: isVideo ? RequestType.video : RequestType.image,
+        onlyAll: true,
+        filterOption: filter,
+      );
+      if (paths.isEmpty) return null;
+      final assets = await paths.first.getAssetListPaged(page: 0, size: 100);
+      final hits = <String>[];
+      for (final asset in assets) {
+        final file = await asset.file;
+        if (file == null || !await file.exists()) continue;
+        if (await file.length() == sizeBytes) hits.add(file.path);
+      }
+      return hits.length == 1 ? hits.single : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   static bool _sameFileName(String a, String b) {

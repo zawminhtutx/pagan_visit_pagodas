@@ -43,6 +43,7 @@ class LocalMomentFile {
     this.capturedAt,
     this.serverTripId = '',
     this.tripLogId = '',
+    this.sizeBytes,
   });
 
   /// Local moment id == the clientId sent on upload.
@@ -60,6 +61,7 @@ class LocalMomentFile {
   final DateTime? capturedAt;
   final String serverTripId;
   final String tripLogId;
+  final int? sizeBytes;
 
   bool matches(PostMedia item) =>
       (clientId.isNotEmpty &&
@@ -107,11 +109,25 @@ List<PostMedia> applyLocalMomentFiles(
         break;
       }
     }
+    // Orphan trip_media file (log lost / other account bucket /
+    // relativePath dropped): exact byte size + type is a strong
+    // identity for a dead server row, but only when unique.
+    if (match == null && item.needsRepair && (item.sizeBytes ?? 0) > 0) {
+      final bySize = [
+        for (final local in locals)
+          if (!used.contains(local.clientId) &&
+              !used.contains(local.fileUrl) &&
+              local.sizeBytes == item.sizeBytes &&
+              local.isVideo == item.isVideo)
+            local,
+      ];
+      if (bySize.length == 1) match = bySize.single;
+    }
     if (match == null) {
       resolved.add(item);
       continue;
     }
-    used.add(match.clientId);
+    used.add(match.clientId.isNotEmpty ? match.clientId : match.fileUrl);
     resolved.add(
       item.copyWith(
         url: match.fileUrl,
@@ -125,6 +141,7 @@ List<PostMedia> applyLocalMomentFiles(
   final extras = [
     for (final local in tripLocals)
       if (!used.contains(local.clientId) &&
+              !used.contains(local.fileUrl) &&
           !resolved.any((item) => local.matches(item)))
         local,
   ]..sort(
@@ -169,6 +186,7 @@ class LocalMediaIndex {
   static Future<LocalMediaIndex> _load() async {
     final files = <LocalMomentFile>[];
     final seen = <String>{};
+    final seenPaths = <String>{};
     Future<void> collect(AppUserData app) async {
       for (final journey in app.cities.values) {
         for (final log in journey.tripLogs) {
@@ -177,6 +195,7 @@ class LocalMediaIndex {
             final file = await TripMediaStore.resolve(moment.relativePath);
             if (!await file.exists()) continue;
             if (!seen.add('${moment.id}|${file.path}')) continue;
+            seenPaths.add(file.path);
             files.add(
               LocalMomentFile(
                 clientId: moment.id,
@@ -189,6 +208,7 @@ class LocalMediaIndex {
                 capturedAt: moment.capturedAt,
                 serverTripId: log.serverTripId,
                 tripLogId: log.id,
+                sizeBytes: moment.sizeBytes ?? await file.length(),
               ),
             );
           }
@@ -220,6 +240,45 @@ class LocalMediaIndex {
           }
         } catch (_) {}
       }
+      // Orphan files directly under trip_media/: the file can
+      // outlive its log entry (account switch, log rewrite,
+      // relativePath dropped by a merge). Without this scan the
+      // owner tile stayed 'cannot open' forever even though the
+      // exact photo/video was still on the phone. Matched to a
+      // dead server row by exact size+type (unique only).
+      try {
+        final root = await TripMediaStore.root();
+        if (await root.exists()) {
+          await for (final entity in root.list(recursive: true)) {
+            if (entity is! File || seenPaths.contains(entity.path)) {
+              continue;
+            }
+            final name = entity.uri.pathSegments.last;
+            final dot = name.lastIndexOf('.');
+            if (dot <= 0) continue;
+            final ext = name.substring(dot + 1).toLowerCase();
+            final isVideo = const {
+              'mp4', 'mov', 'm4v', 'webm', 'avi', '3gp', 'mkv',
+            }.contains(ext);
+            final isPhoto = const {
+              'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif',
+            }.contains(ext);
+            if (!isVideo && !isPhoto) continue;
+            final micros = int.tryParse(name.substring(0, dot));
+            files.add(
+              LocalMomentFile(
+                clientId: '',
+                fileUrl: 'file:${entity.path}',
+                isVideo: isVideo,
+                capturedAt: micros == null
+                    ? null
+                    : DateTime.fromMicrosecondsSinceEpoch(micros),
+                sizeBytes: await entity.length(),
+              ),
+            );
+          }
+        }
+      } catch (_) {}
     } catch (_) {
       // No local data (fresh install): server URLs are used as-is.
     }

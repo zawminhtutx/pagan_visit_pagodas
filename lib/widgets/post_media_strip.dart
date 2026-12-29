@@ -63,6 +63,10 @@ class _ResolvedMediaBuilderState extends State<ResolvedMediaBuilder> {
         serverTripId: post.clipTripId.isNotEmpty
             ? post.clipTripId
             : (post.serverTripId ?? ''),
+        sizeBytes: item.sizeBytes,
+        isVideo: item.isVideo,
+        capturedAt: item.capturedAt,
+        durationSec: item.durationSec,
       );
     }
   }

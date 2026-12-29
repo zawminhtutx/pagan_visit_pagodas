@@ -223,6 +223,44 @@ void main() {
 
   });
 
+  test('orphan trip_media file matches dead row by exact size', () {
+    const dead = PostMedia(
+      id: 'srv-video',
+      url: 'https://server/gone.mp4',
+      isVideo: true,
+      clientId: 'media-1',
+      needsRepair: true,
+      sizeBytes: 15907905,
+    );
+    final orphan = LocalMomentFile(
+      clientId: '',
+      fileUrl: 'file:/data/trip_media/t1/123.mp4',
+      isVideo: true,
+      sizeBytes: 15907905,
+    );
+    expect(applyLocalMomentFiles(const [dead], [orphan]).single.url,
+        'file:/data/trip_media/t1/123.mp4');
+    // Ambiguous size: never guess.
+    final twin = LocalMomentFile(
+      clientId: '',
+      fileUrl: 'file:/data/trip_media/t2/456.mp4',
+      isVideo: true,
+      sizeBytes: 15907905,
+    );
+    expect(applyLocalMomentFiles(const [dead], [orphan, twin]).single.url,
+        'https://server/gone.mp4');
+    final parsed = PostMedia.fromJson({
+      'id': 'srv-video',
+      'url': 'https://server/gone.mp4',
+      'type': 'VIDEO',
+      'sizeBytes': 15907905,
+      'durationSec': 6,
+      'needsRepair': true,
+    });
+    expect(parsed.sizeBytes, 15907905);
+    expect(parsed.durationSec, 6);
+  });
+
   test('broken-url heal note retries after cooldown, not once ever', () {
     final now = DateTime(2026, 12, 29, 12);
     expect(TripMomentSync.shouldNoteBroken(null, now), isTrue);

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
@@ -11,6 +12,7 @@ import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
+import 'package:bagan_pilgrimage/widgets/premium_upsell_sheet.dart';
 
 /// Full-screen route replay for a finished (or ongoing) trip.
 ///
@@ -52,6 +54,20 @@ class _TripReplayPageState extends State<TripReplayPage> {
   bool _mapReady = false;
   double _speed = 1;
 
+  /// Hook opening scene: best cover photo + title + short caption
+  /// for the first seconds, so the blog opens like a travel film.
+  /// Tap to skip straight to the route.
+  bool _showHook = true;
+  Timer? _hookTimer;
+
+  /// Background music (synthesized on-device, offline). Played
+  /// through a file-backed player at low volume; paused with the
+  /// replay and ducked out while a video moment plays.
+  TripBlogMusicTrack _music = TripBlogMusicTrack.fromId(
+    AppSettings.instance.blogMusicId,
+  );
+  VideoPlayerController? _musicPlayer;
+
   TripMedia? _activeMoment;
   final List<TripMedia> _momentQueue = [];
 
@@ -69,10 +85,100 @@ class _TripReplayPageState extends State<TripReplayPage> {
     // Start playing straight away when there is something to replay;
     // the user came here to watch it.
     _playing = !_timeline.isEmpty;
+    if (_music.premium) _music = TripBlogMusicTrack.calm;
+    _hookTimer = Timer(const Duration(milliseconds: 3200), () {
+      if (mounted) setState(() => _showHook = false);
+    });
+    _startMusic();
+  }
+
+  Future<void> _startMusic() async {
+    await _musicPlayer?.dispose();
+    _musicPlayer = null;
+    if (_music == TripBlogMusicTrack.none) return;
+    try {
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/trip-blog-${_music.id}.wav');
+      if (!await file.exists()) {
+        await file.writeAsBytes(
+          TripBlogMusic.synthesizeWav(_music),
+          flush: true,
+        );
+      }
+      final player = VideoPlayerController.file(file);
+      await player.initialize();
+      await player.setLooping(true);
+      await player.setVolume(0.35);
+      if (!mounted) {
+        await player.dispose();
+        return;
+      }
+      _musicPlayer = player;
+      if (_playing) await player.play();
+    } catch (_) {
+      // Music is decoration; replay must never fail because of it.
+    }
+  }
+
+  void _syncMusic() {
+    final player = _musicPlayer;
+    if (player == null) return;
+    final videoMoment = _activeMoment?.isVideo ?? false;
+    if (_playing && !videoMoment) {
+      player.play();
+    } else {
+      player.pause();
+    }
+  }
+
+  Future<void> _pickMusic() async {
+    final en = AppSettings.instance.localeCode == 'en';
+    final picked = await showModalBottomSheet<TripBlogMusicTrack>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                en ? 'Background music' : 'နောက်ခံဂီတ',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+            for (final track in TripBlogMusicTrack.values)
+              ListTile(
+                leading: Icon(
+                  track == TripBlogMusicTrack.none
+                      ? Icons.music_off_rounded
+                      : Icons.music_note_rounded,
+                ),
+                title: Text(track.nameFor(en ? 'en' : 'my')),
+                trailing: track.premium
+                    ? const Icon(Icons.lock_rounded, size: 18)
+                    : _music == track
+                    ? const Icon(Icons.check_rounded)
+                    : null,
+                onTap: () => Navigator.of(context).pop(track),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    if (picked.premium) {
+      await showPremiumUpsell(context);
+      return;
+    }
+    setState(() => _music = picked);
+    await AppSettings.instance.setBlogMusicId(picked.id);
+    await _startMusic();
   }
 
   @override
   void dispose() {
+    _hookTimer?.cancel();
+    _musicPlayer?.dispose();
     _clock?.cancel();
     _mapController.dispose();
     super.dispose();
@@ -114,14 +220,19 @@ class _TripReplayPageState extends State<TripReplayPage> {
   }
 
   void _showMoment(TripMedia moment) {
+    _syncMusicSoon();
     setState(() {
       _activeMoment = moment;
       _momentRemaining = TripReplayTimeline.displayDurationFor(moment);
     });
   }
 
+  void _syncMusicSoon() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncMusic());
+
   void _endMoment() {
     if (!mounted) return;
+    _syncMusicSoon();
     if (_momentQueue.isNotEmpty) {
       _showMoment(_momentQueue.removeAt(0));
       return;
@@ -144,10 +255,16 @@ class _TripReplayPageState extends State<TripReplayPage> {
       return;
     }
     setState(() => _playing = !_playing);
+    _syncMusic();
   }
 
   void _restart() {
+    _hookTimer?.cancel();
+    _hookTimer = Timer(const Duration(milliseconds: 3200), () {
+      if (mounted) setState(() => _showHook = false);
+    });
     setState(() {
+      _showHook = true;
       _progress = 0;
       _resumeProgress = 0;
       _armedFrom = -1;
@@ -277,12 +394,20 @@ class _TripReplayPageState extends State<TripReplayPage> {
                         ),
                       ),
                       // Travelled part, solid terracotta.
-                      if (travelled.length > 1)
+                      if (travelled.length > 1) ...[
+                        // Glow underlay so the travelled route reads
+                        // as a lit path, not a plain line.
+                        Polyline(
+                          points: travelled,
+                          strokeWidth: 11,
+                          color: Brand.gold.withValues(alpha: 0.45),
+                        ),
                         Polyline(
                           points: travelled,
                           strokeWidth: 5,
                           color: Brand.terracotta,
                         ),
+                      ],
                     ],
                   ),
                 MarkerLayer(
@@ -382,6 +507,16 @@ class _TripReplayPageState extends State<TripReplayPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
+                    IconButton.filledTonal(
+                      tooltip: 'Music',
+                      onPressed: _pickMusic,
+                      icon: Icon(
+                        _music == TripBlogMusicTrack.none
+                            ? Icons.music_off_rounded
+                            : Icons.music_note_rounded,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     FilterChip(
                       label: const Text('Follow'),
                       selected: _follow,
@@ -410,6 +545,22 @@ class _TripReplayPageState extends State<TripReplayPage> {
                       onTap: _endMoment,
                       onVideoEnded: _endMoment,
                     ),
+            ),
+          ),
+          // Hook opening scene over the route; tap to skip.
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 600),
+              child: _showHook
+                  ? _HookScene(
+                      key: const ValueKey('hook'),
+                      log: widget.log,
+                      onTap: () {
+                        _hookTimer?.cancel();
+                        setState(() => _showHook = false);
+                      },
+                    )
+                  : const SizedBox.shrink(key: ValueKey('no-hook')),
             ),
           ),
           // Controls stay above the moment so Pause/Skip always work.
@@ -662,9 +813,10 @@ class _MomentFullscreen extends StatelessWidget {
 }
 
 class _MomentPhoto extends StatelessWidget {
-  const _MomentPhoto({required this.moment});
+  const _MomentPhoto({required this.moment, this.fit = BoxFit.contain});
 
   final TripMedia moment;
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
@@ -674,7 +826,7 @@ class _MomentPhoto extends StatelessWidget {
         builder: (context, snapshot) {
           final file = snapshot.data;
           if (file != null && file.existsSync()) {
-            return Image.file(file, fit: BoxFit.contain);
+            return Image.file(file, fit: fit);
           }
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
@@ -690,7 +842,7 @@ class _MomentPhoto extends StatelessWidget {
     if (moment.remoteUrl.startsWith('http')) {
       return Image.network(
         moment.remoteUrl,
-        fit: BoxFit.contain,
+        fit: fit,
         errorBuilder: (_, _, _) => const _MomentPlaceholder(isVideo: false),
       );
     }
@@ -815,6 +967,104 @@ class _MomentPlaceholder extends StatelessWidget {
         isVideo ? Icons.videocam_off_outlined : Icons.image_not_supported_outlined,
         color: Colors.white54,
         size: 64,
+      ),
+    );
+  }
+}
+
+
+/// Opening hook: best cover photo with a slow Ken Burns zoom,
+/// trip title and one short caption line. This is the first thing
+/// a viewer sees, so it sells the trip before the route starts.
+class _HookScene extends StatelessWidget {
+  const _HookScene({super.key, required this.log, required this.onTap});
+
+  final TripLog log;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cover = TripBlogStyle.bestCover(log);
+    final en = AppSettings.instance.localeCode == 'en';
+    return GestureDetector(
+      onTap: onTap,
+      child: ColoredBox(
+        color: Colors.black,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (cover != null)
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 1.0, end: 1.12),
+                duration: const Duration(milliseconds: 3400),
+                curve: Curves.easeOut,
+                builder: (context, scale, child) =>
+                    Transform.scale(scale: scale, child: child),
+                child: _MomentPhoto(moment: cover, fit: BoxFit.cover),
+              )
+            else
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFFB8542F), Color(0xFF7A2E18)],
+                  ),
+                ),
+              ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.black87],
+                  stops: [0.45, 1],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 24,
+              right: 24,
+              bottom: 130,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    log.routeName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 32,
+                      fontWeight: FontWeight.w900,
+                      height: 1.15,
+                      shadows: [Shadow(blurRadius: 10, color: Colors.black)],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    TripBlogStyle.hookCaption(
+                      log,
+                      languageCode: en ? 'en' : 'my',
+                    ),
+                    style: const TextStyle(
+                      color: Brand.gold,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      shadows: [Shadow(blurRadius: 8, color: Colors.black)],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    en ? 'Tap to watch the route' : 'လမ်းကြောင်း ကြည့်ရန် နှိပ်ပါ',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

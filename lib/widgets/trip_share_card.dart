@@ -8,7 +8,10 @@ import 'package:share_plus/share_plus.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/services/app_settings.dart';
+import 'package:bagan_pilgrimage/services/trip_blog_style.dart';
 import 'package:bagan_pilgrimage/services/trip_media_store.dart';
+import 'package:bagan_pilgrimage/widgets/premium_upsell_sheet.dart';
 import 'package:bagan_pilgrimage/services/trip_summary.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 
@@ -19,25 +22,59 @@ import 'package:bagan_pilgrimage/theme/brand.dart';
 /// tree into a PNG for the system share sheet — no tile layer, so
 /// capture works offline and never waits on map tiles.
 class TripShareCard extends StatelessWidget {
-  const TripShareCard({super.key, required this.log, required this.places});
+  const TripShareCard({
+    super.key,
+    required this.log,
+    required this.places,
+    this.template = TripBlogTemplate.heritage,
+    this.cover,
+  });
 
   final TripLog log;
   final List<TripVisitedPlace> places;
+  final TripBlogTemplate template;
+
+  /// Hand-picked cover; defaults to the best-scored photo
+  /// (see TripBlogStyle.coverCandidates), not just the first one.
+  final TripMedia? cover;
+
+  List<Color> get _gradient => switch (template) {
+    TripBlogTemplate.heritage => const [
+      Color(0xFFB8542F),
+      Brand.terracotta,
+      Color(0xFF7A2E18),
+    ],
+    TripBlogTemplate.photoJournal => const [
+      Color(0xFF3E5C50),
+      Color(0xFF2C443B),
+      Color(0xFF17251F),
+    ],
+    TripBlogTemplate.sunset => const [
+      Color(0xFF8E2A5C),
+      Color(0xFFC75146),
+      Color(0xFFE8A04A),
+    ],
+    TripBlogTemplate.midnight => const [
+      Color(0xFF1B2340),
+      Color(0xFF2C3A6B),
+      Color(0xFF0D1120),
+    ],
+  };
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final cover = TripSummary.coverPhoto(log);
+    final cover = this.cover ?? TripBlogStyle.bestCover(log);
     final route = [for (final point in log.track) point.point];
     return AspectRatio(
       aspectRatio: 4 / 5,
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFB8542F), Brand.terracotta, Color(0xFF7A2E18)],
+            colors: _gradient,
           ),
         ),
         child: ClipRRect(
@@ -98,6 +135,26 @@ class TripShareCard extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                             height: 1.15,
                           ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      TripBlogStyle.hookCaption(
+                        log,
+                        placeNames: [
+                          for (final place in places)
+                            place.nameFor(
+                              AppSettings.instance.localeCode,
+                            ),
+                        ],
+                        languageCode: AppSettings.instance.localeCode,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Brand.cream.withValues(alpha: 0.92),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Row(
@@ -304,6 +361,19 @@ class _TripSharePreview extends StatefulWidget {
 class _TripSharePreviewState extends State<_TripSharePreview> {
   final _cardKey = GlobalKey();
   bool _sharing = false;
+  late TripBlogTemplate _template = TripBlogTemplate.fromId(
+    AppSettings.instance.blogTemplateId,
+  );
+  TripMedia? _cover;
+
+  void _pickTemplate(TripBlogTemplate template) {
+    if (template.premium) {
+      showPremiumUpsell(context);
+      return;
+    }
+    setState(() => _template = template);
+    AppSettings.instance.setBlogTemplateId(template.id);
+  }
 
   Future<void> _share() async {
     if (_sharing) return;
@@ -375,8 +445,84 @@ class _TripSharePreviewState extends State<_TripSharePreview> {
             const SizedBox(height: 16),
             RepaintBoundary(
               key: _cardKey,
-              child: TripShareCard(log: widget.log, places: widget.places),
+              child: TripShareCard(
+                log: widget.log,
+                places: widget.places,
+                template: _template,
+                cover: _cover,
+              ),
             ),
+            const SizedBox(height: 14),
+            // Template picker: free styles apply at once, premium
+            // styles open the blog-quality upsell.
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final template in TripBlogTemplate.values)
+                  ChoiceChip(
+                    avatar: template.premium
+                        ? const Icon(Icons.lock_rounded, size: 16)
+                        : null,
+                    label: Text(
+                      template.nameFor(AppSettings.instance.localeCode),
+                    ),
+                    selected: _template == template,
+                    onSelected: (_) => _pickTemplate(template),
+                  ),
+              ],
+            ),
+            if (TripBlogStyle.coverCandidates(widget.log).length > 1) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  AppSettings.instance.localeCode == 'en'
+                      ? 'Cover photo'
+                      : 'Cover ဓာတ်ပုံ ရွေးပါ',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 64,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (final candidate
+                        in TripBlogStyle.coverCandidates(widget.log))
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: GestureDetector(
+                          onTap: () => setState(() => _cover = candidate),
+                          child: Container(
+                            width: 64,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color:
+                                    (_cover ??
+                                                TripBlogStyle.bestCover(
+                                                  widget.log,
+                                                ))
+                                            ?.id ==
+                                        candidate.id
+                                    ? Brand.terracotta
+                                    : Colors.transparent,
+                                width: 3,
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: _CoverPhoto(media: candidate),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             Row(
               children: [

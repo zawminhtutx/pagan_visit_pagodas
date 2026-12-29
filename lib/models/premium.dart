@@ -1,7 +1,9 @@
 /// Premium plan config + status, from the travel_note backend:
 ///
 /// - `GET /premium/config` ->
-///   `{priceMmk, currency: "MMK", freePhotosPerTrip, freeVideosPerTrip}`
+///   `{priceMmk, price2MonthsMmk, price3MonthsMmk, currency: "MMK",
+///     freePhotosPerTrip, freeVideosPerTrip,
+///     premiumPhotosPerTrip, premiumVideosPerTrip}`
 /// - `GET /me/premium` ->
 ///   `{isPremium, premiumUntil (ISO|null), config: {...}}`
 ///
@@ -12,24 +14,47 @@
 class PremiumConfig {
   const PremiumConfig({
     required this.priceMmk,
+    this.price2MonthsMmk = 50000,
+    this.price3MonthsMmk = 75000,
     this.currency = 'MMK',
     required this.freePhotosPerTrip,
     required this.freeVideosPerTrip,
+    this.premiumPhotosPerTrip = 50,
+    this.premiumVideosPerTrip = 10,
   });
 
-  /// Offline seed matching the backend defaults (25,000 MMK,
-  /// 10 photos / 3 videos per free trip). Replaced by the server
-  /// config on the first fetch and then cached; see PremiumService.
+  /// Offline seed matching the backend defaults (packages
+  /// 25,000 / 50,000 / 75,000 MMK for 1 / 2 / 3 months; Free
+  /// 10 photos / 1 video, Premium 50 photos / 10 videos per trip).
+  /// Replaced by the server config on the first fetch and then
+  /// cached; see PremiumService.
   static const fallback = PremiumConfig(
     priceMmk: 25000,
     freePhotosPerTrip: 10,
-    freeVideosPerTrip: 3,
+    freeVideosPerTrip: 1,
   );
 
+  /// 1-month package price.
   final int priceMmk;
+  final int price2MonthsMmk;
+  final int price3MonthsMmk;
   final String currency;
   final int freePhotosPerTrip;
   final int freeVideosPerTrip;
+  final int premiumPhotosPerTrip;
+  final int premiumVideosPerTrip;
+
+  /// Package price for [months] (1, 2 or 3).
+  int packagePriceMmk(int months) => switch (months) {
+    2 => price2MonthsMmk,
+    3 => price3MonthsMmk,
+    _ => priceMmk,
+  };
+
+  String formattedPackagePrice(int months, String languageCode) {
+    final amount = formatGrouped(packagePriceMmk(months));
+    return languageCode == 'my' ? '$amount ကျပ်' : '$amount $currency';
+  }
 
   factory PremiumConfig.fromJson(Map<String, dynamic> json) {
     // Tolerate a nested `{config: {...}}` / `{premium: {...}}` wrapper
@@ -58,6 +83,14 @@ class PremiumConfig {
         const ['priceMmk', 'price_mmk', 'price'],
         fallback.priceMmk,
       ),
+      price2MonthsMmk: pickInt(
+        const ['price2MonthsMmk', 'price_2_months_mmk'],
+        fallback.price2MonthsMmk,
+      ),
+      price3MonthsMmk: pickInt(
+        const ['price3MonthsMmk', 'price_3_months_mmk'],
+        fallback.price3MonthsMmk,
+      ),
       currency: currency.isEmpty ? 'MMK' : currency,
       freePhotosPerTrip: pickInt(
         const ['freePhotosPerTrip', 'free_photos_per_trip'],
@@ -67,14 +100,26 @@ class PremiumConfig {
         const ['freeVideosPerTrip', 'free_videos_per_trip'],
         fallback.freeVideosPerTrip,
       ),
+      premiumPhotosPerTrip: pickInt(
+        const ['premiumPhotosPerTrip', 'premium_photos_per_trip'],
+        fallback.premiumPhotosPerTrip,
+      ),
+      premiumVideosPerTrip: pickInt(
+        const ['premiumVideosPerTrip', 'premium_videos_per_trip'],
+        fallback.premiumVideosPerTrip,
+      ),
     );
   }
 
   Map<String, dynamic> toJson() => {
     'priceMmk': priceMmk,
+    'price2MonthsMmk': price2MonthsMmk,
+    'price3MonthsMmk': price3MonthsMmk,
     'currency': currency,
     'freePhotosPerTrip': freePhotosPerTrip,
     'freeVideosPerTrip': freeVideosPerTrip,
+    'premiumPhotosPerTrip': premiumPhotosPerTrip,
+    'premiumVideosPerTrip': premiumVideosPerTrip,
   };
 
   /// `25,000 ကျပ် / လ` (my) / `25,000 MMK / month` (en). Grouping is
@@ -150,11 +195,19 @@ class PremiumStatus {
   };
 }
 
-/// Pure per-trip free-limit decision, shared by the capture/attach/
-/// auto-add guards and the tests. Premium is unlimited; free trips
-/// may hold [PremiumConfig.freePhotosPerTrip] photos and
-/// [PremiumConfig.freeVideosPerTrip] videos (server-enforced too).
+/// Pure per-trip limit decision, shared by the capture/attach/
+/// auto-add guards and the tests. BOTH plans are capped (Free
+/// 10 photos / 1 video, Premium 50 photos / 10 videos by default;
+/// Premium is not unlimited), server-enforced too.
 abstract final class PremiumLimit {
+  static int limitFor({
+    required bool isPremium,
+    required PremiumConfig config,
+    required bool video,
+  }) => isPremium
+      ? (video ? config.premiumVideosPerTrip : config.premiumPhotosPerTrip)
+      : (video ? config.freeVideosPerTrip : config.freePhotosPerTrip);
+
   static bool canAdd({
     required bool isPremium,
     required PremiumConfig config,
@@ -162,41 +215,38 @@ abstract final class PremiumLimit {
     required int currentVideos,
     required bool addingVideo,
   }) {
-    if (isPremium) return true;
-    return addingVideo
-        ? currentVideos < config.freeVideosPerTrip
-        : currentPhotos < config.freePhotosPerTrip;
+    final current = addingVideo ? currentVideos : currentPhotos;
+    return current <
+        limitFor(isPremium: isPremium, config: config, video: addingVideo);
   }
 
-  /// True when a finished free trip holds more photos/videos than
-  /// the per-trip limit (e.g. Premium expired, or the admin lowered
-  /// the limit). The trip-detail screen then prompts Premium; if
-  /// the user does not upgrade they remove media themselves until
-  /// back within the limit. Premium is never over.
+  /// True when a finished trip holds more photos/videos than the
+  /// current plan's per-trip limit (e.g. Premium expired, or the
+  /// admin lowered the limit). The trip-detail screen then prompts
+  /// Premium (free) or asks the user to remove media themselves
+  /// until back within the limit.
   static bool overLimit({
     required bool isPremium,
     required PremiumConfig config,
     required int photos,
     required int videos,
   }) {
-    if (isPremium) return false;
-    return photos > config.freePhotosPerTrip ||
-        videos > config.freeVideosPerTrip;
+    return photos >
+            limitFor(isPremium: isPremium, config: config, video: false) ||
+        videos > limitFor(isPremium: isPremium, config: config, video: true);
   }
 
-  /// How many more of one kind a free trip may still add (0 when the
-  /// limit is already reached); null means unlimited (Premium).
-  static int? remaining({
+  /// How many more of one kind a trip may still add (0 when the
+  /// limit is already reached).
+  static int remaining({
     required bool isPremium,
     required PremiumConfig config,
     required int currentCount,
     required bool video,
   }) {
-    if (isPremium) return null;
-    final limit = video
-        ? config.freeVideosPerTrip
-        : config.freePhotosPerTrip;
-    final left = limit - currentCount;
+    final left =
+        limitFor(isPremium: isPremium, config: config, video: video) -
+        currentCount;
     return left < 0 ? 0 : left;
   }
 }

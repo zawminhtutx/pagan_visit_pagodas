@@ -2517,10 +2517,10 @@ Use “Add a city” below to add one yourself.'**
   String premiumFreeVideos(int count);
 
   /// **'Unlimited photos per trip'**
-  String get premiumUnlimitedPhotos;
+  String premiumUnlimitedPhotos(int count);
 
   /// **'Unlimited videos per trip'**
-  String get premiumUnlimitedVideos;
+  String premiumUnlimitedVideos(int count);
 
   /// **'Standard photo quality'**
   String get premiumStandardQuality;
@@ -2550,13 +2550,13 @@ Use “Add a city” below to add one yourself.'**
   ///
   /// In en, this message translates to:
   /// **'Free trips can add up to {count} photos per trip. Go Premium for unlimited photos and videos.'**
-  String premiumLimitPhotoBody(int count);
+  String premiumLimitPhotoBody(int count, int premiumCount);
 
   /// No description provided for @{premiumLimitVideoBody}.
   ///
   /// In en, this message translates to:
   /// **'Free trips can add up to {count} videos per trip. Go Premium for unlimited photos and videos.'**
-  String premiumLimitVideoBody(int count);
+  String premiumLimitVideoBody(int count, int premiumCount);
 
   /// **'View Premium'**
   String get premiumViewPremium;
@@ -2598,6 +2598,30 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
     'that was used.',
   );
+
+  String get premiumPackagesTitle;
+
+  String premiumPackageMonths(int months);
+
+  String premiumPackageMonthsPlural(int months);
+
+  String get premiumRedeemTitle;
+
+  String get premiumRedeemHint;
+
+  String get premiumRedeemButton;
+
+  String premiumRedeemSuccess(String date);
+
+  String get premiumRedeemInvalid;
+
+  String get premiumRedeemUsed;
+
+  String get premiumRedeemError;
+
+  String get premiumPlanLimitTitle;
+
+  String premiumPlanLimitPhotoBody(int count);
+
+  String premiumPlanLimitVideoBody(int count);
 }
-
-

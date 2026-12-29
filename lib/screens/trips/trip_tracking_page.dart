@@ -131,9 +131,9 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     videos: log.media.where((item) => item.isVideo).length,
   );
 
-  /// Free per-trip photo/video limit guard. Premium is unlimited.
-  /// Returns false (after showing the Premium notice) when this
-  /// moment would pass the free limit; trip recording/GPS itself
+  /// Per-trip photo/video limit guard (Free 10/1, Premium 50/10 by
+  /// default). Returns false (after showing the limit notice) when
+  /// this moment would pass the current plan's limit; trip recording/GPS itself
   /// is never blocked, and offline the cached status decides.
   Future<bool> _guardMoment({required bool video}) async {
     final log = _tracker.log;

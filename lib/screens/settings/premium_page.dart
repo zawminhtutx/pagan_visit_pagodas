@@ -23,6 +23,58 @@ class PremiumPage extends StatefulWidget {
 class _PremiumPageState extends State<PremiumPage> {
   bool _loading = true;
   bool _stale = false;
+  bool _redeeming = false;
+  final _codeController = TextEditingController();
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _redeem() async {
+    final code = _codeController.text.trim();
+    if (code.isEmpty || _redeeming) return;
+    final l10n = context.l10n;
+    setState(() => _redeeming = true);
+    try {
+      final status = await PremiumService.redeemCode(code);
+      if (!mounted) return;
+      _codeController.clear();
+      setState(() {
+        _redeeming = false;
+        _stale = false;
+      });
+      final until = status.premiumUntil;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            until == null
+                ? l10n.premiumStatusPremium
+                : l10n.premiumRedeemSuccess(_formatDate(until)),
+          ),
+        ),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _redeeming = false);
+      final message = switch (error.code) {
+        'PACKAGE_CODE_USED' || 'PACKAGE_CODE_REVOKED' =>
+          l10n.premiumRedeemUsed,
+        'PACKAGE_CODE_INVALID' => l10n.premiumRedeemInvalid,
+        _ => l10n.premiumRedeemError,
+      };
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _redeeming = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.premiumRedeemError)));
+    }
+  }
 
   @override
   void initState() {
@@ -122,11 +174,21 @@ class _PremiumPageState extends State<PremiumPage> {
             const SizedBox(height: 20),
             _ComparisonCard(config: config, isPremium: isPremium),
             const SizedBox(height: 16),
+            _PackagesCard(config: config, languageCode: languageCode),
+            const SizedBox(height: 16),
             _InfoCard(
               icon: Icons.admin_panel_settings_outlined,
               title: l10n.premiumManualActivationTitle,
               body: l10n.premiumManualActivationBody,
             ),
+            if (loggedIn) ...[
+              const SizedBox(height: 16),
+              _RedeemCard(
+                controller: _codeController,
+                redeeming: _redeeming,
+                onRedeem: _redeem,
+              ),
+            ],
             const SizedBox(height: 12),
             Text(
               l10n.premiumPriceNote,
@@ -315,11 +377,11 @@ class _ComparisonCard extends StatelessWidget {
     final rows = <(String, String)>[
       (
         l10n.premiumFreePhotos(config.freePhotosPerTrip),
-        l10n.premiumUnlimitedPhotos,
+        l10n.premiumUnlimitedPhotos(config.premiumPhotosPerTrip),
       ),
       (
         l10n.premiumFreeVideos(config.freeVideosPerTrip),
-        l10n.premiumUnlimitedVideos,
+        l10n.premiumUnlimitedVideos(config.premiumVideosPerTrip),
       ),
       (l10n.premiumStandardQuality, l10n.premiumHigherQuality),
     ];
@@ -390,6 +452,133 @@ class _ComparisonCard extends StatelessWidget {
               ),
               if (i != rows.length - 1) const SizedBox(height: 14),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PackagesCard extends StatelessWidget {
+  const _PackagesCard({required this.config, required this.languageCode});
+
+  final PremiumConfig config;
+  final String languageCode;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.premiumPackagesTitle,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (final months in const [1, 2, 3]) ...[
+              Row(
+                children: [
+                  const Icon(
+                    Icons.workspace_premium,
+                    size: 20,
+                    color: Brand.terracotta,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      months == 1
+                          ? l10n.premiumPackageMonths(months)
+                          : l10n.premiumPackageMonthsPlural(months),
+                    ),
+                  ),
+                  Text(
+                    config.formattedPackagePrice(months, languageCode),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+              if (months != 3) const SizedBox(height: 12),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RedeemCard extends StatelessWidget {
+  const _RedeemCard({
+    required this.controller,
+    required this.redeeming,
+    required this.onRedeem,
+  });
+
+  final TextEditingController controller;
+  final bool redeeming;
+  final VoidCallback onRedeem;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.premiumRedeemTitle,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              textCapitalization: TextCapitalization.characters,
+              autocorrect: false,
+              decoration: InputDecoration(
+                hintText: l10n.premiumRedeemHint,
+                prefixIcon: const Icon(Icons.confirmation_number_outlined),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onSubmitted: (_) => onRedeem(),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: redeeming ? null : onRedeem,
+              style: FilledButton.styleFrom(
+                backgroundColor: Brand.terracotta,
+                foregroundColor: Colors.white,
+              ),
+              icon: redeeming
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.workspace_premium),
+              label: Text(l10n.premiumRedeemButton),
+            ),
           ],
         ),
       ),

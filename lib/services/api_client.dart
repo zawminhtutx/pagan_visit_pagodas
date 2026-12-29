@@ -507,6 +507,18 @@ class ApiClient {
     return PremiumStatus.fromJson(decoded);
   }
 
+  /// Redeem an admin-issued Premium package code (1/2/3 months).
+  /// Returns the new status incl. expiry; throws [ApiException]
+  /// (PACKAGE_CODE_INVALID / _USED / _REVOKED) for a bad code.
+  Future<PremiumStatus> redeemPremiumCode(String code) async {
+    final decoded = await _send(
+      'POST',
+      '/me/premium/redeem',
+      body: {'code': code.trim()},
+    );
+    return PremiumStatus.fromJson(decoded);
+  }
+
   Future<UserProfileData> patchProfile(UserProfileData profile) async {
     final decoded = await _send('PATCH', '/me/profile', body: profile.toApiBody());
     return UserProfileData.fromJson(decoded);

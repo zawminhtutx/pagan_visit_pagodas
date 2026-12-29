@@ -11,12 +11,21 @@ void main() {
         'priceMmk': 25000,
         'currency': 'MMK',
         'freePhotosPerTrip': 10,
-        'freeVideosPerTrip': 3,
+        'freeVideosPerTrip': 1,
+        'premiumPhotosPerTrip': 50,
+        'premiumVideosPerTrip': 10,
+        'price2MonthsMmk': 50000,
+        'price3MonthsMmk': 75000,
       });
       expect(config.priceMmk, 25000);
       expect(config.currency, 'MMK');
       expect(config.freePhotosPerTrip, 10);
-      expect(config.freeVideosPerTrip, 3);
+      expect(config.freeVideosPerTrip, 1);
+      expect(config.premiumPhotosPerTrip, 50);
+      expect(config.premiumVideosPerTrip, 10);
+      expect(config.packagePriceMmk(1), 25000);
+      expect(config.packagePriceMmk(2), 50000);
+      expect(config.packagePriceMmk(3), 75000);
     });
 
     test('admin-changed price/limits are honoured, not hardcoded', () {
@@ -35,7 +44,9 @@ void main() {
       final config = PremiumConfig.fromJson({});
       expect(config.priceMmk, PremiumConfig.fallback.priceMmk);
       expect(config.freePhotosPerTrip, 10);
-      expect(config.freeVideosPerTrip, 3);
+      expect(config.freeVideosPerTrip, 1);
+      expect(config.premiumPhotosPerTrip, 50);
+      expect(config.premiumVideosPerTrip, 10);
     });
 
     test('nested config wrapper and string numbers parse', () {
@@ -85,7 +96,7 @@ void main() {
           'priceMmk': 25000,
           'currency': 'MMK',
           'freePhotosPerTrip': 10,
-          'freeVideosPerTrip': 3,
+          'freeVideosPerTrip': 1,
         },
       });
       expect(status.isPremium, isTrue);
@@ -140,7 +151,7 @@ void main() {
           isPremium: false,
           config: config,
           currentPhotos: 10,
-          currentVideos: 2,
+          currentVideos: 0,
           addingVideo: true,
         ),
         isTrue,
@@ -150,32 +161,52 @@ void main() {
           isPremium: false,
           config: config,
           currentPhotos: 0,
-          currentVideos: 3,
+          currentVideos: 1,
           addingVideo: true,
         ),
         isFalse,
       );
     });
 
-    test('premium is unlimited', () {
+    test('premium is capped at 50 photos / 10 videos, not unlimited', () {
       expect(
         PremiumLimit.canAdd(
           isPremium: true,
           config: config,
-          currentPhotos: 500,
-          currentVideos: 500,
+          currentPhotos: 49,
+          currentVideos: 9,
           addingVideo: true,
         ),
         isTrue,
       );
       expect(
+        PremiumLimit.canAdd(
+          isPremium: true,
+          config: config,
+          currentPhotos: 50,
+          currentVideos: 0,
+          addingVideo: false,
+        ),
+        isFalse,
+      );
+      expect(
+        PremiumLimit.canAdd(
+          isPremium: true,
+          config: config,
+          currentPhotos: 0,
+          currentVideos: 10,
+          addingVideo: true,
+        ),
+        isFalse,
+      );
+      expect(
         PremiumLimit.remaining(
           isPremium: true,
           config: config,
-          currentCount: 500,
+          currentCount: 40,
           video: false,
         ),
-        isNull,
+        10,
       );
     });
 
@@ -210,7 +241,7 @@ void main() {
           isPremium: false,
           config: config,
           photos: 0,
-          videos: 4,
+          videos: 2,
         ),
         isTrue,
       );
@@ -219,21 +250,39 @@ void main() {
           isPremium: false,
           config: config,
           photos: 10,
-          videos: 3,
+          videos: 1,
         ),
         isFalse,
       );
     });
 
-    test('premium is never over', () {
+    test('premium over 50/10 is over', () {
       expect(
         PremiumLimit.overLimit(
           isPremium: true,
           config: config,
-          photos: 500,
-          videos: 500,
+          photos: 50,
+          videos: 10,
         ),
         isFalse,
+      );
+      expect(
+        PremiumLimit.overLimit(
+          isPremium: true,
+          config: config,
+          photos: 51,
+          videos: 0,
+        ),
+        isTrue,
+      );
+      expect(
+        PremiumLimit.overLimit(
+          isPremium: true,
+          config: config,
+          photos: 0,
+          videos: 11,
+        ),
+        isTrue,
       );
     });
   });

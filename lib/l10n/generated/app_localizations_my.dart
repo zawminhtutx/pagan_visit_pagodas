@@ -1367,10 +1367,10 @@ class AppLocalizationsMy extends AppLocalizations {
   String get premiumTitle => 'Premium';
 
   @override
-  String get premiumSettingsSubtitle => 'ခရီးစဉ် ဓာတ်ပုံ/ဗီဒီယို အကန့်အသတ်မရှိ၊ အရည်အသွေး ပိုကောင်း';
+  String get premiumSettingsSubtitle => 'ခရီးစဉ် ဓာတ်ပုံ/ဗီဒီယို ပိုထည့်နိုင်၊ အရည်အသွေး ပိုကောင်း';
 
   @override
-  String get premiumHeroBody => 'ခရီးစဉ်ရဲ့ အမှတ်တရတိုင်းကို သိမ်းထားပါ — ခရီးစဉ်တစ်ခုအတွက် ဓာတ်ပုံ/ဗီဒီယို အကန့်အသတ် မရှိပါ။';
+  String get premiumHeroBody => 'ခရီးစဉ်ရဲ့ အမှတ်တရတွေ ပိုသိမ်းထားပါ — Premium က ခရီးစဉ်တစ်ခုအတွက် ဓာတ်ပုံ/ဗီဒီယို ကန့်သတ်ချက် ပိုများပါတယ်။';
 
   @override
   String get premiumCurrentPlan => 'လက်ရှိ အစီအစဉ်';
@@ -1385,6 +1385,12 @@ class AppLocalizationsMy extends AppLocalizations {
   String premiumUntil(String date) {
     return 'Premium သက်တမ်း $date အထိ';
   }
+
+  @override
+  String get premiumViewPremium => 'Premium ကြည့်မည်';
+
+  @override
+  String get premiumRequiredNotice => 'ဤအမှတ်တရ တင်၍ မရပါ — သင့်အစီအစဉ်၏ ခရီးစဉ်လိုက် ကန့်သတ်ချက် ပြည့်သွားပြီ။';
 
   @override
   String get premiumFreePlan => 'အခမဲ့';
@@ -1403,10 +1409,14 @@ class AppLocalizationsMy extends AppLocalizations {
   }
 
   @override
-  String get premiumUnlimitedPhotos => 'ခရီးစဉ်တစ်ခုလျှင် ဓာတ်ပုံ အကန့်အသတ်မရှိ';
+  String premiumUnlimitedPhotos(int count) {
+    return 'ခရီးစဉ်တစ်ခုလျှင် ဓာတ်ပုံ $count ပုံ';
+  }
 
   @override
-  String get premiumUnlimitedVideos => 'ခရီးစဉ်တစ်ခုလျှင် ဗီဒီယို အကန့်အသတ်မရှိ';
+  String premiumUnlimitedVideos(int count) {
+    return 'ခရီးစဉ်တစ်ခုလျှင် ဗီဒီယို $count ခု';
+  }
 
   @override
   String get premiumStandardQuality => 'ဓာတ်ပုံ အရည်အသွေး ပုံမှန်';
@@ -1418,7 +1428,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get premiumManualActivationTitle => 'ဘယ်လို ဖွင့်ရမလဲ';
 
   @override
-  String get premiumManualActivationBody => 'Online ငွေချေမှု မရသေးပါ။ ကိုယ်တိုင် ငွေချေပြီး admin/developer ကို ဆက်သွယ်ပါ — ငွေချေပြီးနောက် admin က သင့်အကောင့်တွင် Premium ဖွင့်ပေးမည်။';
+  String get premiumManualActivationBody => 'admin/developer ထံမှ ၁ လ၊ ၂ လ သို့မဟုတ် ၃ လ package ဝယ်ပြီး အောက်မှာ package code ထည့်ပါ — Premium ချက်ချင်း စတင်ပြီး ရှိပြီးသား သက်တမ်းပေါ် ထပ်ပေါင်းပေးမည်။';
 
   @override
   String get premiumLoginPrompt => 'သင့် Premium အခြေအနေကို ကြည့်ရန်နှင့် အကောင့်တွင် Premium ဖွင့်ရန် အကောင့်ဝင်ပါ။';
@@ -1427,24 +1437,67 @@ class AppLocalizationsMy extends AppLocalizations {
   String get premiumOfflineNote => 'ဒီဖုန်းမှာ နောက်ဆုံး သိမ်းထားတဲ့ ဈေးနှုန်းနှင့် အခြေအနေကို ပြထားသည်။ အသစ်ကြည့်ရန် internet ချိတ်ပါ။';
 
   @override
-  String get premiumPriceNote => 'ဈေးနှုန်းနှင့် အခမဲ့ အကန့်အသတ်များကို admin က သတ်မှတ်ထားပြီး ပြောင်းနိုင်သည်။ ဤနေရာတွင် ပြထားသည်မှာ server မှ နောက်ဆုံး တန်ဖိုးများဖြစ်သည်။';
+  String get premiumPriceNote => 'Package ဈေးနှုန်းနှင့် ခရီးစဉ်လိုက် ကန့်သတ်ချက်များကို admin က သတ်မှတ်ထားပြီး ပြောင်းနိုင်သည်။ ဤနေရာတွင် ပြထားသည်မှာ server မှ နောက်ဆုံး တန်ဖိုးများဖြစ်သည်။';
 
   @override
   String get premiumLimitTitle => 'အခမဲ့ အကန့်အသတ် ပြည့်သွားပြီ';
 
   @override
-  String premiumLimitPhotoBody(int count) {
-    return 'အခမဲ့ ခရီးစဉ်တွင် ဓာတ်ပုံ $count ပုံအထိပဲ ထည့်နိုင်သည်။ ဓာတ်ပုံ/ဗီဒီယို အကန့်အသတ်မရှိ ရရန် Premium ယူပါ။';
+  String premiumLimitPhotoBody(int count, int premiumCount) {
+    return 'အခမဲ့ ခရီးစဉ်တွင် ဓာတ်ပုံ $count ပုံအထိပဲ ထည့်နိုင်သည်။ Premium ယူရင် ခရီးစဉ်တစ်ခုလျှင် ဓာတ်ပုံ $premiumCount ပုံအထိ ထည့်နိုင်မည်။';
   }
 
   @override
-  String premiumLimitVideoBody(int count) {
-    return 'အခမဲ့ ခရီးစဉ်တွင် ဗီဒီယို $count ခုအထိပဲ ထည့်နိုင်သည်။ ဓာတ်ပုံ/ဗီဒီယို အကန့်အသတ်မရှိ ရရန် Premium ယူပါ။';
+  String premiumLimitVideoBody(int count, int premiumCount) {
+    return 'အခမဲ့ ခရီးစဉ်တွင် ဗီဒီယို $count ခုအထိပဲ ထည့်နိုင်သည်။ Premium ယူရင် ခရီးစဉ်တစ်ခုလျှင် ဗီဒီယို $premiumCount ခုအထိ ထည့်နိုင်မည်။';
   }
 
   @override
-  String get premiumViewPremium => 'Premium ကြည့်မည်';
+  String get premiumPackagesTitle => 'Package များ';
 
   @override
-  String get premiumRequiredNotice => 'ဤအမှတ်တရ တင်၍ မရပါ — အခမဲ့ ခရီးစဉ် အကန့်အသတ် ပြည့်သွားပြီ။ ဓာတ်ပုံ/ဗီဒီယို အကန့်အသတ်မရှိ ရရန် Premium ယူပါ။';
+  String premiumPackageMonths(int months) {
+    return '$months လ package';
+  }
+
+  @override
+  String premiumPackageMonthsPlural(int months) {
+    return '$months လ package';
+  }
+
+  @override
+  String get premiumRedeemTitle => 'Package code ထည့်ပါ';
+
+  @override
+  String get premiumRedeemHint => 'TN-XXXX-XXXX-XXXX';
+
+  @override
+  String get premiumRedeemButton => 'Premium ဖွင့်မည်';
+
+  @override
+  String premiumRedeemSuccess(String date) {
+    return 'Premium ကို $date အထိ ဖွင့်ပြီးပါပြီ။';
+  }
+
+  @override
+  String get premiumRedeemInvalid => 'Package code မတွေ့ပါ။ Code ကို စစ်ပြီး ထပ်ကြိုးစားပါ။';
+
+  @override
+  String get premiumRedeemUsed => 'ဒီ package code ကို သုံးပြီးသားဖြစ်သည်။';
+
+  @override
+  String get premiumRedeemError => 'ဖွင့်၍ မရပါ။ Internet စစ်ပြီး ထပ်ကြိုးစားပါ။';
+
+  @override
+  String get premiumPlanLimitTitle => 'Premium ကန့်သတ်ချက် ပြည့်သွားပြီ';
+
+  @override
+  String premiumPlanLimitPhotoBody(int count) {
+    return 'Premium ခရီးစဉ်တွင် ဓာတ်ပုံ $count ပုံအထိပဲ ထည့်နိုင်သည်။ နောက်တစ်ပုံ ထည့်ရန် တစ်ပုံ ဖယ်ပါ။';
+  }
+
+  @override
+  String premiumPlanLimitVideoBody(int count) {
+    return 'Premium ခရီးစဉ်တွင် ဗီဒီယို $count ခုအထိပဲ ထည့်နိုင်သည်။ နောက်တစ်ခု ထည့်ရန် တစ်ခုဖယ်ပါ။';
+  }
 }

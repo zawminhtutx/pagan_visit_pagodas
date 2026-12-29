@@ -1,7 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
+import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
+import 'package:bagan_pilgrimage/widgets/map/pagoda_map_pin.dart';
+
+/// Trip name auto-built from the checked locations, in check order:
+/// `A → B → C`. Blank names are skipped.
+String customTripAutoName(Iterable<String> placeNames) => [
+  for (final name in placeNames)
+    if (name.trim().isNotEmpty) name.trim(),
+].join(' → ');
+
+/// Whether a selection change may rewrite the trip-name field: only
+/// while it is empty or still holds the previous auto-generated name.
+/// Once the user types their own name it is never overwritten.
+bool customTripNameIsAuto(String current, String lastAuto) =>
+    current.trim().isEmpty || current == lastAuto;
 
 class CreateCustomRoutePage extends StatefulWidget {
   const CreateCustomRoutePage({
@@ -21,7 +38,13 @@ class CreateCustomRoutePage extends StatefulWidget {
 class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
   final _name = TextEditingController();
   final _query = TextEditingController();
+  /// Checked place ids in check order (Dart sets keep insertion
+  /// order), so the auto trip name lists them A → B → C as checked.
   final _selected = <String>{};
+
+  /// Last name this page auto-filled; a manual edit diverging from
+  /// it stops auto-filling (the field stays editable).
+  String _lastAutoName = '';
   List<RecommendedPlace> _recommended = const [];
   Map<String, RecommendedCity> _citiesById = const {};
   bool _loadingRecommended = false;
@@ -34,6 +57,17 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
     if (existing != null) {
       _name.text = existing.name;
       _selected.addAll(existing.placeIds);
+      // If the saved name is exactly the auto name of its places,
+      // keep auto-filling on further checks; a custom name is kept.
+      final byId = {
+        for (final place in [...widget.data.places, ...widget.extraPlaces])
+          place.id: place,
+      };
+      final auto = customTripAutoName([
+        for (final id in existing.placeIds)
+          if (byId[id] != null) _placeName(byId[id]!),
+      ]);
+      if (auto.isNotEmpty && existing.name == auto) _lastAutoName = auto;
     }
     _loadRecommended();
   }
@@ -95,6 +129,70 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
             place.engName.toLowerCase().contains(query))
           place,
     ];
+  }
+
+  String _placeName(Pagoda place) =>
+      AppSettings.instance.localeCode == 'en' && place.engName.isNotEmpty
+      ? place.engName
+      : place.mmName;
+
+  /// Checking/unchecking a location rewrites the trip name with the
+  /// checked location names in check order (A → B → C), unless the
+  /// user has typed their own name.
+  void _syncAutoName() {
+    if (!customTripNameIsAuto(_name.text, _lastAutoName)) return;
+    final byId = {for (final place in _allPlaces) place.id: place};
+    // A checked place not loaded yet (recommended still fetching)
+    // must not drop out of the name; wait until all resolve.
+    if (_selected.any((id) => byId[id] == null)) return;
+    final auto = customTripAutoName([
+      for (final id in _selected)
+        if (byId[id] != null) _placeName(byId[id]!),
+    ]);
+    _lastAutoName = auto;
+    _name.value = TextEditingValue(
+      text: auto,
+      selection: TextSelection.collapsed(offset: auto.length),
+    );
+  }
+
+  void _togglePlace(String id, bool checked) {
+    setState(() {
+      if (checked) {
+        _selected.add(id);
+      } else {
+        _selected.remove(id);
+      }
+      _syncAutoName();
+    });
+  }
+
+  /// Map icon beside place search: opens a map of the same picker
+  /// places; tapping a pin checks/unchecks it, and Done returns the
+  /// selection (tap order kept) so locations and the auto trip name
+  /// update together.
+  Future<void> _openMapPicker() async {
+    final places = [
+      for (final place in _allPlaces)
+        if (place.hasLocation) place,
+    ];
+    final picked = await Navigator.of(context).push<Set<String>>(
+      MaterialPageRoute(
+        builder: (_) => _TripPlaceMapPickerPage(
+          places: places,
+          selected: {..._selected},
+          center: TripSession.city.point,
+          nameOf: _placeName,
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _selected
+        ..clear()
+        ..addAll(picked);
+      _syncAutoName();
+    });
   }
 
   Future<void> _save() async {
@@ -160,14 +258,26 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: TextField(
-              controller: _query,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'နေရာရှာရန်',
-                border: OutlineInputBorder(),
-              ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _query,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'နေရာရှာရန်',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  onPressed: _openMapPicker,
+                  tooltip: 'မြေပုံပေါ်မှာ ရွေးရန်',
+                  icon: const Icon(Icons.location_on),
+                ),
+              ],
             ),
           ),
           Padding(
@@ -206,13 +316,8 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
                       if (place.engName.isNotEmpty) place.engName,
                     ].join('  •  '),
                   ),
-                  onChanged: (checked) => setState(() {
-                    if (checked == true) {
-                      _selected.add(place.id);
-                    } else {
-                      _selected.remove(place.id);
-                    }
-                  }),
+                  onChanged: (checked) =>
+                      _togglePlace(place.id, checked == true),
                 );
               },
             ),
@@ -225,6 +330,95 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
           child: FilledButton(
             onPressed: _save,
             child: Text('သိမ်းမည်  (${_selected.length} နေရာ)'),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-screen map of the picker places. Tapping a pin checks or
+/// unchecks that place (selected pins turn terracotta with a check);
+/// Done returns the checked ids in tap order.
+class _TripPlaceMapPickerPage extends StatefulWidget {
+  const _TripPlaceMapPickerPage({
+    required this.places,
+    required this.selected,
+    required this.center,
+    required this.nameOf,
+  });
+  final List<Pagoda> places;
+  final Set<String> selected;
+  final LatLng center;
+  final String Function(Pagoda) nameOf;
+
+  @override
+  State<_TripPlaceMapPickerPage> createState() =>
+      _TripPlaceMapPickerPageState();
+}
+
+class _TripPlaceMapPickerPageState extends State<_TripPlaceMapPickerPage> {
+  late final _selected = {...widget.selected};
+
+  void _toggle(Pagoda place) => setState(() {
+    if (!_selected.remove(place.id)) _selected.add(place.id);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final firstSelected = widget.places
+        .where((place) => _selected.contains(place.id))
+        .firstOrNull;
+    return Scaffold(
+      appBar: AppBar(title: const Text('မြေပုံပေါ်မှာ နေရာရွေးရန်')),
+      body: Stack(
+        children: [
+          FlutterMap(
+            options: MapOptions(
+              initialCenter: firstSelected?.point ?? widget.center,
+              initialZoom: 12,
+              maxZoom: MapBasemap.maxZoomFor(false),
+            ),
+            children: [
+              MapBasemap.layer(satellite: false),
+              MarkerLayer(
+                markers: [
+                  for (final place in widget.places)
+                    Marker(
+                      point: place.point!,
+                      width: 112,
+                      height: 24,
+                      alignment: Alignment.center,
+                      rotate: true,
+                      child: PagodaMapPin(
+                        name: widget.nameOf(place),
+                        icon: _selected.contains(place.id)
+                            ? Icons.check_circle
+                            : place.kind.icon,
+                        color: _selected.contains(place.id)
+                            ? scheme.primary
+                            : place.kind.color,
+                        onTap: () => _toggle(place),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          const Positioned(
+            right: 8,
+            bottom: 8,
+            child: MapAttribution(satellite: false),
+          ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: FilledButton(
+            onPressed: () => Navigator.of(context).pop(_selected),
+            child: Text('ပြီးပြီ  (${_selected.length} နေရာ)'),
           ),
         ),
       ),

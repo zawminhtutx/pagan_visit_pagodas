@@ -22,7 +22,7 @@ class _SavedRoutesPageState extends State<SavedRoutesPage> {
   });
 
   Future<void> _edit(UserJourney journey, TravelRoute route) async {
-    final extras = journey.customPlaces.map(Pagoda.fromLocalJson).toList();
+    final extras = journey.placeExtras;
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
       MaterialPageRoute(
         builder: (_) => CreateCustomRoutePage(
@@ -75,9 +75,7 @@ class _SavedRoutesPageState extends State<SavedRoutesPage> {
         );
       }
       final journey = snapshot.data!;
-      final customPlaces = journey.customPlaces
-          .map(Pagoda.fromLocalJson)
-          .toList();
+      final customPlaces = journey.placeExtras;
       final routes = [
         for (final route in widget.data.routes)
           if (journey.isRouteSaved(route.id)) route,

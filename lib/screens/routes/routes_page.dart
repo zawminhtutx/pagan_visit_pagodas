@@ -66,7 +66,7 @@ class _RoutesPageState extends State<RoutesPage> {
         return const Center(child: CircularProgressIndicator());
       }
       final journey = snapshot.data!;
-      final extras = journey.customPlaces.map(Pagoda.fromLocalJson);
+      final extras = journey.placeExtras;
       final customRoutes = journey.customRoutes
           .map(TravelRoute.fromLocalJson)
           .toList();

@@ -177,11 +177,11 @@ class _ExplorePageState extends State<ExplorePage> {
   List<Pagoda> _localPlaces() {
     final extras =
         _journey?.customPlaces.map(Pagoda.fromLocalJson).toList() ?? const [];
-    // Trip GPS waypoints (local-from-*) live in customPlaces and, once
-    // synced, come back in _community as shared places with the same
-    // clientId. They are route stops, not recommended places, so keep
-    // them out of Explore entirely (all tabs); the saved route/replay
-    // still reads them from customPlaces directly.
+    // Trip points live embedded in their trip unit (route waypoints),
+    // never as individual places. Legacy copies may still sit in
+    // customPlaces or come back in _community as shared places with
+    // the same clientId; keep those out of Explore entirely (all
+    // tabs) so trip locations cannot mix into recommended places.
     return Pagoda.mergeUnique([
       ...widget.data.places,
       ...extras.where(isExploreCardPlace),

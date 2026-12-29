@@ -43,7 +43,10 @@ class _PlaceHistoryPageState extends State<PlaceHistoryPage> {
       final ids = widget.favorites
           ? journey.favoritePlaceIds
           : journey.visitedPlaceIds;
-      final places = widget.data.uniquePlaces(ids.toList().reversed, extra: extras);
+      final places = widget.data
+          .uniquePlaces(ids.toList().reversed, extra: extras)
+          .where((place) => !place.isTripPoint)
+          .toList();
       return Scaffold(
         appBar: AppBar(title: Text(widget.title)),
         body: places.isEmpty

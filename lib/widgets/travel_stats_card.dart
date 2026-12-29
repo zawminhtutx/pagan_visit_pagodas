@@ -280,7 +280,8 @@ class _TravelStatsCardState extends State<TravelStatsCard> {
                 ),
               ],
             ],
-        ],
+          ],
+        ),
       ),
     );
   }

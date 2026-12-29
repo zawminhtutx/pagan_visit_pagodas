@@ -376,19 +376,21 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.workspace_premium_rounded,
                             color: Brand.gold,
                           ),
-                          SizedBox(width: 8),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               PremiumService.isPremium
                                   ? 'Premium ကန့်သတ်ချက် ကျော်နေပါသည်'
                                   : 'Free ကန့်သတ်ချက် ကျော်နေပါသည်',
-                              style: TextStyle(fontWeight: FontWeight.w800),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ],

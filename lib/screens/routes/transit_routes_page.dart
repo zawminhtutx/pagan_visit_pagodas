@@ -8,9 +8,12 @@ import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/community.dart';
 import 'package:bagan_pilgrimage/models/transit.dart';
 import 'package:bagan_pilgrimage/screens/community/community_section.dart';
+import 'package:bagan_pilgrimage/screens/routes/personal_transit_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/ybs_routes_page.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/local_db.dart';
 import 'package:bagan_pilgrimage/services/location_service.dart';
+import 'package:bagan_pilgrimage/services/transit_cache.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
@@ -350,24 +353,15 @@ class _TransitRoutesPageState extends State<TransitRoutesPage> {
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
-      final summaries = await ApiClient.instance.transitRoutes(widget.cityId);
+      final data = await TransitCache.loadTransit(widget.cityId);
       if (!mounted) return;
-      setState(() => _total = summaries.length);
-      const batch = 5;
-      for (var i = 0; i < summaries.length; i += batch) {
-        final slice = summaries.skip(i).take(batch);
-        final details = await Future.wait([
-          for (final summary in slice)
-            ApiClient.instance.transitRoute(widget.cityId, summary.id)
-                .then<TransitRouteDetail?>((v) => v)
-                .catchError((_) => null),
-        ]);
-        if (!mounted) return;
-        setState(() {
-          for (final d in details) { if (d != null) _routes[d.id] = d; }
-        });
-      }
-      if (mounted) setState(() => _loading = false);
+      setState(() {
+        _total = data.summaries.length;
+        _routes
+          ..clear()
+          ..addEntries(data.details.map((d) => MapEntry(d.id, d)));
+        _loading = false;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() { _loading = false; _error = '$error'; });
@@ -449,7 +443,22 @@ class _TransitRoutesPageState extends State<TransitRoutesPage> {
         if (!didPop && _mapFullscreen) setState(() => _mapFullscreen = false);
       },
       child: Scaffold(
-        appBar: _mapFullscreen ? null : AppBar(title: Text(_title(context))),
+        appBar: _mapFullscreen ? null : AppBar(
+          title: Text(_title(context)),
+          actions: [
+            IconButton(
+              tooltip: _isMy(context) ? 'ကိုယ်ပိုင် ယဉ်လိုင်းများ' : 'My lines',
+              icon: const Icon(Icons.person_pin_circle_outlined),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => PersonalTransitPage(
+                  cityId: widget.cityId,
+                  cityName: _isMy(context) ? widget.cityNameMy : widget.cityNameEn,
+                  center: widget.center,
+                ),
+              )),
+            ),
+          ],
+        ),
         body: Stack(children: [
           FlutterMap(
             mapController: _mapController,
@@ -669,8 +678,22 @@ class _TransitRouteListPage extends StatefulWidget {
 class _TransitRouteListPageState extends State<_TransitRouteListPage> {
   late Future<List<TransitRouteSummary>> _routes = _load('');
 
-  Future<List<TransitRouteSummary>> _load(String query) =>
-      ApiClient.instance.transitRoutes(widget.cityId, query: query);
+  Future<List<TransitRouteSummary>> _load(String query) async {
+    try {
+      return await ApiClient.instance.transitRoutes(widget.cityId, query: query);
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) rethrow;
+      final cached =
+          await TransitCache.cachedTransitSummaries(widget.cityId, query);
+      if (cached != null) return cached;
+      rethrow;
+    } catch (_) {
+      final cached =
+          await TransitCache.cachedTransitSummaries(widget.cityId, query);
+      if (cached != null) return cached;
+      rethrow;
+    }
+  }
 
   String _title(BuildContext context) => _isMy(context)
       ? '${widget.cityNameMy} သယ်ယူပို့ဆောင်ရေး လိုင်းများ'
@@ -709,6 +732,8 @@ class _TransitRouteListPageState extends State<_TransitRouteListPage> {
               onChanged: (value) => setState(() {
                 _routes = _load(value);
               }),
+              onSubmitted: (value) => LocalDb.instance
+                  .addSearchHistory('transit:${widget.cityId}', value),
             ),
           ),
           const Padding(
@@ -875,8 +900,25 @@ class TransitRouteDetailPage extends StatefulWidget {
 }
 
 class _TransitRouteDetailPageState extends State<TransitRouteDetailPage> {
-  late final Future<TransitRouteDetail> _detail = ApiClient.instance
-      .transitRoute(widget.cityId, widget.routeId);
+  late final Future<TransitRouteDetail> _detail = _loadDetail();
+
+  Future<TransitRouteDetail> _loadDetail() async {
+    try {
+      return await ApiClient.instance
+          .transitRoute(widget.cityId, widget.routeId);
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) rethrow;
+      final cached = await TransitCache.cachedTransitDetail(
+          widget.cityId, widget.routeId);
+      if (cached != null) return cached;
+      rethrow;
+    } catch (_) {
+      final cached = await TransitCache.cachedTransitDetail(
+          widget.cityId, widget.routeId);
+      if (cached != null) return cached;
+      rethrow;
+    }
+  }
   final _mapController = MapController();
   final _location = const LocationService();
   bool _mapReady = false;

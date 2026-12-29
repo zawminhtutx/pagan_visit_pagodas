@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:bagan_pilgrimage/models/recommended_place.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/local_db.dart';
 
 /// One loaded recommended dataset (cities + places).
 class RecommendedPlacesData {
@@ -59,6 +60,30 @@ class RecommendedPlacesStore {
   /// Cached dataset, or null when there is none / it is unreadable.
   /// [directory] is injectable for tests.
   static Future<RecommendedPlacesData?> load([Directory? directory]) async {
+    // Per-account local DB copy first (offline plan); the legacy file
+    // below remains as fallback for installs from before the local DB.
+    if (directory == null) {
+      final cached = await LocalDb.instance.cacheGet('recommended-places');
+      final payload = cached?.payload;
+      if (payload is Map) {
+        final envelope = Map<String, dynamic>.from(payload);
+        final cities = RecommendedCity.listFrom(envelope['cities']);
+        final places = dedupeRecommendedPlaces(
+          RecommendedPlace.listFrom(envelope['places']),
+        );
+        if (cities.isNotEmpty || places.isNotEmpty) {
+          return RecommendedPlacesData(
+            cities: cities,
+            places: places,
+            version: cached!.version,
+            etag: cached.etag,
+            fetchedAt: DateTime.tryParse(
+              envelope['fetchedAt']?.toString() ?? '',
+            ),
+          );
+        }
+      }
+    }
     try {
       final file = await _file(directory);
       if (!await file.exists()) return null;
@@ -99,6 +124,18 @@ class RecommendedPlacesStore {
       flush: true,
     );
     await temp.rename(file.path);
+    if (directory == null) {
+      await LocalDb.instance.cachePut(
+        'recommended-places',
+        {
+          'fetchedAt': (data.fetchedAt ?? DateTime.now()).toIso8601String(),
+          'cities': [for (final city in data.cities) city.toJson()],
+          'places': [for (final place in data.places) place.toJson()],
+        },
+        version: data.version,
+        etag: data.etag,
+      );
+    }
   }
 }
 

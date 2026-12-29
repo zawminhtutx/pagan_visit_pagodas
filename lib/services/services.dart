@@ -30,3 +30,5 @@ export 'trip_blog_caption.dart';
 export 'recommended_places.dart';
 export 'contact_suggestions.dart';
 export 'push_notifications.dart';
+export 'local_db.dart';
+export 'transit_cache.dart';

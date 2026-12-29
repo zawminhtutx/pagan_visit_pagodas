@@ -17,13 +17,23 @@ import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 /// is visible where users look for trips. The trip ends only when the
 /// user taps finish.
 class StartTripSection extends StatefulWidget {
-  const StartTripSection({super.key, required this.data, this.onChanged});
+  const StartTripSection({
+    super.key,
+    required this.data,
+    this.onChanged,
+    this.hideStartCard = false,
+  });
 
   final BaganData data;
 
   /// Called after a trip is started/finished/cancelled so the host page
   /// can refresh its own lists.
   final VoidCallback? onChanged;
+
+  /// Trips screen: no Start Trip card — starting is the floating
+  /// '+' button there, which opens the ready map first. The ongoing
+  /// trip card still shows here while a trip is running.
+  final bool hideStartCard;
 
   @override
   State<StartTripSection> createState() => _StartTripSectionState();
@@ -499,6 +509,7 @@ class _StartTripSectionState extends State<StartTripSection> {
     future: _app,
     builder: (context, snapshot) {
       if (!snapshot.hasData) {
+        if (widget.hideStartCard) return const SizedBox.shrink();
         // Keep the button visible while local data loads; starting is
         // disabled until we know whether a trip is already ongoing.
         return Container(
@@ -518,7 +529,10 @@ class _StartTripSectionState extends State<StartTripSection> {
       }
       final app = snapshot.data!;
       final ongoing = app.openTripRef;
-      return ongoing != null ? _ongoingCard(ongoing, app) : _startButton(app);
+      if (ongoing != null) return _ongoingCard(ongoing, app);
+      return widget.hideStartCard
+          ? const SizedBox.shrink()
+          : _startButton(app);
     },
   );
 }

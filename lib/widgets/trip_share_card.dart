@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/services/social_share_export.dart';
 import 'package:bagan_pilgrimage/services/trip_media_store.dart';
 import 'package:bagan_pilgrimage/services/trip_summary.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
@@ -19,10 +20,22 @@ import 'package:bagan_pilgrimage/theme/brand.dart';
 /// tree into a PNG for the system share sheet — no tile layer, so
 /// capture works offline and never waits on map tiles.
 class TripShareCard extends StatelessWidget {
-  const TripShareCard({super.key, required this.log, required this.places});
+  const TripShareCard({
+    super.key,
+    required this.log,
+    required this.places,
+    this.format = SocialShareFormat.portrait,
+    this.showWatermark = true,
+  });
 
   final TripLog log;
   final List<TripVisitedPlace> places;
+
+  /// Social export shape: 9:16 Reels, 1:1, 16:9 or 4:5.
+  final SocialShareFormat format;
+
+  /// Free exports carry the app name; Premium HD exports do not.
+  final bool showWatermark;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +43,7 @@ class TripShareCard extends StatelessWidget {
     final cover = TripSummary.coverPhoto(log);
     final route = [for (final point in log.track) point.point];
     return AspectRatio(
-      aspectRatio: 4 / 5,
+      aspectRatio: format.aspectRatio,
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
@@ -136,6 +149,28 @@ class TripShareCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (showWatermark) ...[
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.temple_buddhist,
+                            size: 16,
+                            color: Brand.gold,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            SocialShareExport.appName,
+                            style: TextStyle(
+                              color: Brand.cream.withValues(alpha: 0.9),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -282,20 +317,29 @@ Future<void> showTripSharePreview(
   BuildContext context, {
   required TripLog log,
   required List<TripVisitedPlace> places,
+  bool isPremium = false,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _TripSharePreview(log: log, places: places),
+    builder: (_) =>
+        _TripSharePreview(log: log, places: places, isPremium: isPremium),
   );
 }
 
 class _TripSharePreview extends StatefulWidget {
-  const _TripSharePreview({required this.log, required this.places});
+  const _TripSharePreview({
+    required this.log,
+    required this.places,
+    required this.isPremium,
+  });
 
   final TripLog log;
   final List<TripVisitedPlace> places;
+
+  /// Premium: full HD, no watermark. Free: 720px cap + watermark.
+  final bool isPremium;
 
   @override
   State<_TripSharePreview> createState() => _TripSharePreviewState();
@@ -304,6 +348,7 @@ class _TripSharePreview extends StatefulWidget {
 class _TripSharePreviewState extends State<_TripSharePreview> {
   final _cardKey = GlobalKey();
   bool _sharing = false;
+  SocialShareFormat _format = SocialShareFormat.vertical;
 
   Future<void> _share() async {
     if (_sharing) return;
@@ -315,12 +360,18 @@ class _TripSharePreviewState extends State<_TripSharePreview> {
           _cardKey.currentContext?.findRenderObject()
               as RenderRepaintBoundary?;
       if (boundary == null) throw StateError('share card not laid out');
-      final image = await boundary.toImage(pixelRatio: 3);
+      final image = await boundary.toImage(
+        pixelRatio: SocialShareExport.pixelRatio(
+          _format,
+          isPremium: widget.isPremium,
+          logicalWidth: boundary.size.width,
+        ),
+      );
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       if (bytes == null) throw StateError('share card capture failed');
       final dir = await getTemporaryDirectory();
       final file = File(
-        '${dir.path}/trip-share-${widget.log.id}.png',
+        '${dir.path}/${SocialShareExport.fileName(widget.log.id, _format, isPremium: widget.isPremium)}',
       );
       await file.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
       if (!mounted) return;
@@ -328,10 +379,11 @@ class _TripSharePreviewState extends State<_TripSharePreview> {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path, mimeType: 'image/png')],
-          text:
-              '${widget.log.routeName} • '
-              '${TripLog.formatKm(widget.log.distanceMeters)} • '
-              '${TripSummary.dateLabel(widget.log)}',
+          text: SocialShareExport.shareText(
+            title: widget.log.routeName,
+            distance: TripLog.formatKm(widget.log.distanceMeters),
+            date: TripSummary.dateLabel(widget.log),
+          ),
           sharePositionOrigin: origin,
         ),
       );
@@ -344,6 +396,50 @@ class _TripSharePreviewState extends State<_TripSharePreview> {
       if (mounted) setState(() => _sharing = false);
     }
   }
+
+  /// Share the trip's own video moment at original quality through
+  /// the system sheet (TikTok/Facebook pick it up as a Reel). The
+  /// image card above is the watermarked/HD export; a user video is
+  /// never re-encoded, so quality is never lost.
+  Future<void> _shareVideo() async {
+    if (_sharing) return;
+    TripMedia? video;
+    for (final item in widget.log.timeline) {
+      if (item.isVideo && item.relativePath.isNotEmpty) {
+        video = item;
+        break;
+      }
+    }
+    if (video == null) return;
+    setState(() => _sharing = true);
+    try {
+      final file = await TripMediaStore.resolve(video.relativePath);
+      if (!file.existsSync()) throw StateError('video missing');
+      if (!mounted) return;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'video/mp4')],
+          text: SocialShareExport.shareText(
+            title: widget.log.routeName,
+            distance: TripLog.formatKm(widget.log.distanceMeters),
+            date: TripSummary.dateLabel(widget.log),
+          ),
+          sharePositionOrigin: _shareOrigin(),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.shareCardFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  bool get _hasLocalVideo => widget.log.timeline.any(
+    (item) => item.isVideo && item.relativePath.isNotEmpty,
+  );
 
   /// iPad share-sheet anchor; harmless elsewhere.
   Rect? _shareOrigin() {
@@ -373,10 +469,48 @@ class _TripSharePreviewState extends State<_TripSharePreview> {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final format in SocialShareFormat.values)
+                  ChoiceChip(
+                    label: Text(format.label),
+                    selected: _format == format,
+                    onSelected: _sharing
+                        ? null
+                        : (_) => setState(() => _format = format),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              widget.isPremium
+                  ? 'Premium HD • no watermark'
+                  : 'Free 720px • ${SocialShareExport.appName} watermark'
+                        ' — Premium: HD, no watermark',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
             RepaintBoundary(
               key: _cardKey,
-              child: TripShareCard(log: widget.log, places: widget.places),
+              child: TripShareCard(
+                log: widget.log,
+                places: widget.places,
+                format: _format,
+                showWatermark: SocialShareExport.showWatermark(
+                  isPremium: widget.isPremium,
+                ),
+              ),
             ),
+            if (_hasLocalVideo) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _sharing ? null : _shareVideo,
+                icon: const Icon(Icons.movie_outlined),
+                // Command labels stay in English.
+                label: const Text('Share video (original quality)'),
+              ),
+            ],
             const SizedBox(height: 16),
             Row(
               children: [

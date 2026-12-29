@@ -12,16 +12,6 @@ class TravelRoute {
     this.waypoints = const [],
     this.sourcePostId = '',
   });
-  factory TravelRoute.fromJson(
-    Map<String, dynamic> json, {
-    String cityId = 'bagan',
-  }) => TravelRoute(
-    id: json['TravelRouteId'] as String,
-    name: json['TravelRouteName'] as String,
-    description: json['TravelRouteDescription'] as String,
-    placeIds: (json['PagodaList'] as List<dynamic>).cast<String>(),
-    cityId: cityId,
-  );
   factory TravelRoute.fromLocalJson(Map<String, dynamic> json) => TravelRoute(
     id: json['id']?.toString() ?? '',
     name: json['name']?.toString() ?? '',
@@ -45,12 +35,10 @@ class TravelRoute {
   factory TravelRoute.fromCatalog(
     Map<String, dynamic> json, {
     required String cityId,
-  }) {
-    if (json['TravelRouteId'] != null || json['PagodaList'] != null) {
-      return TravelRoute.fromJson(json, cityId: cityId);
-    }
-    return TravelRoute.fromLocalJson({...json, 'cityId': json['cityId'] ?? cityId});
-  }
+  }) => TravelRoute.fromLocalJson({
+    ...json,
+    'cityId': json['cityId'] ?? cityId,
+  });
   final String id;
   final String name;
   final String description;

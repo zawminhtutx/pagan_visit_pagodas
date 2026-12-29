@@ -18,19 +18,6 @@ class Pagoda {
     this.visibility = 'PUBLIC',
     this.clientId = '',
   });
-  factory Pagoda.fromJson(
-    Map<String, dynamic> json,
-    String? description, {
-    String cityId = 'bagan',
-  }) => Pagoda(
-    id: json['Id'] as String,
-    mmName: json['PagodaMmName'] as String,
-    engName: json['PagodaEngName'] as String,
-    latitude: (json['Latitude'] as num?)?.toDouble(),
-    longitude: (json['Longitude'] as num?)?.toDouble(),
-    description: description,
-    cityId: cityId,
-  );
   factory Pagoda.fromLocalJson(Map<String, dynamic> json) => Pagoda(
     id: json['id'] as String,
     mmName: json['mmName'] as String,
@@ -53,9 +40,6 @@ class Pagoda {
     required String cityId,
     String? description,
   }) {
-    if (json['PagodaMmName'] != null || json['Id'] != null) {
-      return Pagoda.fromJson(json, description, cityId: cityId);
-    }
     return Pagoda(
       id: json['id']?.toString() ?? '',
       mmName: json['mmName']?.toString() ?? '',

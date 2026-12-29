@@ -324,8 +324,8 @@ class _ExplorePageState extends State<ExplorePage> {
   };
 
   /// Catalog + custom + community places, merged into the recommended
-  /// cards by [RecommendedPlacesSection] (BaganMap pagodas become part
-  /// of Recommended Bagan). City/search/state/kind filtering happens
+  /// cards by [RecommendedPlacesSection] (Bagan pagodas are part of
+  /// Recommended Bagan). City/search/state/kind filtering happens
   /// there, on the merged cards.
   List<Pagoda> _localPlaces() {
     final extras =

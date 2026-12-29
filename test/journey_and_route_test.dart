@@ -927,31 +927,31 @@ void main() {
     expect(log.status, TripStatus.tracking);
   });
 
-  test('server catalog JSON loads like BaganMap recommended routes', () {
+  test('server catalog JSON loads places and recommended routes', () {
     final catalog = CityCatalog.fromJson({
       'id': 'inle',
       'mmName': 'အင်းလေး',
       'engName': 'Inle Lake',
       'latitude': 20.55,
       'longitude': 96.91,
-      'Tbl_BaganMapInfoData': [
+      'places': [
         {
-          'Id': 'inle-phaungdawoo',
-          'PagodaMmName': 'ဖောင်တော်ဦး',
-          'PagodaEngName': 'Phaung Daw Oo',
-          'Latitude': 20.55,
-          'Longitude': 96.91,
+          'id': 'inle-phaungdawoo',
+          'mmName': 'ဖောင်တော်ဦး',
+          'engName': 'Phaung Daw Oo',
+          'latitude': 20.55,
+          'longitude': 96.91,
         },
       ],
-      'Tbl_BaganMapInfoDetailData': [
-        {'Id': 'inle-phaungdawoo', 'Description': 'အင်းလေးကန်'},
+      'details': [
+        {'id': 'inle-phaungdawoo', 'description': 'အင်းလေးကန်'},
       ],
-      'Tbl_TravelRouteListData': [
+      'routes': [
         {
-          'TravelRouteId': 'inle-day-1',
-          'TravelRouteName': 'အင်းလေး ခရီးစဉ် ၁',
-          'TravelRouteDescription': 'ကန်ပေါ်ခရီး',
-          'PagodaList': ['inle-phaungdawoo'],
+          'id': 'inle-day-1',
+          'name': 'အင်းလေး ခရီးစဉ် ၁',
+          'description': 'ကန်ပေါ်ခရီး',
+          'placeIds': ['inle-phaungdawoo'],
         },
       ],
     });
@@ -963,7 +963,7 @@ void main() {
     expect(catalog.routes.single.placeIds, ['inle-phaungdawoo']);
   });
 
-  test('server catalogs overlay BaganMap data and filter by city', () {
+  test('server catalogs overlay Bagan base data and filter by city', () {
     const baganPlace = Pagoda(
       id: 'ananda',
       mmName: 'အာနန္ဒာ',
@@ -1009,5 +1009,45 @@ void main() {
     expect(merged.forCity('yangon').places.single.mmName, 'ရွှေတိဂုံ');
     expect(merged.forCity('yangon').routes.single.name, 'ရန်ကုန် ခရီးစဉ် ၁');
     expect(merged.forCity('mandalay').routes, isEmpty);
+  });
+
+  test('Bagan base comes from Recommended Bagan only', () {
+    final base = BaganRepository.baganBaseFromRecommended(const [
+      RecommendedPlace(
+        id: 'place-009',
+        cityId: 'city-bagan',
+        catalogCityId: 'bagan',
+        mmName: 'အာနန္ဒာဘုရား',
+        engName: 'Ananda Temple',
+        latitude: 21.1709,
+        longitude: 94.8675,
+        kind: 'pagoda',
+      ),
+      RecommendedPlace(
+        id: '9ec6c42d-67b7-4bf4-9df3-0552963365aa',
+        cityId: 'city-bagan',
+        catalogCityId: 'bagan',
+        mmName: 'စူဠာမဏိစေတီ',
+        engName: 'Sulamani Temple',
+        latitude: 21.1653,
+        longitude: 94.8815,
+        kind: 'pagoda',
+      ),
+      RecommendedPlace(
+        id: 'place-001',
+        cityId: 'city-yangon',
+        catalogCityId: 'yangon',
+        mmName: 'ရွှေတိဂုံစေတီတော်',
+        engName: 'Shwedagon Pagoda',
+        latitude: 16.7983,
+        longitude: 96.1495,
+      ),
+    ]);
+    expect(base.places.map((place) => place.id), [
+      'place-009',
+      '9ec6c42d-67b7-4bf4-9df3-0552963365aa',
+    ]);
+    expect(base.places.every((place) => place.cityId == 'bagan'), isTrue);
+    expect(base.routes, isEmpty);
   });
 }

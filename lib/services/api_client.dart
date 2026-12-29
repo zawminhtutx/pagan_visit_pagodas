@@ -5,6 +5,7 @@ import 'package:http_parser/http_parser.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/account_settings.dart';
+import 'package:bagan_pilgrimage/models/premium.dart';
 import 'package:bagan_pilgrimage/models/app_notification.dart';
 import 'package:bagan_pilgrimage/models/pagoda.dart';
 import 'package:bagan_pilgrimage/models/city_catalog.dart';
@@ -28,9 +29,21 @@ import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/services/network_status.dart';
 
 class ApiException implements Exception {
-  ApiException(this.message, {this.statusCode, this.isOffline = false});
+  ApiException(
+    this.message, {
+    this.statusCode,
+    this.isOffline = false,
+    this.code,
+  });
   final String message;
   final int? statusCode;
+
+  /// Machine-readable server error code when sent (e.g.
+  /// `PREMIUM_REQUIRED` when a free trip passes its media limit).
+  final String? code;
+
+  bool get isPremiumRequired =>
+      isPremiumRequiredError(code: code, message: message);
 
   /// True when the failure is simply "no internet": [message] is
   /// the localized internet-required notice, safe to show as-is
@@ -476,6 +489,22 @@ class ApiClient {
   Future<UserProfileData> getProfile() async {
     final decoded = await _send('GET', '/me/profile');
     return UserProfileData.fromJson(decoded);
+  }
+
+  /// Premium plan config (`GET /premium/config`): admin-editable
+  /// price + free per-trip limits. Public, but the auth header is
+  /// sent when signed in like every other call. Callers cache the
+  /// result (PremiumService) — never hardcode the price in UI.
+  Future<PremiumConfig> premiumConfig() async {
+    final decoded = await _send('GET', '/premium/config');
+    return PremiumConfig.fromJson(decoded);
+  }
+
+  /// The signed-in user's Premium status (`GET /me/premium`),
+  /// including the current config. Requires auth.
+  Future<PremiumStatus> myPremium() async {
+    final decoded = await _send('GET', '/me/premium');
+    return PremiumStatus.fromJson(decoded);
   }
 
   Future<UserProfileData> patchProfile(UserProfileData profile) async {
@@ -1071,11 +1100,7 @@ class ApiClient {
       }
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final message = decoded is Map ? decoded['error']?.toString() : null;
-      throw ApiException(
-        message ?? 'Server အမှား (${response.statusCode})',
-        statusCode: response.statusCode,
-      );
+      throw _apiError(decoded, response.statusCode);
     }
     final map = _momentMapFrom(decoded);
     if (map.isEmpty) {
@@ -1842,6 +1867,30 @@ class ApiClient {
     return decoded;
   }
 
+  /// Builds an [ApiException] from an error body, tolerating
+  /// `{error: "msg", code: "PREMIUM_REQUIRED"}`,
+  /// `{error: {code, message}}` and `{message, errorCode}` shapes.
+  ApiException _apiError(dynamic decoded, int statusCode) {
+    String? message;
+    String? code;
+    if (decoded is Map) {
+      final error = decoded['error'];
+      if (error is Map) {
+        message = error['message']?.toString();
+        code = error['code']?.toString();
+      } else if (error != null) {
+        message = error.toString();
+      }
+      message ??= decoded['message']?.toString();
+      code ??=
+          decoded['code']?.toString() ?? decoded['errorCode']?.toString();
+    }
+    if (message == null || message.isEmpty) {
+      message = 'Server အမှား ($statusCode)';
+    }
+    return ApiException(message, statusCode: statusCode, code: code);
+  }
+
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {
@@ -1918,13 +1967,7 @@ class ApiClient {
       }
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final message = decoded is Map
-          ? decoded['error']?.toString()
-          : null;
-      throw ApiException(
-        message ?? 'Server အမှား (${response.statusCode})',
-        statusCode: response.statusCode,
-      );
+      throw _apiError(decoded, response.statusCode);
     }
     return decoded;
   }

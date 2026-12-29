@@ -8,6 +8,8 @@ import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
 import 'package:bagan_pilgrimage/screens/community/community_section.dart';
 import 'package:bagan_pilgrimage/screens/settings/account_settings_page.dart';
 import 'package:bagan_pilgrimage/screens/settings/feedback_page.dart';
+import 'package:bagan_pilgrimage/screens/settings/premium_page.dart';
+import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/screens/settings/profile_page.dart';
 import 'package:bagan_pilgrimage/widgets/account_switcher.dart';
 import 'package:bagan_pilgrimage/widgets/google_logo.dart';
@@ -28,6 +30,12 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _settings.addListener(_onSettings);
+    // Warm the Premium cache so the entry below (and the trip-media
+    // guard) knows the last price/status even offline.
+    PremiumService.loadCached().then((_) {
+      if (mounted) setState(() {});
+      PremiumService.refreshInBackground();
+    });
   }
 
   @override
@@ -101,6 +109,26 @@ class _SettingsPageState extends State<SettingsPage> {
                 builder: (_) => ProfilePage(data: widget.data),
               ),
             ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(
+              Icons.workspace_premium_outlined,
+              color: Brand.terracotta,
+            ),
+            title: Text(context.l10n.premiumTitle),
+            subtitle: Text(
+              PremiumService.isPremium
+                  ? context.l10n.premiumStatusPremium
+                  : context.l10n.premiumSettingsSubtitle,
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const PremiumPage()),
+              );
+              if (mounted) setState(() {});
+            },
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,

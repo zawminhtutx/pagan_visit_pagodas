@@ -865,6 +865,8 @@ class _TimelineTile extends StatelessWidget {
       if (showSyncPending && item.syncPending && item.relativePath.isNotEmpty)
         item.syncError == 'tooLarge'
             ? context.l10n.mediaTooLarge
+            : item.syncError == 'premiumRequired'
+            ? context.l10n.premiumRequiredNotice
             : item.isSyncBlocked
             ? context.l10n.mediaSyncBlocked
             : context.l10n.tripSyncPending,

@@ -1362,4 +1362,89 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get noRouteRecord => 'ဤပို့စ်တွင် လမ်းကြောင်း မှတ်တမ်း မပါပါ။';
+
+  @override
+  String get premiumTitle => 'Premium';
+
+  @override
+  String get premiumSettingsSubtitle => 'ခရီးစဉ် ဓာတ်ပုံ/ဗီဒီယို အကန့်အသတ်မရှိ၊ အရည်အသွေး ပိုကောင်း';
+
+  @override
+  String get premiumHeroBody => 'ခရီးစဉ်ရဲ့ အမှတ်တရတိုင်းကို သိမ်းထားပါ — ခရီးစဉ်တစ်ခုအတွက် ဓာတ်ပုံ/ဗီဒီယို အကန့်အသတ် မရှိပါ။';
+
+  @override
+  String get premiumCurrentPlan => 'လက်ရှိ အစီအစဉ်';
+
+  @override
+  String get premiumStatusPremium => 'Premium ရထားသည်';
+
+  @override
+  String get premiumStatusFree => 'အခမဲ့ အစီအစဉ်';
+
+  @override
+  String premiumUntil(String date) {
+    return 'Premium သက်တမ်း $date အထိ';
+  }
+
+  @override
+  String get premiumFreePlan => 'အခမဲ့';
+
+  @override
+  String get premiumPremiumPlan => 'Premium';
+
+  @override
+  String premiumFreePhotos(int count) {
+    return 'ခရီးစဉ်တစ်ခုလျှင် ဓာတ်ပုံ $count ပုံ';
+  }
+
+  @override
+  String premiumFreeVideos(int count) {
+    return 'ခရီးစဉ်တစ်ခုလျှင် ဗီဒီယို $count ခု';
+  }
+
+  @override
+  String get premiumUnlimitedPhotos => 'ခရီးစဉ်တစ်ခုလျှင် ဓာတ်ပုံ အကန့်အသတ်မရှိ';
+
+  @override
+  String get premiumUnlimitedVideos => 'ခရီးစဉ်တစ်ခုလျှင် ဗီဒီယို အကန့်အသတ်မရှိ';
+
+  @override
+  String get premiumStandardQuality => 'ဓာတ်ပုံ အရည်အသွေး ပုံမှန်';
+
+  @override
+  String get premiumHigherQuality => 'ဓာတ်ပုံ အရည်အသွေး ပိုကောင်း (အရွယ်အစား မလျှော့)';
+
+  @override
+  String get premiumManualActivationTitle => 'ဘယ်လို ဖွင့်ရမလဲ';
+
+  @override
+  String get premiumManualActivationBody => 'Online ငွေချေမှု မရသေးပါ။ ကိုယ်တိုင် ငွေချေပြီး admin/developer ကို ဆက်သွယ်ပါ — ငွေချေပြီးနောက် admin က သင့်အကောင့်တွင် Premium ဖွင့်ပေးမည်။';
+
+  @override
+  String get premiumLoginPrompt => 'သင့် Premium အခြေအနေကို ကြည့်ရန်နှင့် အကောင့်တွင် Premium ဖွင့်ရန် အကောင့်ဝင်ပါ။';
+
+  @override
+  String get premiumOfflineNote => 'ဒီဖုန်းမှာ နောက်ဆုံး သိမ်းထားတဲ့ ဈေးနှုန်းနှင့် အခြေအနေကို ပြထားသည်။ အသစ်ကြည့်ရန် internet ချိတ်ပါ။';
+
+  @override
+  String get premiumPriceNote => 'ဈေးနှုန်းနှင့် အခမဲ့ အကန့်အသတ်များကို admin က သတ်မှတ်ထားပြီး ပြောင်းနိုင်သည်။ ဤနေရာတွင် ပြထားသည်မှာ server မှ နောက်ဆုံး တန်ဖိုးများဖြစ်သည်။';
+
+  @override
+  String get premiumLimitTitle => 'အခမဲ့ အကန့်အသတ် ပြည့်သွားပြီ';
+
+  @override
+  String premiumLimitPhotoBody(int count) {
+    return 'အခမဲ့ ခရီးစဉ်တွင် ဓာတ်ပုံ $count ပုံအထိပဲ ထည့်နိုင်သည်။ ဓာတ်ပုံ/ဗီဒီယို အကန့်အသတ်မရှိ ရရန် Premium ယူပါ။';
+  }
+
+  @override
+  String premiumLimitVideoBody(int count) {
+    return 'အခမဲ့ ခရီးစဉ်တွင် ဗီဒီယို $count ခုအထိပဲ ထည့်နိုင်သည်။ ဓာတ်ပုံ/ဗီဒီယို အကန့်အသတ်မရှိ ရရန် Premium ယူပါ။';
+  }
+
+  @override
+  String get premiumViewPremium => 'Premium ကြည့်မည်';
+
+  @override
+  String get premiumRequiredNotice => 'ဤအမှတ်တရ တင်၍ မရပါ — အခမဲ့ ခရီးစဉ် အကန့်အသတ် ပြည့်သွားပြီ။ ဓာတ်ပုံ/ဗီဒီယို အကန့်အသတ်မရှိ ရရန် Premium ယူပါ။';
 }

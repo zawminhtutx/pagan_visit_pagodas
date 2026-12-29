@@ -14,6 +14,8 @@ import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_media_viewer_page.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/gallery_moments_preview.dart';
+import 'package:bagan_pilgrimage/widgets/premium_notice.dart';
+import 'package:bagan_pilgrimage/screens/settings/premium_page.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
@@ -63,6 +65,12 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
       for (final place in widget.places)
         if (place.hasLocation) place.point!,
     ]);
+    // Warm the Premium cache for the media guard / photo quality;
+    // offline this is just the last known status, and recording is
+    // never blocked on it.
+    PremiumService.loadCached().then((_) {
+      PremiumService.refreshInBackground();
+    });
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
@@ -119,10 +127,35 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     MapBasemap.clampZoom(_mapController, satellite: next);
   }
 
+  ({int photos, int videos}) _momentCounts(TripLog log) => (
+    photos: log.media.where((item) => !item.isVideo).length,
+    videos: log.media.where((item) => item.isVideo).length,
+  );
+
+  /// Free per-trip photo/video limit guard. Premium is unlimited.
+  /// Returns false (after showing the Premium notice) when this
+  /// moment would pass the free limit; trip recording/GPS itself
+  /// is never blocked, and offline the cached status decides.
+  Future<bool> _guardMoment({required bool video}) async {
+    final log = _tracker.log;
+    if (log == null) return false;
+    final counts = _momentCounts(log);
+    final allowed = await PremiumService.canAddTripMoment(
+      currentPhotos: counts.photos,
+      currentVideos: counts.videos,
+      addingVideo: video,
+    );
+    if (allowed) return true;
+    if (mounted) await showPremiumLimitNotice(context, video: video);
+    return false;
+  }
+
   Future<void> _capture({required bool video}) async {
     if (_capturing) return;
     final log = _tracker.log;
     if (log == null || !log.hasStarted) return;
+    if (!await _guardMoment(video: video)) return;
+    if (!mounted) return;
     setState(() => _capturing = true);
     try {
       final picked = video
@@ -135,8 +168,10 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
             )
           : await _picker.pickImage(
               source: ImageSource.camera,
-              imageQuality: 85,
-              maxWidth: 1920,
+              // Premium: no downscale / full quality. Free keeps
+              // the existing 1920px / quality-85 compression.
+              imageQuality: PremiumService.isPremium ? 100 : 85,
+              maxWidth: PremiumService.isPremium ? null : 1920,
             );
       if (picked == null) return;
       await _saveMoment(picked, video: video);
@@ -158,11 +193,13 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     setState(() => _capturing = true);
     try {
       final picked = await _picker.pickMedia(
-        imageQuality: 85,
-        maxWidth: 1920,
+        imageQuality: PremiumService.isPremium ? 100 : 85,
+        maxWidth: PremiumService.isPremium ? null : 1920,
       );
       if (picked == null) return;
-      await _saveMoment(picked, video: _looksLikeVideo(picked));
+      final video = _looksLikeVideo(picked);
+      if (!await _guardMoment(video: video)) return;
+      await _saveMoment(picked, video: video);
     } catch (error) {
       _showCaptureError(error);
     } finally {
@@ -221,7 +258,11 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
       await _persistGalleryExclusions(choice.removedAssetIds);
     }
     if (choice.action != GalleryPreviewAction.add) return;
+    await PremiumService.loadCached();
+    PremiumService.refreshInBackground();
     var added = 0;
+    var skippedForPremium = 0;
+    var skippedVideo = false;
     for (final candidate in choice.included) {
       final asset = scan.assetsById[candidate.assetId];
       final current = _tracker.log;
@@ -230,6 +271,21 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
       if (current.media.any(
         (item) => item.sourceAssetId == candidate.assetId,
       )) {
+        continue;
+      }
+      // Free per-trip limit: import up to the limit, skip the rest
+      // and tell the user (below) instead of silently dropping or
+      // uploading moments the server would reject.
+      final counts = _momentCounts(current);
+      if (!PremiumLimit.canAdd(
+        isPremium: PremiumService.isPremium,
+        config: PremiumService.config,
+        currentPhotos: counts.photos,
+        currentVideos: counts.videos,
+        addingVideo: candidate.isVideo,
+      )) {
+        skippedForPremium++;
+        skippedVideo = candidate.isVideo;
         continue;
       }
       final moment = await GalleryMoments.importCandidate(
@@ -248,10 +304,15 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
         JourneyStore(_tracker.cityId),
       );
     }
-    if (!mounted || added == 0) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.l10n.galleryAutoAdded(added))),
-    );
+    if (!mounted) return;
+    if (added > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.galleryAutoAdded(added))),
+      );
+    }
+    if (skippedForPremium > 0) {
+      await showPremiumLimitNotice(context, video: skippedVideo);
+    }
   }
 
   Future<void> _persistGalleryExclusions(List<String> assetIds) async {
@@ -805,17 +866,33 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        log.blockedMediaCount > 0
+                        log.media.any(
+                              (item) => item.syncError == 'premiumRequired',
+                            )
+                            ? context.l10n.premiumRequiredNotice
+                            : log.blockedMediaCount > 0
                             ? context.l10n.mediaSyncBlocked
                             : context.l10n.mediaPendingCount(
                                 log.pendingMediaCount,
                               ),
                       ),
                     ),
-                    TextButton(
-                      onPressed: () => TripMomentSync.retryNow(),
-                      child: const Text('Retry'),
-                    ),
+                    if (log.media.any(
+                      (item) => item.syncError == 'premiumRequired',
+                    ))
+                      TextButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const PremiumPage(),
+                          ),
+                        ),
+                        child: Text(context.l10n.premiumTitle),
+                      )
+                    else
+                      TextButton(
+                        onPressed: () => TripMomentSync.retryNow(),
+                        child: const Text('Retry'),
+                      ),
                   ],
                 ),
               ),

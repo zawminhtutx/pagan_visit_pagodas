@@ -6,6 +6,7 @@ import 'package:bagan_pilgrimage/screens/social/comments_sheet.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/clip_replay_opener.dart';
+import 'package:bagan_pilgrimage/widgets/offline_notice.dart';
 import 'package:bagan_pilgrimage/widgets/post_media_strip.dart';
 import 'package:bagan_pilgrimage/widgets/post_route_map.dart';
 import 'package:bagan_pilgrimage/widgets/post_time.dart';
@@ -136,11 +137,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
       );
       return;
     }
+    if (_post.fromServer && !await ensureOnline(context)) return;
     final next = await SocialService.instance.react(_post);
     if (mounted) setState(() => _post = next);
   }
 
   Future<void> _comment() async {
+    if (!await ensureOnline(context)) return;
     if (!_post.fromServer) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.commentServerOnly)),

@@ -68,6 +68,8 @@
   "traveler": "Traveler",
   "likeSignInPrompt": "Sign in to like.",
   "commentNeedsInternet": "Internet is required to write a comment.",
+  "internetRequired": "Internet connection is required. This action only works with internet — please connect and try again.",
+  "offlineBanner": "You are offline — actions that need internet are unavailable.",
   "commentServerOnly": "Only server posts can be commented on.",
   "deletePostTitle": "Delete this post?",
   "offlineSavedPosts": "Offline  •  Showing saved posts",

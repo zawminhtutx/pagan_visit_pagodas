@@ -33,6 +33,8 @@
   "traveler": "ခရီးသည်",
   "likeSignInPrompt": "Like ပေးရန် အကောင့်ဝင်ပါ။",
   "commentNeedsInternet": "မှတ်ချက် ရေးရန် internet လိုပါသည်။",
+  "internetRequired": "Internet connection လိုအပ်ပါသည်။ ဒီလုပ်ဆောင်ချက်ကို internet ရှိမှသာ လုပ်နိုင်ပါသည် — ချိတ်ဆက်ပြီး ထပ်ကြိုးစားပါ။",
+  "offlineBanner": "Offline ဖြစ်နေသည် — internet လိုသော လုပ်ဆောင်ချက်များ သုံးမရပါ။",
   "commentServerOnly": "Server ပို့စ်မှသာ မှတ်ချက် ရေးနိုင်သည်။",
   "deletePostTitle": "ဤပို့စ် ဖျက်မည်လား",
   "offlineSavedPosts": "Offline  •  သိမ်းထားသော ပို့စ်များကို ပြနေသည်",

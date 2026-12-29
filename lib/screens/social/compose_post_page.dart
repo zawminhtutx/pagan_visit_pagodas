@@ -7,6 +7,7 @@ import 'package:bagan_pilgrimage/screens/social/compose_story_page.dart';
 import 'package:bagan_pilgrimage/screens/video/create_video_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
+import 'package:bagan_pilgrimage/widgets/offline_notice.dart';
 import 'package:bagan_pilgrimage/widgets/post_media_strip.dart';
 import 'package:bagan_pilgrimage/widgets/trip_route_picker.dart';
 import 'package:bagan_pilgrimage/widgets/post_route_map.dart';
@@ -302,6 +303,15 @@ class _ComposePostPageState extends State<ComposePostPage> {
 
   Future<void> _submit() async {
     if (_busy || !_canPost) return;
+    // Sharing a post is online-only. Offline the post is still
+    // saved on this phone (never lose the user's work), but say
+    // clearly that it cannot go online without internet.
+    if (AppSettings.instance.isLoggedIn &&
+        _visibility != PostVisibility.private &&
+        !await NetworkStatus.instance.refresh()) {
+      if (mounted) showOfflineNotice(context);
+    }
+    if (!mounted) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {

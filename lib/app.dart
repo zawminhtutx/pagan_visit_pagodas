@@ -7,6 +7,7 @@ import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/services/push_notifications.dart';
 import 'package:bagan_pilgrimage/services/story_publish.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
+import 'package:bagan_pilgrimage/widgets/offline_notice.dart';
 
 class BaganPilgrimageApp extends StatefulWidget {
   const BaganPilgrimageApp({super.key});
@@ -55,6 +56,15 @@ class _BaganPilgrimageAppState extends State<BaganPilgrimageApp> {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Brand.terracotta),
         useMaterial3: true,
+      ),
+      // App-wide offline indicator: local features keep working,
+      // online-only actions explain themselves via ensureOnline /
+      // the API layer's internet-required notice.
+      builder: (context, child) => Column(
+        children: [
+          const OfflineBanner(),
+          Expanded(child: child ?? const SizedBox.shrink()),
+        ],
       ),
       home: const WithForegroundTask(child: BaganHomePage()),
     ),

@@ -298,6 +298,18 @@ abstract class AppLocalizations {
   /// **'Internet is required to write a comment.'**
   String get commentNeedsInternet;
 
+  /// No description provided for @{internetRequired}.
+  ///
+  /// In en, this message translates to:
+  /// **'Internet connection is required. This action only works with internet — please connect and try again.'**
+  String get internetRequired;
+
+  /// No description provided for @{offlineBanner}.
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline — actions that need internet are unavailable.'**
+  String get offlineBanner;
+
   /// No description provided for @{commentServerOnly}.
   ///
   /// In en, this message translates to:

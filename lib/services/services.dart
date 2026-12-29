@@ -1,4 +1,5 @@
 export 'api_client.dart';
+export 'network_status.dart';
 export 'app_settings.dart';
 export 'google_auth.dart';
 export 'bagan_repository.dart';

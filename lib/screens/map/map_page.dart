@@ -130,6 +130,13 @@ class _MapPageState extends State<MapPage> {
     await _loadCommunity();
   }
 
+  /// Add-place entry moved here from the removed records screen:
+  /// opens the same form, pinned at the current location when known
+  /// and otherwise at the centre of the visible map. Long-pressing
+  /// the map still adds a place at that exact point.
+  Future<void> _addPlace() =>
+      _addAt(_current ?? _mapController.camera.center);
+
   @override
   Widget build(BuildContext context) => FutureBuilder<UserJourney>(
     future: _journey,
@@ -295,6 +302,13 @@ class _MapPageState extends State<MapPage> {
                   ),
                   const SizedBox(height: 12),
                 ],
+                FloatingActionButton.small(
+                  heroTag: 'map-add-place',
+                  tooltip: context.l10n.addPlace,
+                  onPressed: _addPlace,
+                  child: const Icon(Icons.add_location_alt_outlined),
+                ),
+                const SizedBox(height: 12),
                 SatelliteToggleButton(
                   satellite: _satellite,
                   heroTag: 'map-satellite',

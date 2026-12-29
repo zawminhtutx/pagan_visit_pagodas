@@ -10,7 +10,6 @@ import 'package:bagan_pilgrimage/screens/city/city_select_page.dart';
 import 'package:bagan_pilgrimage/screens/explore/explore_page.dart';
 import 'package:bagan_pilgrimage/screens/home/welcome_page.dart';
 import 'package:bagan_pilgrimage/screens/map/map_page.dart';
-import 'package:bagan_pilgrimage/screens/records/my_journey_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/routes_page.dart';
 import 'package:bagan_pilgrimage/screens/social/live_map_page.dart';
 import 'package:bagan_pilgrimage/screens/social/notifications_page.dart';
@@ -230,7 +229,6 @@ class _BaganHomePageState extends State<BaganHomePage> {
               )
             : locationMap(),
         RoutesPage(data: data),
-        MyJourneyPage(data: data),
       ];
       final live = LiveTripTracker.instance.log;
       return Scaffold(
@@ -262,7 +260,6 @@ class _BaganHomePageState extends State<BaganHomePage> {
                     // location, whichever city is selected for
                     // browsing — never title it with that city.
                     context.l10n.currentPlace,
-                    context.l10n.cityRecordsTitle(_city.mmName),
                   ][_selectedTab],
                 ),
           actionsPadding: const EdgeInsets.only(right: 4),
@@ -340,11 +337,6 @@ class _BaganHomePageState extends State<BaganHomePage> {
               icon: Icon(Icons.route_outlined),
               selectedIcon: Icon(Icons.route),
               label: context.l10n.navTrip,
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.bookmark_outline),
-              selectedIcon: Icon(Icons.bookmark),
-              label: context.l10n.navRecords,
             ),
           ],
         ),

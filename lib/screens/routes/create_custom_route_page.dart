@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -46,6 +49,10 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
   /// it stops auto-filling (the field stays editable).
   String _lastAutoName = '';
   List<RecommendedPlace> _recommended = const [];
+
+  /// User's own added locations from every city journey (not just
+  /// the selected city's), for the map picker.
+  List<Pagoda> _ownPlaces = const [];
   Map<String, RecommendedCity> _citiesById = const {};
   bool _loadingRecommended = false;
   bool _needsLogin = false;
@@ -70,6 +77,27 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
       if (auto.isNotEmpty && existing.name == auto) _lastAutoName = auto;
     }
     _loadRecommended();
+    _loadOwnPlaces();
+  }
+
+  Future<void> _loadOwnPlaces() async {
+    try {
+      final app = await JourneyStore.loadApp();
+      final seen = <String>{};
+      final own = <Pagoda>[];
+      for (final journey in app.cities.values) {
+        for (final raw in journey.customPlaces) {
+          final place = Pagoda.fromLocalJson(raw);
+          // Own added locations only: trip GPS points / recommended
+          // snapshots embedded in trips are not standalone places.
+          if (place.isTripPoint || !seen.add(place.id)) continue;
+          own.add(place);
+        }
+      }
+      if (mounted) setState(() => _ownPlaces = own);
+    } catch (_) {
+      // Picker still has catalog/recommended/extra places.
+    }
   }
 
   /// Recommended places for the selected city/country. The catalog
@@ -119,6 +147,34 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
     citiesById: _citiesById,
   );
 
+  String get _countryId => TripSession.hasCity
+      ? TripSession.city.countryId
+      : AppSettings.instance.selectedCountryId;
+
+  /// Map picker places: ALL recommended locations in the whole
+  /// selected country (every city, not just the selected one) plus
+  /// the user's own added locations and the catalog places.
+  List<Pagoda> get _mapPlaces => tripPickerPlaces(
+    catalog: widget.data.places,
+    extra: [...widget.extraPlaces, ..._ownPlaces],
+    recommended: _recommended,
+    cityId: '',
+    countryId: _countryId,
+    isMy: AppSettings.instance.localeCode != 'en',
+    citiesById: _citiesById,
+  );
+
+  /// Every place a checked id can resolve to (list + map picker),
+  /// so a place picked on the map in another city still names and
+  /// saves with the trip.
+  List<Pagoda> get _knownPlaces {
+    final seen = <String>{};
+    return [
+      for (final place in [..._mapPlaces, ..._allPlaces])
+        if (seen.add(place.id)) place,
+    ];
+  }
+
   List<Pagoda> get _places {
     final all = _allPlaces;
     final query = _query.text.trim().toLowerCase();
@@ -141,7 +197,7 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
   /// user has typed their own name.
   void _syncAutoName() {
     if (!customTripNameIsAuto(_name.text, _lastAutoName)) return;
-    final byId = {for (final place in _allPlaces) place.id: place};
+    final byId = {for (final place in _knownPlaces) place.id: place};
     // A checked place not loaded yet (recommended still fetching)
     // must not drop out of the name; wait until all resolve.
     if (_selected.any((id) => byId[id] == null)) return;
@@ -167,13 +223,15 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
     });
   }
 
-  /// Map icon beside place search: opens a map of the same picker
-  /// places; tapping a pin checks/unchecks it, and Done returns the
-  /// selection (tap order kept) so locations and the auto trip name
-  /// update together.
+  /// Map icon beside place search: opens a map showing every
+  /// recommended location in the whole country plus the user's own
+  /// added locations, each with its name label; tapping a label/pin
+  /// checks/unchecks it and the route is drawn nearest-first from
+  /// the current location. Done returns the selection in that
+  /// visit order so locations and the auto trip name update together.
   Future<void> _openMapPicker() async {
     final places = [
-      for (final place in _allPlaces)
+      for (final place in _mapPlaces)
         if (place.hasLocation) place,
     ];
     final picked = await Navigator.of(context).push<Set<String>>(
@@ -181,7 +239,7 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
         builder: (_) => _TripPlaceMapPickerPage(
           places: places,
           selected: {..._selected},
-          center: TripSession.city.point,
+          center: TripSession.here ?? TripSession.city.point,
           nameOf: _placeName,
         ),
       ),
@@ -210,7 +268,7 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
       return;
     }
     final selected = [
-      for (final place in _allPlaces)
+      for (final place in _knownPlaces)
         if (_selected.contains(place.id)) place,
     ];
     final origin = await const LocationService().currentOrNull();
@@ -337,9 +395,13 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
   }
 }
 
-/// Full-screen map of the picker places. Tapping a pin checks or
-/// unchecks that place (selected pins turn terracotta with a check);
-/// Done returns the checked ids in tap order.
+/// Full-screen map picker: every recommended location in the whole
+/// country plus the user's own added locations, each shown as a
+/// name label pin. Tapping a label/pin selects or deselects it;
+/// the route is drawn from the current location through the
+/// selected places nearest-first (nearest to current first, then
+/// nearest-neighbour), numbered in visit order. Done returns the
+/// selected ids in that nearest-first order.
 class _TripPlaceMapPickerPage extends StatefulWidget {
   const _TripPlaceMapPickerPage({
     required this.places,
@@ -359,31 +421,144 @@ class _TripPlaceMapPickerPage extends StatefulWidget {
 
 class _TripPlaceMapPickerPageState extends State<_TripPlaceMapPickerPage> {
   late final _selected = {...widget.selected};
+  LatLng? _current = TripSession.here;
+  List<LatLng> _routePoints = const [];
+  double? _routeKm;
+  bool _routing = false;
+  int _routeSeq = 0;
 
-  void _toggle(Pagoda place) => setState(() {
-    if (!_selected.remove(place.id)) _selected.add(place.id);
-  });
+  List<Pagoda> get _selectedPlaces => [
+    for (final place in widget.places)
+      if (_selected.contains(place.id)) place,
+  ];
+
+  /// Selected places in visit order: nearest to the current
+  /// location first, then nearest-neighbour between stops.
+  List<Pagoda> get _orderedSelected {
+    final places = _selectedPlaces;
+    final orderedPoints = MapDirection.orderNearestFirst(
+      [for (final place in places) place.point!],
+      current: _current,
+    );
+    final byPoint = <LatLng, List<Pagoda>>{};
+    for (final place in places) {
+      byPoint.putIfAbsent(place.point!, () => []).add(place);
+    }
+    return [
+      for (final point in orderedPoints)
+        if (byPoint[point]!.isNotEmpty) byPoint[point]!.removeAt(0),
+    ];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_refreshRoute());
+  }
+
+  void _toggle(Pagoda place) {
+    setState(() {
+      if (!_selected.remove(place.id)) _selected.add(place.id);
+    });
+    unawaited(_refreshRoute());
+  }
+
+  /// Draw the route current location -> nearest selected -> next
+  /// nearest ... Road route via OSRM, straight lines as the
+  /// immediate/offline fallback (same as the map screen).
+  Future<void> _refreshRoute() async {
+    final seq = ++_routeSeq;
+    if (_current == null) {
+      final current = await const LocationService().currentOrNull();
+      if (!mounted || seq != _routeSeq) return;
+      if (current != null) {
+        TripSession.here = current;
+        setState(() => _current = current);
+      }
+    }
+    if (!mounted || seq != _routeSeq) return;
+    final waypoints = <LatLng>[
+      ?_current,
+      for (final place in _orderedSelected) place.point!,
+    ];
+    if (waypoints.length < 2) {
+      setState(() {
+        _routePoints = const [];
+        _routeKm = null;
+        _routing = false;
+      });
+      return;
+    }
+    setState(() {
+      _routePoints = waypoints;
+      _routeKm = MapDirection.straightDistanceKm(waypoints);
+      _routing = true;
+    });
+    try {
+      final response = await http
+          .get(
+            MapDirection.osrmUri(waypoints),
+            headers: const {
+              'User-Agent': 'com.baganpilgrimage.bagan_pilgrimage',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      if (!mounted || seq != _routeSeq) return;
+      if (response.statusCode != 200) {
+        throw Exception('route unavailable');
+      }
+      final parsed = OsrmRoute.parse(response.body);
+      setState(() {
+        _routePoints = parsed.points;
+        _routeKm = parsed.distanceKm;
+        _routing = false;
+      });
+    } catch (_) {
+      if (!mounted || seq != _routeSeq) return;
+      setState(() => _routing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final firstSelected = widget.places
-        .where((place) => _selected.contains(place.id))
-        .firstOrNull;
+    final ordered = _orderedSelected;
+    final orderById = {
+      for (final (index, place) in ordered.indexed) place.id: index + 1,
+    };
     return Scaffold(
       appBar: AppBar(title: const Text('မြေပုံပေါ်မှာ နေရာရွေးရန်')),
       body: Stack(
         children: [
           FlutterMap(
             options: MapOptions(
-              initialCenter: firstSelected?.point ?? widget.center,
-              initialZoom: 12,
+              initialCenter: _current ?? widget.center,
+              // Whole-country view: every recommended/own label is
+              // on the map; zoom in to tap crowded labels.
+              initialZoom: 7,
               maxZoom: MapBasemap.maxZoomFor(false),
             ),
             children: [
               MapBasemap.layer(satellite: false),
+              if (_routePoints.length >= 2)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: _routePoints,
+                      strokeWidth: 9,
+                      color: Colors.white,
+                    ),
+                    Polyline(
+                      points: _routePoints,
+                      strokeWidth: 6,
+                      color: const Color(0xFF1A73E8),
+                    ),
+                  ],
+                ),
               MarkerLayer(
                 markers: [
+                  // Name label for every place; tap label/pin to
+                  // select or deselect.
                   for (final place in widget.places)
                     Marker(
                       point: place.point!,
@@ -395,11 +570,51 @@ class _TripPlaceMapPickerPageState extends State<_TripPlaceMapPickerPage> {
                         name: widget.nameOf(place),
                         icon: _selected.contains(place.id)
                             ? Icons.check_circle
+                            : place.isCustom
+                            ? Icons.person_pin_circle
                             : place.kind.icon,
                         color: _selected.contains(place.id)
                             ? scheme.primary
                             : place.kind.color,
                         onTap: () => _toggle(place),
+                      ),
+                    ),
+                  // Visit-order numbers, nearest to current first.
+                  for (final place in ordered)
+                    Marker(
+                      point: place.point!,
+                      width: 30,
+                      height: 30,
+                      alignment: const Alignment(1.4, -1.4),
+                      child: GestureDetector(
+                        onTap: () => _toggle(place),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1A73E8),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '${orderById[place.id]}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (_current != null)
+                    Marker(
+                      point: _current!,
+                      width: 28,
+                      height: 28,
+                      child: const Icon(
+                        Icons.my_location,
+                        color: Color(0xFF1A73E8),
+                        size: 24,
                       ),
                     ),
                 ],
@@ -411,13 +626,37 @@ class _TripPlaceMapPickerPageState extends State<_TripPlaceMapPickerPage> {
             bottom: 8,
             child: MapAttribution(satellite: false),
           ),
+          if (_selected.isNotEmpty)
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 12,
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  child: Text(
+                    [
+                      'ရွေးထားသော ${_selected.length} နေရာ',
+                      if (_routeKm != null)
+                        '${_routeKm!.toStringAsFixed(1)} km',
+                      if (_routing) 'လမ်းကြောင်း ရှာနေသည်…',
+                    ].join('  •  '),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton(
-            onPressed: () => Navigator.of(context).pop(_selected),
+            onPressed: () => Navigator.of(
+              context,
+            ).pop({for (final place in ordered) place.id}),
             child: Text('ပြီးပြီ  (${_selected.length} နေရာ)'),
           ),
         ),

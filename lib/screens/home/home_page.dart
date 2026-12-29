@@ -220,6 +220,7 @@ class _BaganHomePageState extends State<BaganHomePage> {
         data: data,
         city: TripSession.hasCity ? _city : TripSession.hereCity,
         followUser: !TripSession.hasCity,
+        onPickCity: _pickCity,
       );
       final pages = [
         WelcomeHomePage(data: snapshot.data!),
@@ -291,11 +292,6 @@ class _BaganHomePageState extends State<BaganHomePage> {
                 ),
               ),
             const NotificationsButton(),
-            _barIcon(
-              tooltip: context.l10n.pickCity,
-              icon: Icons.location_city_outlined,
-              onPressed: _pickCity,
-            ),
             ProfileAvatar(radius: 14, data: data),
           ],
         ),

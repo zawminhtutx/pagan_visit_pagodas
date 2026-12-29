@@ -1510,6 +1510,7 @@ class _EditProfilePageState extends State<_EditProfilePage> {
   final _currentPassword = TextEditingController();
   final _newPassword = TextEditingController();
   late String _gender = widget.profile.gender;
+  late String _avatarUrl = widget.profile.avatarUrl;
   bool _busy = false;
 
   @override
@@ -1647,6 +1648,49 @@ class _EditProfilePageState extends State<_EditProfilePage> {
     super.dispose();
   }
 
+  Future<void> _pickAvatar() async {
+    try {
+      final source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Text(
+                  'Profile photo',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('ကင်မရာ'),
+                onTap: () => Navigator.pop(context, ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('ဓာတ်ပုံခွေ'),
+                onTap: () => Navigator.pop(context, ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (source == null) return;
+      final path = await ProfilePhoto.pickAndStore(source: source);
+      await ProfilePhoto.provider(path)?.evict();
+      if (mounted) setState(() => _avatarUrl = path);
+    } catch (error) {
+      if (!mounted) return;
+      final message = error.toString().replaceFirst('Exception: ', '');
+      if (message == 'ပုံ မရွေးပါ။') return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   UserProfileData _draft() => widget.profile.copyWith(
     displayName: _displayName.text,
     username: _username.text,
@@ -1658,6 +1702,7 @@ class _EditProfilePageState extends State<_EditProfilePage> {
     countryId: _countryId,
     occupation: _occupation,
     gender: _gender,
+    avatarUrl: _avatarUrl,
   );
 
   Future<void> _save() async {
@@ -1716,6 +1761,41 @@ class _EditProfilePageState extends State<_EditProfilePage> {
         padding: const EdgeInsets.all(16),
         children: [
           if (_busy) const LinearProgressIndicator(),
+          Center(
+            child: Stack(
+              children: [
+                GestureDetector(
+                  onTap: _busy ? null : _pickAvatar,
+                  child: CircleAvatar(
+                    radius: 52,
+                    backgroundColor: const Color(0xFFCCD0D5),
+                    backgroundImage: ProfilePhoto.provider(_avatarUrl),
+                    child: ProfilePhoto.provider(_avatarUrl) == null
+                        ? const Icon(Icons.person, size: 52, color: Colors.white)
+                        : null,
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Material(
+                    color: _chipGrey,
+                    shape: const CircleBorder(),
+                    elevation: 1,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _busy ? null : _pickAvatar,
+                      child: const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Icon(Icons.camera_alt, size: 18),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
           TextField(
             controller: _displayName,
             decoration: const InputDecoration(

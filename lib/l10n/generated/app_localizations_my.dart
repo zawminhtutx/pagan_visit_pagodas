@@ -584,7 +584,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get cancelTripConfirmTitle => 'ခရီး ပယ်ဖျက်မည်လား';
 
   @override
-  String get cancelTripConfirmMessage => 'ခရီးကို ယခု ရပ်ပြီး ပယ်ဖျက်ထားအဖြစ် မှတ်တမ်းထဲ ထားမည်။ နောက်မှ ဖျက်နိုင်ပါသည်။';
+  String get cancelTripConfirmMessage => 'ခရီးကို ယခု ရပ်ပြီး ဖျက်ပစ်မည်။ Private/Public အဖြစ် မသိမ်းပါ၊ timeline မှာလည်း မပေါ်ပါ။';
 
   @override
   String get tripFinished => 'ခရီး ပြီးဆုံးပါပြီ';

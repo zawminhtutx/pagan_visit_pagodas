@@ -82,7 +82,7 @@ void main() {
     expect(done.isOpen, isFalse);
   });
 
-  test('cancel keeps a cancelled record that is no longer open', () {
+  test('cancel produces a cancelled record that is no longer open', () {
     final start = DateTime.utc(2026, 12, 27, 9);
     final cancelled = TripEngine.cancel(
       freeTrip(),
@@ -97,6 +97,43 @@ void main() {
     expect(TripEngine.cancel(cancelled, start).status, TripStatus.cancelled);
     final restored = TripLog.fromJson(cancelled.toJson());
     expect(restored.isCancelled, isTrue);
+  });
+
+  test('cancel deletes: only server-held trips queue a server delete', () {
+    // Purely local (guest / never synced): purge locally at once,
+    // nothing is saved private/public or on the timeline.
+    expect(
+      FreeTripService.cancelMustQueueServerDelete(
+        freeTrip(syncState: TripSyncState.local),
+      ),
+      isFalse,
+    );
+    // Server already holds it, or a start sync may have reached it:
+    // queue the DELETE, then purge the tombstone.
+    expect(
+      FreeTripService.cancelMustQueueServerDelete(
+        freeTrip(syncState: TripSyncState.local, serverTripId: 'srv-1'),
+      ),
+      isTrue,
+    );
+    expect(
+      FreeTripService.cancelMustQueueServerDelete(
+        freeTrip(syncState: TripSyncState.pendingStart),
+      ),
+      isTrue,
+    );
+    expect(
+      FreeTripService.cancelMustQueueServerDelete(
+        freeTrip(syncState: TripSyncState.pendingCancel),
+      ),
+      isTrue,
+    );
+    expect(
+      FreeTripService.cancelMustQueueServerDelete(
+        freeTrip(syncState: TripSyncState.synced),
+      ),
+      isTrue,
+    );
   });
 
   test('stale copy cannot wipe server id or queued finish', () {

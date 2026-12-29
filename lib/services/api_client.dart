@@ -972,6 +972,24 @@ class ApiClient {
     await _send('DELETE', '/trips/$tripId/like');
   }
 
+  /// One emoji per user per post, enforced on the server: tapping the
+  /// same emoji again removes it, a different emoji replaces it.
+  Future<({bool liked, String reaction, int likeCount})> reactTrip(
+    String tripId,
+    String reaction,
+  ) async {
+    final decoded = await _send(
+      'POST',
+      '/trips/$tripId/like',
+      body: {'reaction': reaction},
+    );
+    return (
+      liked: decoded['liked'] == true,
+      reaction: decoded['reaction']?.toString() ?? '',
+      likeCount: (decoded['likeCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+
   /// Facebook-style reshare: reference the original trip post on my
   /// timeline/friends/public. The server enforces that the chosen
   /// audience is never wider than the original post's visibility.
@@ -1483,17 +1501,22 @@ class ApiClient {
     await _send('DELETE', '/places/$placeId/reviews/$reviewId');
   }
 
-  Future<({bool liked, int likeCount})> setPlaceReviewLike(
+  Future<({bool liked, String reaction, int likeCount})> setPlaceReviewLike(
     String placeId,
     String reviewId, {
     required bool liked,
+    String? reaction,
   }) async {
+    // With a reaction the server toggles: same emoji unlikes, a
+    // different emoji replaces it. Without one, plain like/unlike.
     final decoded = await _send(
-      liked ? 'POST' : 'DELETE',
+      liked || reaction != null ? 'POST' : 'DELETE',
       '/places/$placeId/reviews/$reviewId/like',
+      body: reaction == null ? null : {'reaction': reaction},
     );
     return (
       liked: decoded['liked'] == true,
+      reaction: decoded['reaction']?.toString() ?? '',
       likeCount: (decoded['likeCount'] as num?)?.toInt() ?? 0,
     );
   }

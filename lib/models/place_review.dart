@@ -13,6 +13,7 @@ class PlaceReview {
     required this.likeCount,
     required this.commentCount,
     required this.likedByMe,
+    this.reaction = '',
     required this.createdAt,
   });
 
@@ -30,6 +31,11 @@ class PlaceReview {
     likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
     commentCount: (json['commentCount'] as num?)?.toInt() ?? 0,
     likedByMe: json['likedByMe'] == true,
+    reaction: json['likedByMe'] == true
+        ? ((json['reaction']?.toString().isNotEmpty ?? false)
+              ? json['reaction'].toString()
+              : '👍')
+        : '',
     createdAt:
         DateTime.tryParse(json['createdAt']?.toString() ?? '')?.toLocal() ??
         DateTime.now(),
@@ -46,9 +52,15 @@ class PlaceReview {
   final int likeCount;
   final int commentCount;
   final bool likedByMe;
+  final String reaction;
   final DateTime createdAt;
 
-  PlaceReview copyWith({int? likeCount, int? commentCount, bool? likedByMe}) =>
+  PlaceReview copyWith({
+    int? likeCount,
+    int? commentCount,
+    bool? likedByMe,
+    String? reaction,
+  }) =>
       PlaceReview(
         id: id,
         placeId: placeId,
@@ -61,6 +73,7 @@ class PlaceReview {
         likeCount: likeCount ?? this.likeCount,
         commentCount: commentCount ?? this.commentCount,
         likedByMe: likedByMe ?? this.likedByMe,
+        reaction: reaction ?? this.reaction,
         createdAt: createdAt,
       );
 }

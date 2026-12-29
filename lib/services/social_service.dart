@@ -1,3 +1,4 @@
+import 'package:bagan_pilgrimage/models/reaction.dart';
 import 'package:bagan_pilgrimage/models/travel_post.dart';
 import 'package:bagan_pilgrimage/models/trip_clip.dart';
 import 'package:bagan_pilgrimage/models/trip_video.dart';
@@ -150,67 +151,61 @@ class SocialService {
     }
   }
 
-  Future<TravelPost> react(TravelPost post, {String reaction = '👍'}) async {
-    // Place posts only support a plain like; any reaction toggles it.
-    if (post.isPlaceReview) return toggleLike(post);
-    if (post.liked && post.reaction == reaction) {
-      return toggleLike(post, reaction: reaction);
-    }
-    if (post.liked) {
-      final next = post.copyWith(reaction: reaction);
-      await _remember(next);
-      return next;
-    }
-    return toggleLike(post, reaction: reaction);
-  }
-
-  Future<TravelPost> toggleLike(TravelPost post, {String reaction = '👍'}) async {
-    if (post.isPlaceReview) {
-      var liked = !post.liked;
-      var likeCount = (post.likeCount + (post.liked ? -1 : 1)).clamp(
-        0,
-        999999,
-      );
-      if (_settings.isLoggedIn &&
-          post.placeId.isNotEmpty &&
-          post.reviewId.isNotEmpty) {
-        try {
-          final result = await _api.setPlaceReviewLike(
-            post.placeId,
-            post.reviewId,
-            liked: liked,
-          );
-          liked = result.liked;
-          likeCount = result.likeCount;
-        } catch (_) {}
-      }
-      final next = post.copyWith(
-        liked: liked,
-        likeCount: likeCount,
-        reaction: liked ? '👍' : '',
-      );
-      await _remember(next);
-      return next;
-    }
-    final id = post.engagementId;
-    final liked = post.liked;
-    if (_settings.isLoggedIn && id.isNotEmpty) {
+  /// One emoji per user per post: tapping the same emoji again
+  /// unlikes, tapping a different emoji replaces it (count stays).
+  /// [reaction] null is the main like button, which toggles the
+  /// current emoji (or 👍 when there is none yet). The server holds
+  /// the one reaction row; its answer wins when reachable.
+  Future<TravelPost> react(TravelPost post, {String? reaction}) async {
+    final current = effectiveReaction(
+      liked: post.liked,
+      reaction: post.reaction,
+    );
+    final tapped = reaction ?? (current.isEmpty ? defaultReaction : current);
+    final optimistic = nextReactionState(
+      liked: post.liked,
+      reaction: post.reaction,
+      likeCount: post.likeCount,
+      tapped: tapped,
+    );
+    var liked = optimistic.liked;
+    var nextReaction = optimistic.reaction;
+    var likeCount = optimistic.likeCount;
+    if (_settings.isLoggedIn) {
       try {
-        if (liked) {
-          await _api.unlikeTrip(id);
-        } else {
-          await _api.likeTrip(id);
+        if (post.isPlaceReview) {
+          if (post.placeId.isNotEmpty && post.reviewId.isNotEmpty) {
+            final result = await _api.setPlaceReviewLike(
+              post.placeId,
+              post.reviewId,
+              liked: liked,
+              reaction: tapped,
+            );
+            liked = result.liked;
+            nextReaction = result.reaction;
+            likeCount = result.likeCount;
+          }
+        } else if (post.engagementId.isNotEmpty) {
+          final result = await _api.reactTrip(post.engagementId, tapped);
+          liked = result.liked;
+          nextReaction = result.reaction;
+          likeCount = result.likeCount;
         }
-      } catch (_) {}
+      } catch (_) {
+        // Offline/local post: keep the optimistic toggle, remembered
+        // locally below.
+      }
     }
     final next = post.copyWith(
-      liked: !liked,
-      likeCount: (post.likeCount + (liked ? -1 : 1)).clamp(0, 999999),
-      reaction: liked ? '' : reaction,
+      liked: liked,
+      reaction: nextReaction,
+      likeCount: likeCount,
     );
     await _remember(next);
     return next;
   }
+
+  Future<TravelPost> toggleLike(TravelPost post) => react(post);
 
   Future<void> _remember(TravelPost post) async {
     final id = post.engagementId;

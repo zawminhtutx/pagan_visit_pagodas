@@ -370,7 +370,7 @@ class _ProfilePageState extends State<ProfilePage> {
     });
   }
 
-  Future<void> _like(TravelPost post, [String reaction = '👍']) async {
+  Future<void> _like(TravelPost post, [String? reaction]) async {
     if (post.fromServer && !await ensureOnline(context)) return;
     final next = await SocialService.instance.react(post, reaction: reaction);
     if (mounted) _replace(next);

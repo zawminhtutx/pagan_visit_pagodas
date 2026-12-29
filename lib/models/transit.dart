@@ -31,10 +31,9 @@ String? transitCityIdFor(String cityId, {String engName = ''}) {
 
 /// Canonical transit entry id for any city with seeded lines,
 /// including Yangon (`yangon`, served by the dedicated YBS pages).
-/// Null when the city has no transit lines. This is the single gate
-/// the Trips and Explore screens use, so selecting Yangon, Bangkok
-/// or Prague always surfaces that city's lines for browsing —
-/// wherever the user physically is.
+/// Null when the city has no transit lines. Explore uses this for
+/// the selected browsing city; Trips uses
+/// [tripsTransitEntryCityIdFor] instead (current location only).
 String? transitEntryCityIdFor(String cityId, {String engName = ''}) {
   final id = cityId.trim().toLowerCase();
   final name = engName.trim().toLowerCase();
@@ -42,6 +41,22 @@ String? transitEntryCityIdFor(String cityId, {String engName = ''}) {
     return 'yangon';
   }
   return transitCityIdFor(cityId, engName: engName);
+}
+
+/// Transit entry for the Trips screen: current location only.
+/// The manually selected browsing city never surfaces transit here —
+/// no GPS fix, no known city nearby, or a current city without
+/// seeded lines all hide the card.
+String? tripsTransitEntryCityIdFor({
+  required bool hasCurrentLocation,
+  required String currentCityId,
+  String currentCityEngName = '',
+}) {
+  if (!hasCurrentLocation) return null;
+  return transitEntryCityIdFor(
+    currentCityId,
+    engName: currentCityEngName,
+  );
 }
 
 String _str(Object? value) => value?.toString().trim() ?? '';

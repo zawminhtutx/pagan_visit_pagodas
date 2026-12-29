@@ -49,8 +49,21 @@ String _asCountryId(Object? value) {
 
 /// Localized country name for a recommended `countryId`
 /// (`myanmar` / `thailand` / `czechia`); unknown ids show as-is.
-String recommendedCountryName(String countryId, {required bool isMy}) =>
+/// Canonical recommended-dataset country id. The country catalog can
+/// carry ISO codes (`MM` / `TH` / `CZ`) or prefixed ids while the
+/// recommended dataset uses `myanmar` / `thailand` / `czechia`;
+/// comparing them raw filtered every recommended place out.
+String normalizeRecommendedCountryId(String countryId) =>
     switch (countryId.trim().toLowerCase()) {
+      'mm' || 'myanmar' || 'country-myanmar' || 'burma' => 'myanmar',
+      'th' || 'thailand' || 'country-thailand' => 'thailand',
+      'cz' || 'czechia' || 'czech republic' || 'country-czechia' =>
+        'czechia',
+      final other => other,
+    };
+
+String recommendedCountryName(String countryId, {required bool isMy}) =>
+    switch (normalizeRecommendedCountryId(countryId)) {
       'myanmar' || '' => isMy ? 'မြန်မာ' : 'Myanmar',
       'thailand' => isMy ? 'ထိုင်းနိုင်ငံ' : 'Thailand',
       'czechia' => isMy ? 'ချက်နိုင်ငံ' : 'Czechia',
@@ -469,21 +482,34 @@ String resolveRecommendedCityId(
   List<RecommendedCity> cities,
   String selectedCityId, {
   String countryId = '',
+  String cityMmName = '',
+  String cityEngName = '',
 }) {
   final selected = selectedCityId.trim();
   if (selected.isEmpty) return '';
+  // The selected city can come from the country catalog with an id
+  // this dataset does not know (only its name matches, e.g. a remote
+  // Yangon row) — match by name too, like the transit entry does.
+  final mmName = normalizePlaceName(cityMmName);
+  final engName = normalizePlaceName(cityEngName);
   bool matches(RecommendedCity city) =>
       city.id == selected ||
       city.catalogCityId == selected ||
       city.id == 'city-$selected' ||
-      selected == 'city-${city.id}';
+      selected == 'city-${city.id}' ||
+      (mmName.isNotEmpty && normalizePlaceName(city.mmName) == mmName) ||
+      (engName.isNotEmpty && normalizePlaceName(city.engName) == engName);
   // Prefer a city in the selected country (e.g. Bangkok/Thailand,
   // Prague/Czechia) so a catalog id shared across countries still
   // resolves to the right dataset city; then fall back to any match.
   final country = countryId.trim().toLowerCase();
   if (country.isNotEmpty) {
     for (final city in cities) {
-      if (city.countryId == country && matches(city)) return city.id;
+      if (normalizeRecommendedCountryId(city.countryId) ==
+              normalizeRecommendedCountryId(country) &&
+          matches(city)) {
+        return city.id;
+      }
     }
   }
   for (final city in cities) {
@@ -510,10 +536,17 @@ List<RecommendedPlace> filterRecommendedPlaces(
   Map<String, RecommendedCity> citiesById = const {},
 }) {
   final normalized = query.trim().toLowerCase();
-  final country = countryId.trim().toLowerCase();
+  // A selected city is authoritative (Explore browsing): its
+  // recommended places all show, whatever country id the catalog
+  // stored for that city and wherever the user physically is. The
+  // country scope only applies to the all-cities view.
+  final country = cityId.trim().isEmpty
+      ? normalizeRecommendedCountryId(countryId)
+      : '';
   return [
     for (final place in places)
-      if ((country.isEmpty || place.countryId == country) &&
+      if ((country.isEmpty ||
+              normalizeRecommendedCountryId(place.countryId) == country) &&
           (cityId.isEmpty ||
               place.cityId == cityId ||
               place.cityId == 'city-$cityId' ||

@@ -12,6 +12,7 @@ import 'package:bagan_pilgrimage/screens/routes/ybs_routes_page.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/start_trip_section.dart';
+import 'package:bagan_pilgrimage/screens/trips/start_trip_map_page.dart';
 
 class RoutesPage extends StatefulWidget {
   const RoutesPage({super.key, required this.data});
@@ -129,15 +130,34 @@ class _RoutesPageState extends State<RoutesPage> {
           if (journey.isRouteSaved(route.id)) route,
       ];
       final myRoutes = [...savedRecommended, ...customRoutes];
-      return ListView(
-        padding: const EdgeInsets.all(16),
+      return Scaffold(
+        backgroundColor: Colors.transparent,
+        floatingActionButton: FloatingActionButton(
+          tooltip: 'Start Trip',
+          backgroundColor: Brand.terracotta,
+          foregroundColor: Brand.cream,
+          onPressed: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => StartTripMapPage(data: widget.data),
+              ),
+            );
+            _refresh();
+          },
+          child: const Icon(Icons.add, size: 30),
+        ),
+        body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
-          // Start Trip: begins at the user's current location with no
-          // fixed destination; the finish point is wherever the user
-          // finishes (ready-map flow in StartTripSection). This is the
-          // single Start Trip entry on the Trips screen.
-          StartTripSection(data: widget.data, onChanged: _refresh),
-          const SizedBox(height: 24),
+          // No Start Trip card here: starting is the floating '+'
+          // button, which opens the Start Trip live (ready) map
+          // first; the trip only starts from Start on that screen.
+          // Only the ongoing-trip card shows in the list.
+          StartTripSection(
+            data: widget.data,
+            onChanged: _refresh,
+            hideStartCard: true,
+          ),
           // Bangkok / Prague public transport (BTS, MRT, metro, tram,
           // ferry, intercity trains), mirroring the Yangon YBS card
           // below. Shown only when the user's current GPS location
@@ -307,6 +327,7 @@ class _RoutesPageState extends State<RoutesPage> {
                 onDelete: () => _deleteRoute(journey, route),
               ),
         ],
+        ),
       );
     },
   );

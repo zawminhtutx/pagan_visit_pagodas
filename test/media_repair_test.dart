@@ -169,5 +169,56 @@ void main() {
       expect(rejected.isSyncBlocked, isTrue);
       expect(queued.isSyncBlocked, isFalse);
     });
+    test('needsRepair payload queues owner re-upload, unblocks rejected', () {
+      final local = TripMedia(
+        id: 'media-1',
+        kind: TripMediaKind.photo,
+        relativePath: 't1/photo.jpg',
+        capturedAt: DateTime(2026, 12, 28),
+        remoteUrl: 'https://server/api/v1/trips/media/file/abc-def.jpg',
+        serverId: 'srv-1',
+        syncPending: true,
+        syncError: 'repairRejected',
+      );
+      final server = TripMedia.fromServerJson({
+        'id': 'srv-1',
+        'clientId': 'media-1',
+        'type': 'IMAGE',
+        'url': 'https://server/api/v1/trips/media/file/abc-def.jpg',
+        'capturedAt': '2026-12-28T00:00:00Z',
+        'mediaAvailable': false,
+        'needsRepair': true,
+      });
+      expect(server.serverFileMissing, isTrue);
+      final merged = local.mergedWithServer(server);
+      expect(merged.syncPending, isTrue);
+      expect(merged.syncError, 'serverFileMissing');
+      expect(merged.isSyncBlocked, isFalse);
+      expect(merged.relativePath, 't1/photo.jpg');
+
+      final postMedia = PostMedia.fromJson({
+        'id': 'srv-1',
+        'clientId': 'media-1',
+        'type': 'IMAGE',
+        'url': 'https://server/api/v1/trips/media/file/abc-def.jpg',
+        'mediaAvailable': false,
+        'needsRepair': true,
+      });
+      expect(postMedia.needsRepair, isTrue);
+    });
+
+    test('matches local file by stored file name across hosts', () {
+      const item = PostMedia(
+        id: 'srv-x',
+        url: 'https://pub.r2.dev/trip-media/u/t/abc-def.jpg',
+      );
+      final local = LocalMomentFile(
+        clientId: 'other',
+        fileUrl: 'file:/data/photo.jpg',
+        remoteUrl: 'https://server/api/v1/trips/media/file/abc-def.jpg',
+      );
+      expect(local.matches(item), isTrue);
+    });
+
   });
 }

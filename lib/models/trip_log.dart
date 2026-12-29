@@ -41,6 +41,7 @@ class TripMedia {
     this.syncError = '',
     this.sizeBytes,
     this.sourceAssetId = '',
+    this.serverFileMissing = false,
   });
 
   factory TripMedia.fromJson(Map<String, dynamic> json) => TripMedia(
@@ -90,6 +91,8 @@ class TripMedia {
       remoteUrl: json['url']?.toString() ?? '',
       serverId: serverId,
       syncPending: false,
+      serverFileMissing:
+          json['needsRepair'] == true || json['mediaAvailable'] == false,
     );
   }
 
@@ -141,6 +144,11 @@ class TripMedia {
   /// (Relive-style); '' for in-app captures. Dedupes re-scans so the
   /// same gallery photo is never imported twice for one trip.
   final String sourceAssetId;
+
+  /// Server payload said the backing file is gone (needsRepair).
+  /// Transient (not persisted): mergedWithServer turns it into a
+  /// queued re-upload when this device still has the local file.
+  final bool serverFileMissing;
 
   /// Queued but will not upload without the user changing something
   /// (file too large for the server, file gone, server rejected it
@@ -210,9 +218,16 @@ class TripMedia {
     // never re-uploaded. It clears only via a successful upload
     // returning a live URL (see TripMomentSync._uploadOne).
     final repairing =
-        syncPending &&
-        (syncError == 'serverFileMissing' || syncError == 'repairRejected') &&
-        server.remoteUrl == remoteUrl;
+        (syncPending &&
+            (syncError == 'serverFileMissing' ||
+                syncError == 'repairRejected') &&
+            server.remoteUrl == remoteUrl) ||
+        // Backend now reports needsRepair/mediaAvailable=false in
+        // the payload: queue the owner re-upload immediately when
+        // the local file exists, even if this moment looked synced
+        // (or was blocked as repairRejected before the backend
+        // learned to replace dead files on re-upload).
+        (server.serverFileMissing && relativePath.isNotEmpty);
     return copyWith(
       latitude: latitude ?? server.latitude,
       longitude: longitude ?? server.longitude,
@@ -227,7 +242,9 @@ class TripMedia {
       syncPending: repairing ? true : false,
       syncAttempts: repairing ? syncAttempts : 0,
       clearSyncNextRetryAt: !repairing,
-      syncError: repairing ? syncError : '',
+      syncError: repairing
+          ? (syncError == 'serverFileMissing' ? syncError : 'serverFileMissing')
+          : '',
     );
   }
 

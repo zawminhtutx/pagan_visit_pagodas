@@ -36,6 +36,11 @@ class _ResolvedMediaBuilderState extends State<ResolvedMediaBuilder> {
   @override
   void initState() {
     super.initState();
+    // Backend flagged the server file missing: kick the owner
+    // re-upload heal now, not only after a tile fails to load.
+    for (final item in widget.post.media) {
+      if (item.needsRepair) TripMomentSync.noteBrokenUrl(item.url);
+    }
     _resolve();
   }
 

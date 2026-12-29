@@ -60,7 +60,17 @@ class LocalMomentFile {
       (clientId.isNotEmpty &&
           (item.clientId == clientId || item.id == clientId)) ||
       (serverId.isNotEmpty && item.id == serverId) ||
-      (remoteUrl.isNotEmpty && item.url == remoteUrl);
+      (remoteUrl.isNotEmpty && item.url == remoteUrl) ||
+      // Same stored file name under a different host/route (file
+      // route vs R2 public URL): still the same moment.
+      _sameFileName(remoteUrl, item.url);
+
+  static bool _sameFileName(String a, String b) {
+    String name(String url) =>
+        Uri.tryParse(url)?.pathSegments.lastOrNull ?? '';
+    final na = name(a);
+    return na.isNotEmpty && na.contains('-') && na == name(b);
+  }
 
   PostMedia toPostMedia() => PostMedia(
     id: serverId.isNotEmpty ? serverId : clientId,

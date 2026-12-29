@@ -53,6 +53,7 @@ class PostMedia {
     this.latitude,
     this.longitude,
     this.capturedAt,
+    this.needsRepair = false,
   });
 
   factory PostMedia.fromJson(Map<String, dynamic> json) => PostMedia(
@@ -80,6 +81,11 @@ class PostMedia {
     capturedAt: DateTime.tryParse(
       (json['capturedAt'] ?? json['createdAt'] ?? '').toString(),
     )?.toLocal(),
+    // Backend positively checked the backing store and the file is
+    // gone (pre-R2 ephemeral disk). The app must trigger the owner
+    // re-upload heal instead of rendering the dead URL forever.
+    needsRepair:
+        json['needsRepair'] == true || json['mediaAvailable'] == false,
   );
 
   /// Server row id (falls back to clientId on older payloads).
@@ -93,6 +99,9 @@ class PostMedia {
   final double? latitude;
   final double? longitude;
   final DateTime? capturedAt;
+
+  /// Server file positively missing; owner device should re-upload.
+  final bool needsRepair;
 
   bool get hasLocation =>
       latitude != null &&
@@ -111,6 +120,7 @@ class PostMedia {
     double? latitude,
     double? longitude,
     DateTime? capturedAt,
+    bool? needsRepair,
   }) => PostMedia(
     id: id,
     url: url ?? this.url,
@@ -119,6 +129,7 @@ class PostMedia {
     latitude: latitude ?? this.latitude,
     longitude: longitude ?? this.longitude,
     capturedAt: capturedAt ?? this.capturedAt,
+    needsRepair: needsRepair ?? this.needsRepair,
   );
 
   Map<String, dynamic> toJson() => {

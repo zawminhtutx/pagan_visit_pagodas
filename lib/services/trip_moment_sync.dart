@@ -187,10 +187,9 @@ class TripMomentSync {
   }) async {
     final candidates = [
       for (final moment in current.media)
-        if (!moment.syncPending &&
+        if ((!moment.syncPending || moment.syncError == repairRejected) &&
             moment.relativePath.isNotEmpty &&
-            moment.remoteUrl.startsWith('http') &&
-            moment.syncError != repairRejected)
+            moment.remoteUrl.startsWith('http'))
           moment,
     ];
     if (candidates.isEmpty) return current;
@@ -244,9 +243,7 @@ class TripMomentSync {
             final store = JourneyStore(entry.key);
             final queued = await _storeMedia(store, log.id, [
               for (final item in log.media)
-                if (item.remoteUrl == url &&
-                    item.relativePath.isNotEmpty &&
-                    item.syncError != repairRejected)
+                if (item.remoteUrl == url && item.relativePath.isNotEmpty)
                   item.copyWith(
                     syncPending: true,
                     syncAttempts: 0,
@@ -377,6 +374,18 @@ class TripMomentSync {
       }
     } catch (_) {
       // Backend may not have the endpoint yet; local replay is fine.
+    }
+    // The GET merge above may have just queued dead-server-file
+    // repairs (needsRepair payload) after the upload loop already
+    // ran; upload those in this same round so opening the post
+    // heals it instead of waiting for the next sync trigger.
+    for (final moment in current.timeline) {
+      if (!moment.syncPending ||
+          moment.syncError != serverFileMissing ||
+          moment.relativePath.isEmpty) {
+        continue;
+      }
+      current = await _uploadOne(store, current, moment, force: force);
     }
     await refreshPendingCount();
     _scheduleNextRetry();
@@ -514,7 +523,7 @@ class TripMomentSync {
           // (syncTrip throttles the actual probes).
           final mayNeedRepair = log.media.any(
             (item) =>
-                !item.syncPending &&
+                (!item.syncPending || item.syncError == repairRejected) &&
                 item.relativePath.isNotEmpty &&
                 item.remoteUrl.startsWith('http'),
           );

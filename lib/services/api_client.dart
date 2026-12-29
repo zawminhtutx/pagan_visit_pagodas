@@ -1332,10 +1332,13 @@ class ApiClient {
     // Story media may come back as a relative path; image/video
     // widgets only render http(s), so an unresolved URL looked
     // like a static, never-autoplaying cover.
+    // Drop expired/empty stories: their media is purged on the
+    // server after 24h, so keeping them (e.g. in a long-lived
+    // feed state) shows covers that never autoplay or open.
     return [
       for (final item in items)
         _withResolvedStoryUrl(StoryItem.fromJson(item)),
-    ];
+    ].where((story) => story.isPlayable).toList();
   }
 
   Future<({String mediaUrl, bool isVideo})> uploadStoryMedia({

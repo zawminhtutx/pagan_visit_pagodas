@@ -444,7 +444,7 @@ class _VideoFillState extends State<_VideoFill> {
     }
     if (controller == null || !controller.value.isInitialized) {
       return const Center(
-        child: Icon(Icons.videocam, color: Colors.white54, size: 48),
+        child: CircularProgressIndicator(color: Colors.white54),
       );
     }
     return GestureDetector(

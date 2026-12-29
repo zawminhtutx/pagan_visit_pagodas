@@ -51,6 +51,20 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
   LatLng? _current;
   double _rotation = 0;
 
+  /// Planned route to follow, drawn in blue from the start (road
+  /// geometry once OSRM answers, straight line through the stops
+  /// until then / offline). The travelled track stays terracotta.
+  List<LatLng> _plannedRoute = const [];
+  bool _rerouting = false;
+  int _offRouteStreak = 0;
+  DateTime? _lastRerouteAt;
+  bool _announcedStart = false;
+
+  List<LatLng> get _stops => [
+    for (final place in widget.places)
+      if (place.hasLocation) place.point!,
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -60,10 +74,12 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     // the ordered route stops. Re-registering the same route is
     // a no-op in the engine, so reopening this screen does not
     // repeat announced turns.
-    _tracker.setPlannedRoute([
-      for (final place in widget.places)
-        if (place.hasLocation) place.point!,
-    ]);
+    _tracker.setPlannedRoute(_stops);
+    // Draw the planned route in its own colour right away (straight
+    // line through the stops), then replace it with the road route.
+    if (_stops.length > 1) _plannedRoute = _stops;
+    unawaited(_loadPlannedRoute());
+    unawaited(_announceStart());
     // Warm the Premium cache for the media guard / photo quality;
     // offline this is just the last known status, and recording is
     // never blocked on it.
@@ -87,6 +103,87 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
 
   void _onTracker() {
     if (mounted) setState(() {});
+    _checkOffRoute();
+  }
+
+  /// Voice confirmation that guidance is on — previously a free
+  /// trip stayed silent until the first kilometre, so it looked
+  /// like voice guidance was not there at all.
+  Future<void> _announceStart() async {
+    final log = _tracker.log;
+    if (_announcedStart || log == null || !log.hasStarted) return;
+    if (log.distanceMeters > 50) return;
+    _announcedStart = true;
+    if (!_settings.voiceGuidanceEnabled) return;
+    await TripVoiceGuidance.instance.speakAnnouncement(
+      const VoiceAnnouncement.simple(VoiceAnnouncementKind.tripStarted),
+      _settings.localeCode,
+    );
+  }
+
+  Future<void> _speak(VoiceAnnouncementKind kind) async {
+    if (!_settings.voiceGuidanceEnabled) return;
+    await TripVoiceGuidance.instance.speakAnnouncement(
+      VoiceAnnouncement.simple(kind),
+      _settings.localeCode,
+    );
+  }
+
+  /// Fetches the road route from here through the remaining stops
+  /// and draws it (blue) + registers it for voice turn guidance.
+  /// Offline/router failure keeps the straight-line route.
+  Future<void> _loadPlannedRoute({bool reroute = false}) async {
+    final stops = _stops;
+    if (stops.isEmpty || _rerouting) return;
+    final here = _tracker.log?.lastPoint ?? _current ?? stops.first;
+    final remaining = TripRouteGuidance.remainingStops(stops, here);
+    _rerouting = true;
+    if (mounted) setState(() {});
+    try {
+      final points = await TripRouteGuidance.fetchRoadRoute(here, remaining);
+      if (!mounted || points.length < 2) return;
+      setState(() => _plannedRoute = points);
+      _tracker.setPlannedRoute(points);
+      _offRouteStreak = 0;
+      if (reroute) unawaited(_speak(VoiceAnnouncementKind.routeUpdated));
+    } catch (_) {
+      // Keep the straight-line planned route; the next off-route
+      // check retries when connectivity is back.
+      if (_plannedRoute.length < 2 && remaining.length > 1) {
+        setState(() => _plannedRoute = [here, ...remaining]);
+      }
+    } finally {
+      _rerouting = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  /// Wrong turn: once the traveller is clearly off the planned
+  /// route (two GPS updates in a row beyond the threshold), find a
+  /// new route from the current position automatically and say so.
+  void _checkOffRoute() {
+    final log = _tracker.log;
+    final here = log?.lastPoint;
+    if (log == null || !log.hasStarted || log.isPaused || here == null) {
+      return;
+    }
+    if (_stops.isEmpty || _plannedRoute.length < 2 || _rerouting) return;
+    if (!TripRouteGuidance.isOffRoute(here, _plannedRoute)) {
+      _offRouteStreak = 0;
+      return;
+    }
+    _offRouteStreak++;
+    final last = _lastRerouteAt;
+    if (_offRouteStreak < 2 ||
+        (last != null &&
+            DateTime.now().difference(last) <
+                TripRouteGuidance.rerouteCooldown)) {
+      return;
+    }
+    _lastRerouteAt = DateTime.now();
+    _offRouteStreak = 0;
+    unawaited(_speak(VoiceAnnouncementKind.offRouteRerouting));
+    unawaited(_loadPlannedRoute(reroute: true));
   }
 
   void _moveToCurrent() {
@@ -784,6 +881,9 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
                 !_settings.voiceGuidanceEnabled,
               );
               await _tracker.applySettings();
+              if (_settings.voiceGuidanceEnabled) {
+                unawaited(_speak(VoiceAnnouncementKind.tripStarted));
+              }
             },
             icon: Icon(
               _settings.voiceGuidanceEnabled
@@ -950,13 +1050,32 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
                   ),
                   children: [
                     MapBasemap.layer(satellite: _satellite),
+                    // Planned route to follow: blue with a white
+                    // casing, drawn from the start. Travelled track
+                    // on top in terracotta, so the two never merge
+                    // into one colour.
+                    if (_plannedRoute.length > 1)
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: _plannedRoute,
+                            strokeWidth: 9,
+                            color: Colors.white,
+                          ),
+                          Polyline(
+                            points: _plannedRoute,
+                            strokeWidth: 6,
+                            color: const Color(0xFF1A73E8),
+                          ),
+                        ],
+                      ),
                     if (track.length > 1)
                       PolylineLayer(
                         polylines: [
                           Polyline(
                             points: track,
                             strokeWidth: 5,
-                            color: theme.colorScheme.primary,
+                            color: Brand.terracotta,
                           ),
                         ],
                       ),
@@ -1009,6 +1128,51 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
                     ),
                   ],
                 ),
+                if (_plannedRoute.length > 1)
+                  Positioned(
+                    left: 12,
+                    top: 12,
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 18,
+                              height: 5,
+                              color: const Color(0xFF1A73E8),
+                            ),
+                            const SizedBox(width: 6),
+                            const Text('သွားမည့်လမ်း'),
+                            const SizedBox(width: 10),
+                            Container(
+                              width: 18,
+                              height: 5,
+                              color: Brand.terracotta,
+                            ),
+                            const SizedBox(width: 6),
+                            const Text('သွားပြီးလမ်း'),
+                            if (_rerouting) ...[
+                              const SizedBox(width: 10),
+                              const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Text('လမ်းကြောင်း ပြန်ရှာနေသည်'),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 Positioned(
                   right: 12,
                   bottom: 16,

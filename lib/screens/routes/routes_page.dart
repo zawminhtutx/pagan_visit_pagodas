@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
@@ -35,9 +38,40 @@ List<TravelPost> ownSharedTripPosts(
 }
 
 class _RoutesPageState extends State<RoutesPage> {
+  // Browsing store: catalog/recommended routes and saved/custom
+  // routes for the selected city. It never decides where the user
+  // is — current-location features below use GPS instead.
   final _store = JourneyStore();
   late Future<UserJourney> _journey = _store.load();
   late Future<List<TravelPost>> _sharedPosts = _loadSharedPosts();
+
+  /// Current GPS fix (or the last known one). On the Trips screen the
+  /// user's current location is authoritative, whichever city is
+  /// selected for browsing: local transit (YBS / Bangkok / Prague)
+  /// follows the GPS city, not the selected city.
+  LatLng? _current = TripSession.here;
+
+  /// City the user is actually in, from GPS. Null when a fix exists
+  /// but no known city is nearby. Only when there is no fix at all
+  /// does this fall back to the selected browsing city, so the
+  /// transit cards still work with GPS permission denied.
+  TripCity? get _localCity => _current == null
+      ? TripSession.city
+      : TripSession.nearestKnownCity(_current!);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_locate());
+  }
+
+  Future<void> _locate() async {
+    final point = await FreeTripService.currentPointOrNull();
+    if (point == null) return;
+    TripSession.here = point;
+    if (!mounted) return;
+    setState(() => _current = point);
+  }
 
   Future<List<TravelPost>> _loadSharedPosts() async {
     final app = await JourneyStore.loadApp();
@@ -170,12 +204,13 @@ class _RoutesPageState extends State<RoutesPage> {
           const SizedBox(height: 24),
           // Bangkok / Prague public transport (BTS, MRT, metro, tram,
           // ferry, intercity trains), mirroring the Yangon YBS card
-          // below. Shown only for cities with seeded transit lines.
-          if (transitCityIdFor(
-                TripSession.city.id,
-                engName: TripSession.city.engName,
-              )
-              case final transitCityId?) ...[
+          // below. Shown only when the user's current GPS location
+          // is in a city with seeded transit lines — selecting
+          // Bangkok/Prague for browsing while elsewhere must not
+          // surface its transit here.
+          if (_localCity case final localCity?)
+            if (transitCityIdFor(localCity.id, engName: localCity.engName)
+                case final transitCityId?) ...[
             Card(
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -183,9 +218,10 @@ class _RoutesPageState extends State<RoutesPage> {
                   MaterialPageRoute(
                     builder: (_) => TransitRoutesPage(
                       cityId: transitCityId,
-                      cityNameMy: TripSession.city.mmName,
-                      cityNameEn: TripSession.city.engName,
-                      center: TripSession.city.point,
+                      cityNameMy: localCity.mmName,
+                      cityNameEn: localCity.engName,
+                      // Centre on the user, not the city pin.
+                      center: _current ?? localCity.point,
                     ),
                   ),
                 ),
@@ -213,7 +249,7 @@ class _RoutesPageState extends State<RoutesPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${TripSession.city.mmName} '
+                              '${localCity.mmName} '
                               'သယ်ယူပို့ဆောင်ရေး လိုင်းများ',
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(
@@ -243,7 +279,7 @@ class _RoutesPageState extends State<RoutesPage> {
             ),
             const SizedBox(height: 24),
           ],
-          if (TripSession.city.id == 'yangon') ...[
+          if (_localCity?.id == 'yangon') ...[
             Card(
               child: ListTile(
                 leading: const Icon(Icons.directions_bus),

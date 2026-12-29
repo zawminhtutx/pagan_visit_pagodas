@@ -32,7 +32,6 @@ class StartTripMapPage extends StatefulWidget {
 
 class _StartTripMapPageState extends State<StartTripMapPage> {
   final _mapController = MapController();
-  final _store = JourneyStore();
   final _titleController = TextEditingController();
   PostVisibility _visibility = PostVisibility.private;
   TransportMode _mode = AppSettings.instance.lastMode;
@@ -85,10 +84,13 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
   }
 
   /// Best-effort fix: permission denied / GPS off still opens the map
-  /// (centred on the selected city) and Start still works, exactly as
-  /// starting did before this screen existed.
+  /// and Start still works, exactly as starting did before this
+  /// screen existed. The current GPS location is authoritative here:
+  /// the city selected for browsing catalog/recommended places never
+  /// centres this map or names the trip's start.
   Future<void> _locate() async {
     final point = await FreeTripService.currentPointOrNull();
+    if (point != null) TripSession.here = point;
     if (!mounted) return;
     setState(() {
       _current = point;
@@ -150,11 +152,15 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
     if (placeName.isEmpty) {
       placeName = await FreeTripService.placeNameFor(point);
     }
-    if (placeName.isEmpty && TripSession.hasCity) {
-      final city = TripSession.city;
-      placeName = AppSettings.instance.localeCode == 'en'
-          ? city.engName
-          : city.mmName;
+    if (placeName.isEmpty && point != null) {
+      // GPS-derived name only (nearest known city to the fix). The
+      // selected browsing city must not name a trip starting here.
+      final city = TripSession.nearestKnownCity(point);
+      if (city != null) {
+        placeName = AppSettings.instance.localeCode == 'en'
+            ? city.engName
+            : city.mmName;
+      }
     }
     final date = FreeTripService.dateLabel(DateTime.now());
     final customTitle = _titleController.text.trim();
@@ -163,9 +169,12 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
         : placeName.isEmpty
         ? l10n.defaultFreeTripTitleNoPlace(date)
         : l10n.defaultFreeTripTitle(placeName, date);
+    // File the trip under the city the GPS fix is actually in (or
+    // "here"), never under the selected browsing city.
+    final store = JourneyStore(TripSession.authoritativeCityId(point));
     try {
       final log = await FreeTripService.startHere(
-        store: _store,
+        store: store,
         title: title,
         startPoint: point,
         startPlaceName: placeName,
@@ -174,9 +183,9 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
       );
       final app = await JourneyStore.loadApp();
       if (!mounted) return;
-      final journey = app.journeyFor(_store.cityId);
+      final journey = app.journeyFor(store.cityId);
       final route = _routeOf(log, journey);
-      await LiveTripTracker.instance.attach(log, cityId: _store.cityId);
+      await LiveTripTracker.instance.attach(log, cityId: store.cityId);
       if (!mounted) return;
       if (_liveShare) {
         // Same live broadcast the tracking screen's settings toggle
@@ -678,7 +687,11 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
 
   @override
   Widget build(BuildContext context) {
-    final center = _current ?? TripSession.city.point;
+    // Centre on the current GPS location (or the last known fix).
+    // Before any fix, show a neutral country view while locating —
+    // never the selected browsing city, which is not where the user
+    // necessarily is.
+    final center = _current ?? TripSession.here ?? const LatLng(19.75, 96.10);
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.startTripFromHere)),
       body: Stack(
@@ -687,7 +700,7 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
             mapController: _mapController,
             options: MapOptions(
               initialCenter: center,
-              initialZoom: 15,
+              initialZoom: (_current ?? TripSession.here) == null ? 6 : 15,
               maxZoom: MapBasemap.maxZoomFor(_satellite),
               onMapReady: () {
                 _mapReady = true;

@@ -136,6 +136,51 @@ class TripSession {
     latitude: here?.latitude ?? 19.75,
     longitude: here?.longitude ?? 96.10,
   );
+
+  /// Nearest known city to a GPS [point], or null when the point is
+  /// farther than [maxDistanceMeters] from every known city (or no
+  /// city has coordinates). Pure location math: the manually selected
+  /// browsing city is never consulted.
+  static TripCity? nearestKnownCity(
+    LatLng point, {
+    double maxDistanceMeters = 150000,
+  }) {
+    TripCity? best;
+    var bestMeters = double.infinity;
+    for (final city in CityRegistry.all) {
+      if (city.latitude == 0 && city.longitude == 0) continue;
+      final meters = LocationService.metersBetween(point, city.point);
+      if (meters < bestMeters) {
+        best = city;
+        bestMeters = meters;
+      }
+    }
+    if (best == null || bestMeters > maxDistanceMeters) return null;
+    return best;
+  }
+
+  /// The city a trip starting at GPS [point] belongs to. The current
+  /// location is authoritative on the Trips screen: whichever city
+  /// the user selected for browsing catalog/recommended places, a
+  /// trip started here is filed under the nearest known city to the
+  /// GPS fix — or under [hereId] when there is no fix / no known
+  /// city nearby — never under the selected browsing city.
+  static String authoritativeCityId(LatLng? point) =>
+      point == null ? hereId : (nearestKnownCity(point)?.id ?? hereId);
+
+  /// Display city for a GPS [point]: nearest known city, else a
+  /// "here" city centred on the point itself.
+  static TripCity authoritativeCity(LatLng? point) {
+    if (point == null) return hereCity;
+    return nearestKnownCity(point) ??
+        TripCity(
+          id: hereId,
+          mmName: 'လက်ရှိနေရာ',
+          engName: 'Here',
+          latitude: point.latitude,
+          longitude: point.longitude,
+        );
+  }
 }
 
 TripCity? cityById(String id) {

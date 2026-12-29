@@ -123,13 +123,10 @@ class _BaganHomePageState extends State<BaganHomePage> {
     final tracker = LiveTripTracker.instance;
     final log = tracker.log;
     if (log == null || !log.isOpen) return;
-    final city = cityById(tracker.cityId ?? TripSession.city.id);
-    if (city != null && city.id != _city.id) {
-      TripSession.city = city;
-      await JourneyStore.setActiveCity(city.id);
-      if (mounted) setState(() => _city = city);
-    }
-    final journey = await JourneyStore(city?.id).load();
+    // Resuming a trip must not change the selected browsing city:
+    // the trip belongs to wherever it was started (GPS), while the
+    // selection only drives catalog/recommended browsing.
+    final journey = await JourneyStore(tracker.cityId).load();
     TravelRoute? route;
     for (final item in bagan.routes) {
       if (item.id == log.routeId) {
@@ -154,7 +151,7 @@ class _BaganHomePageState extends State<BaganHomePage> {
     );
     final opened = route;
     final extras = journey.placeExtras;
-    await tracker.attach(log, cityId: city?.id);
+    await tracker.attach(log, cityId: tracker.cityId);
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -261,9 +258,10 @@ class _BaganHomePageState extends State<BaganHomePage> {
                         ? context.l10n.cityMapTitle(_city.mmName)
                         : context.l10n.currentPlace,
                     TripSession.hasCity ? _city.mmName : context.l10n.currentPlace,
-                    TripSession.hasCity
-                        ? context.l10n.cityTripTitle(_city.mmName)
-                        : context.l10n.currentPlace,
+                    // Trips screen is about the user's current
+                    // location, whichever city is selected for
+                    // browsing — never title it with that city.
+                    context.l10n.currentPlace,
                     context.l10n.cityRecordsTitle(_city.mmName),
                   ][_selectedTab],
                 ),

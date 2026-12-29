@@ -29,6 +29,21 @@ String? transitCityIdFor(String cityId, {String engName = ''}) {
   return null;
 }
 
+/// Canonical transit entry id for any city with seeded lines,
+/// including Yangon (`yangon`, served by the dedicated YBS pages).
+/// Null when the city has no transit lines. This is the single gate
+/// the Trips and Explore screens use, so selecting Yangon, Bangkok
+/// or Prague always surfaces that city's lines for browsing —
+/// wherever the user physically is.
+String? transitEntryCityIdFor(String cityId, {String engName = ''}) {
+  final id = cityId.trim().toLowerCase();
+  final name = engName.trim().toLowerCase();
+  if (id == 'yangon' || id == 'city-yangon' || name == 'yangon') {
+    return 'yangon';
+  }
+  return transitCityIdFor(cityId, engName: engName);
+}
+
 String _str(Object? value) => value?.toString().trim() ?? '';
 
 String _firstStr(Map<String, dynamic> json, List<String> keys) {

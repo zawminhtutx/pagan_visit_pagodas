@@ -7,8 +7,7 @@ import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/routes/create_custom_route_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/route_detail_page.dart';
-import 'package:bagan_pilgrimage/screens/routes/transit_routes_page.dart';
-import 'package:bagan_pilgrimage/screens/routes/ybs_routes_page.dart';
+import 'package:bagan_pilgrimage/widgets/city_transit_card.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/start_trip_section.dart';
@@ -30,9 +29,11 @@ class _RoutesPageState extends State<RoutesPage> {
   late Future<UserJourney> _journey = _store.load();
 
   /// Current GPS fix (or the last known one). On the Trips screen the
-  /// user's current location is authoritative, whichever city is
-  /// selected for browsing: local transit (YBS / Bangkok / Prague)
-  /// follows the GPS city, not the selected city.
+  /// user's current location is authoritative for trip filing,
+  /// whichever city is selected for browsing. Transit cards show the
+  /// GPS city's lines first, plus the selected browsing city's lines
+  /// when they differ — selecting Yangon / Bangkok / Prague must
+  /// always surface its YBS / BTS / Metro lines here.
   LatLng? _current = TripSession.here;
 
   /// City the user is actually in, from GPS. Null when a fix exists
@@ -42,6 +43,26 @@ class _RoutesPageState extends State<RoutesPage> {
   TripCity? get _localCity => _current == null
       ? TripSession.city
       : TripSession.nearestKnownCity(_current!);
+
+  /// Transit cards to show, deduped by canonical entry id: GPS city
+  /// first, then the manually selected browsing city.
+  List<({TripCity city, bool isCurrentLocation})> get _transitEntries {
+    final entries = <({TripCity city, bool isCurrentLocation})>[];
+    final seen = <String>{};
+    void add(TripCity? city, {required bool isCurrentLocation}) {
+      if (city == null) return;
+      final entryId = transitEntryCityIdFor(city.id, engName: city.engName);
+      if (entryId == null || !seen.add(entryId)) return;
+      entries.add((city: city, isCurrentLocation: isCurrentLocation));
+    }
+
+    add(_localCity, isCurrentLocation: _current != null);
+    add(
+      TripSession.hasCity ? TripSession.city : null,
+      isCurrentLocation: false,
+    );
+    return entries;
+  }
 
   @override
   void initState() {
@@ -158,96 +179,16 @@ class _RoutesPageState extends State<RoutesPage> {
             onChanged: _refresh,
             hideStartCard: true,
           ),
-          // Bangkok / Prague public transport (BTS, MRT, metro, tram,
-          // ferry, intercity trains), mirroring the Yangon YBS card
-          // below. Shown only when the user's current GPS location
-          // is in a city with seeded transit lines — selecting
-          // Bangkok/Prague for browsing while elsewhere must not
-          // surface its transit here.
-          if (_localCity case final localCity?)
-            if (transitCityIdFor(localCity.id, engName: localCity.engName)
-                case final transitCityId?) ...[
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => TransitRoutesPage(
-                      cityId: transitCityId,
-                      cityNameMy: localCity.mmName,
-                      cityNameEn: localCity.engName,
-                      // Centre on the user, not the city pin.
-                      center: _current ?? localCity.point,
-                    ),
-                  ),
-                ),
-                child: Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Brand.cream, Color(0xFFF3E2C7)],
-                    ),
-                  ),
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      TransitBadge(
-                        mode: transitCityId == 'prague' ? 'tram' : 'metro',
-                        shortName: transitCityId == 'prague' ? 'A' : 'BTS',
-                        colorValue: transitCityId == 'prague'
-                            ? 0xFF00A550
-                            : 0xFF8DC63F,
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${localCity.mmName} '
-                              'သယ်ယူပို့ဆောင်ရေး လိုင်းများ',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    color: Brand.terracotta,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              transitCityId == 'prague'
-                                  ? 'Metro A/B/C · Tram · ရထား လိုင်းများနှင့် '
-                                        'ဘူတာများ'
-                                  : 'BTS · MRT · Airport Rail Link · လှေ · '
-                                        'ရထား လိုင်းများနှင့် ဘူတာများ',
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(
-                        Icons.chevron_right,
-                        color: Brand.terracotta,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-          ],
-          if (_localCity?.id == 'yangon') ...[
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.directions_bus),
-                title: const Text('YBS ယာဉ်လိုင်းများ'),
-                subtitle: const Text(
-                  'ရန်ကုန် bus လမ်းကြောင်းနှင့် မှတ်တိုင်များ',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const YbsRoutesPage()),
-                ),
-              ),
+          // Transit lines (Yangon YBS / Bangkok / Prague): the GPS
+          // city's card first (current location), then the selected
+          // browsing city's card when it has different lines, so a
+          // selected city never hides its transit. Deduped by entry
+          // id when both are the same city.
+          for (final entry in _transitEntries) ...[
+            CityTransitCard(
+              city: entry.city,
+              center: entry.isCurrentLocation ? _current : null,
+              isCurrentLocation: entry.isCurrentLocation,
             ),
             const SizedBox(height: 24),
           ],

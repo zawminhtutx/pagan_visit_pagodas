@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
+import 'package:bagan_pilgrimage/screens/video/year_recap_page.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 
 /// Light lifetime-totals card (total km, cities, countries,
@@ -179,6 +180,23 @@ class _TravelStatsCardState extends State<TravelStatsCard> {
                     label: l10n.statsTrips,
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const YearRecapPage(),
+                    ),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Brand.terracotta,
+                    foregroundColor: Brand.cream,
+                  ),
+                  icon: const Icon(Icons.movie_creation_outlined),
+                  label: const Text('Recap Trip video'),
+                ),
               ),
               if (stats.byTransport.isNotEmpty) ...[
                 const SizedBox(height: 14),

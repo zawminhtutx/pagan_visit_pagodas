@@ -92,6 +92,8 @@ class AppNotification {
       switch (type) {
         case 'TRIP_LIKED':
           return '$name က သင့်ခရီးစဉ် post ကို ကြိုက်နှစ်သက်ထားပါတယ်';
+        case 'TRIP_RESHARED':
+          return '$name က သင့်ခရီးစဉ် post ကို မျှဝေထားပါတယ်';
         case 'TRIP_COMMENTED':
           return '$name က သင့်ခရီးစဉ် post မှာ မှတ်ချက်ပေးထားပါတယ်';
         case 'FRIEND_REQUEST':

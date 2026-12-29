@@ -887,7 +887,7 @@ class ApiClient {
   Future<List<TravelPost>> publicFeed() async {
     final items = await _sendList(
       'GET',
-      '/feed/public?include=place_reviews',
+      '/feed/public?include=place_reviews,reshares',
       auth: isLoggedIn,
     );
     return _parseFeedItems(items);
@@ -896,7 +896,7 @@ class ApiClient {
   Future<List<TravelPost>> friendsFeed() async {
     final items = await _sendList(
       'GET',
-      '/feed/friends?include=place_reviews',
+      '/feed/friends?include=place_reviews,reshares',
     );
     return _parseFeedItems(items);
   }
@@ -911,6 +911,7 @@ class ApiClient {
           item['type'].toString().isEmpty ||
           item['type'].toString() == 'trip' ||
           item['type'].toString() == 'place_review' ||
+          item['type'].toString() == 'trip_reshare' ||
           item['type'].toString() == 'clip' ||
           item['type'].toString() == 'trip_replay' ||
           item['kind']?.toString() == 'trip_replay')
@@ -940,6 +941,31 @@ class ApiClient {
 
   Future<void> unlikeTrip(String tripId) async {
     await _send('DELETE', '/trips/$tripId/like');
+  }
+
+  /// Facebook-style reshare: reference the original trip post on my
+  /// timeline/friends/public. The server enforces that the chosen
+  /// audience is never wider than the original post's visibility.
+  /// Returns the new share count.
+  Future<int> reshareTrip(
+    String tripId, {
+    required PostVisibility visibility,
+    String caption = '',
+  }) async {
+    final decoded = await _send(
+      'POST',
+      '/trips/$tripId/reshare',
+      body: {
+        'visibility': visibility.apiValue,
+        if (caption.trim().isNotEmpty) 'caption': caption.trim(),
+      },
+    );
+    return (decoded['shareCount'] as num?)?.toInt() ?? 0;
+  }
+
+  Future<int> unshareTrip(String tripId) async {
+    final decoded = await _send('DELETE', '/trips/$tripId/reshare');
+    return (decoded['shareCount'] as num?)?.toInt() ?? 0;
   }
 
   Future<void> updatePost({

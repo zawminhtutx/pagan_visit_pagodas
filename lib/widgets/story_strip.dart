@@ -47,6 +47,10 @@ class StoryStrip extends StatelessWidget {
   List<StoryRing> get _rings {
     final grouped = <String, List<StoryItem>>{};
     for (final story in stories) {
+      // Expired stories have no media left on the server; keeping
+      // them showed covers that never autoplay and a viewer that
+      // cannot open anything.
+      if (!story.isPlayable) continue;
       grouped.putIfAbsent(story.user.id, () => []).add(story);
     }
     final rings = [

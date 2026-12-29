@@ -21,6 +21,19 @@ void main() {
     expect(customTripNameIsAuto('A → B edited', 'A → B'), isFalse);
   });
 
+  test('save guard: second Save tap cannot start a second save', () {
+    final guard = CustomTripSaveGuard();
+    expect(guard.isSaving, isFalse);
+    expect(guard.tryBegin(), isTrue);
+    expect(guard.isSaving, isTrue);
+    // Double tap while the first save is in flight: rejected, so
+    // only one Navigator.pop can happen (no black screen).
+    expect(guard.tryBegin(), isFalse);
+    guard.reset();
+    expect(guard.isSaving, isFalse);
+    expect(guard.tryBegin(), isTrue);
+  });
+
   test('map picker: whole-country recommended plus own locations', () {
     const recommended = [
       RecommendedPlace(

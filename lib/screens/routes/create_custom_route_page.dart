@@ -24,6 +24,26 @@ String customTripAutoName(Iterable<String> placeNames) => [
 bool customTripNameIsAuto(String current, String lastAuto) =>
     current.trim().isEmpty || current == lastAuto;
 
+/// One-shot guard for the Save action. Saving used to await a
+/// fresh GPS fix (up to ~20s) with both Save buttons still
+/// enabled and no feedback, so a second tap started a second
+/// save; both then popped the navigator — the second pop removed
+/// the home shell itself and left a black screen that never
+/// came back. Only the first tap may proceed.
+class CustomTripSaveGuard {
+  bool _saving = false;
+  bool get isSaving => _saving;
+
+  /// True only for the first caller until [reset].
+  bool tryBegin() {
+    if (_saving) return false;
+    _saving = true;
+    return true;
+  }
+
+  void reset() => _saving = false;
+}
+
 /// Default country/city for a new custom trip: the user's current
 /// GPS location wins over the browsing selection, so the select
 /// boxes open on the country/city the user is actually in. Without
@@ -146,6 +166,7 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
   String _cityId = '';
   LatLng? _origin = TripSession.here;
   bool _userPickedCountryCity = false;
+  final _saveGuard = CustomTripSaveGuard();
 
   @override
   void initState() {
@@ -522,30 +543,62 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
       );
       return;
     }
-    final selected = [
-      for (final place in _knownPlaces)
-        if (_selected.contains(place.id)) place,
-    ];
-    final origin = await const LocationService().currentOrNull();
-    final ordered = widget.data.arranged(selected, start: origin);
-    if (!mounted) return;
-    Navigator.of(context).pop(<String, dynamic>{
-      'id': widget.existing?.id ??
-          'local-route-${DateTime.now().microsecondsSinceEpoch}',
-      'name': name,
-      'description':
-          widget.existing?.description ?? 'ကိုယ်တိုင်ဖန်တီးထားသော ခရီးစဉ်',
-      'placeIds': [for (final place in ordered) place.id],
-      'countryId': _countryId,
-      'cityId': _cityId,
-      // Snapshots of picked recommended places, embedded in the trip
-      // unit as waypoints by JourneyStore so its stops resolve
-      // offline / after restart without becoming individual places.
-      'places': [
-        for (final place in ordered)
-          if (place.isRecommendedSnapshot) place.toLocalJson(),
-      ],
-    });
+    // One save only: a second tap while saving must not start a
+    // second pop (that removed the home shell -> black screen).
+    if (!_saveGuard.tryBegin()) return;
+    setState(() {});
+    var popped = false;
+    try {
+      final selected = [
+        for (final place in _knownPlaces)
+          if (_selected.contains(place.id)) place,
+      ];
+      // Never block saving on a fresh GPS fix: the origin loaded
+      // for the select boxes is enough to order stops nearest
+      // first. Only with no known origin, try briefly.
+      var origin = _origin ?? TripSession.here;
+      if (origin == null) {
+        try {
+          origin = await const LocationService().currentOrNull().timeout(
+            const Duration(seconds: 3),
+            onTimeout: () => null,
+          );
+        } catch (_) {
+          origin = null;
+        }
+      }
+      final ordered = widget.data.arranged(selected, start: origin);
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
+      if (!navigator.canPop()) return;
+      popped = true;
+      navigator.pop(<String, dynamic>{
+        'id':
+            widget.existing?.id ??
+            'local-route-${DateTime.now().microsecondsSinceEpoch}',
+        'name': name,
+        'description':
+            widget.existing?.description ?? 'ကိုယ်တိုင်ဖန်တီးထားသော ခရီးစဉ်',
+        'placeIds': [for (final place in ordered) place.id],
+        'countryId': _countryId,
+        'cityId': _cityId,
+        // Snapshots of picked recommended places, embedded in the
+        // trip unit as waypoints by JourneyStore so its stops
+        // resolve offline / after restart without becoming
+        // individual places.
+        'places': [
+          for (final place in ordered)
+            if (place.isRecommendedSnapshot) place.toLocalJson(),
+        ],
+      });
+    } finally {
+      // Save did not leave the page (error / cannot pop): allow
+      // trying again instead of staying stuck disabled.
+      if (!popped) {
+        _saveGuard.reset();
+        if (mounted) setState(() {});
+      }
+    }
   }
 
   @override
@@ -556,7 +609,12 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
         title: Text(
           widget.existing == null ? 'ကိုယ်ပိုင်ခရီးစဉ်' : 'ခရီးစဉ်ပြင်ဆင်ရန်',
         ),
-        actions: [TextButton(onPressed: _save, child: const Text('သိမ်းမည်'))],
+        actions: [
+          TextButton(
+            onPressed: _saveGuard.isSaving ? null : _save,
+            child: const Text('သိမ်းမည်'),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -706,8 +764,14 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton(
-            onPressed: _save,
-            child: Text('သိမ်းမည်  (${_selected.length} နေရာ)'),
+            onPressed: _saveGuard.isSaving ? null : _save,
+            child: _saveGuard.isSaving
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text('သိမ်းမည်  (${_selected.length} နေရာ)'),
           ),
         ),
       ),

@@ -35,17 +35,23 @@ class GoogleAuth {
 
   /// Sign in with Google.
   ///
-  /// [forceAccountPicker] is for account change / add-account: the
-  /// google_sign_in plugin silently returns the Google account already
-  /// signed in on the device, so the Gmail account list never appears
-  /// and the user cannot pick a different Gmail. Signing the plugin
-  /// session out first (plugin only — the app session/saved accounts
-  /// are untouched, so cancelling the picker keeps the current
-  /// account) makes signIn() show the account list again, exactly
-  /// like the first sign-in. Picking the same Gmail signs back into
-  /// that account; picking an already-registered Gmail logs into the
-  /// existing backend account (the backend matches by googleSub, then
-  /// by email, and links them — no duplicate account or error).
+  /// The account picker is shown on EVERY sign-in, not only on
+  /// account change: the google_sign_in plugin silently returns the
+  /// Google account already signed in on the device, so without
+  /// clearing the plugin session first the Gmail account list never
+  /// appears, not all device accounts are visible, and the user is
+  /// signed straight back into the previous account without being
+  /// able to choose. Signing the plugin session out first (plugin
+  /// only — the app session/saved accounts are untouched, so
+  /// cancelling the picker keeps the current account) makes
+  /// signIn() show the full account list again, exactly like the
+  /// first sign-in. Picking the same Gmail signs back into that
+  /// account; picking an already-registered Gmail logs into the
+  /// existing backend account (the backend matches by googleSub,
+  /// then by email, and links them — no duplicate account or error).
+  ///
+  /// [forceAccountPicker] is kept for call-site compatibility; the
+  /// picker is now always forced.
   static Future<void> signIn({bool forceAccountPicker = false}) async {
     const serverClientId = String.fromEnvironment(
       'GOOGLE_SERVER_CLIENT_ID',
@@ -68,12 +74,10 @@ class GoogleAuth {
         serverClientId: kIsWeb ? null : serverClientId,
         scopes: const ['openid', 'email', 'profile'],
       );
-      if (forceAccountPicker) {
-        try {
-          await googleSignIn.signOut();
-        } catch (_) {
-          // No plugin session to clear; signIn() shows the picker anyway.
-        }
+      try {
+        await googleSignIn.signOut();
+      } catch (_) {
+        // No plugin session to clear; signIn() shows the picker anyway.
       }
       final account = await googleSignIn.signIn();
       if (account == null) {

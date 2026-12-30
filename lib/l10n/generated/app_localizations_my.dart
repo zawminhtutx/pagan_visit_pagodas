@@ -1562,6 +1562,9 @@ class AppLocalizationsMy extends AppLocalizations {
   String get savedTripsTitle => 'သိမ်းထားသော ခရီးစဉ်များ';
 
   @override
+  String get myChoicesTripsTitle => 'ကျွန်ုပ်ရွေးထားသော ခရီးစဉ်';
+
+  @override
   String get ybsLinesTitle => 'YBS ယာဉ်လိုင်းများ';
 
   @override

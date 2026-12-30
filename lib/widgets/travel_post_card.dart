@@ -689,11 +689,34 @@ class TravelPostCard extends StatelessWidget {
     _savingRoutes.add(key);
     try {
       final saved = await JourneyStore.saveSharedPostRoute(post);
+      // Saving the route into My Choices Trips must also bookmark
+      // the post, otherwise it never appears on the Saved Trips
+      // screen. Runs even when the local route was already saved,
+      // so re-tapping save heals saves made before this fix. A
+      // bookmark failure (offline / not logged in) does not undo
+      // the local route save.
+      var bookmarked = false;
+      if (post.canSave && ApiClient.instance.isLoggedIn) {
+        try {
+          await ApiClient.instance.saveTrip(post.engagementId);
+          bookmarked = true;
+          _savedOverrides.value = {
+            ..._savedOverrides.value,
+            post.engagementId: true,
+          };
+          onSavedChanged?.call(true);
+        } catch (_) {
+          bookmarked = false;
+        }
+      }
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            saved.alreadySaved
+            bookmarked
+                ? '${saved.routeName} ကို သိမ်းထားသော ခရီးစဉ်များထဲ '
+                      'သိမ်းပြီးပါပြီ။'
+                : saved.alreadySaved
                 ? '${saved.routeName} ကို ${saved.cityName} ခရီးစဉ်ထဲ သိမ်းပြီးသား ဖြစ်ပါသည်။'
                 : '${saved.routeName} ကို ${saved.cityName} ကိုယ်ပိုင်ခရီးစဉ်ထဲ သိမ်းပြီးပါပြီ။',
           ),

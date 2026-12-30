@@ -131,7 +131,7 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
       SnackBar(
         content: Text(
           watching
-              ? 'ဤခရီးစဉ်ကို မြေပုံ tab တွင် စောင့်ကြည့်နေပါသည်။ တိုးတက်မှုကို အပေါ်ကတ်တွင် ပြမည်။'
+              ? 'ဤခရီးစဉ်ကို မြေပုံ tab တွင် စောင့်ကြည့်နေပါသည်။ ရောက်ရှိပြီးကို အပေါ်ကတ်တွင် ပြမည်။'
               : 'စောင့်ကြည့်မှု ရပ်လိုက်ပါပြီ။',
         ),
       ),
@@ -435,7 +435,7 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('တိုးတက်မှု ${progress.label}'),
+                  Text('ရောက်ရှိပြီး ${progress.label}'),
                   const SizedBox(height: 8),
                   LinearProgressIndicator(value: progress.fraction),
                   if (nextStop != null) ...[

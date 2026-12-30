@@ -168,7 +168,7 @@ Start a trip and finish it to share your journey.';
 
   @override
   String mapProgress(String label) {
-    return 'Progress $label';
+    return 'Arrived $label';
   }
 
   @override

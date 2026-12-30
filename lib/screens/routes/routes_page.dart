@@ -353,7 +353,7 @@ class RouteSummaryCard extends StatelessWidget {
               LinearProgressIndicator(value: progress.fraction),
               const SizedBox(height: 8),
               Text(
-                '${places.length} နေရာ  •  တိုးတက်မှု ${progress.label}',
+                '${places.length} နေရာ  •  ရောက်ရှိပြီး ${progress.label}',
                 style: Theme.of(context).textTheme.labelLarge,
               ),
               if (onSave != null) ...[

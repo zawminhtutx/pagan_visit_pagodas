@@ -168,7 +168,7 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String mapProgress(String label) {
-    return 'တိုးတက်မှု $label';
+    return 'ရောက်ရှိပြီး $label';
   }
 
   @override

@@ -109,7 +109,7 @@ class _SavedRoutesPageState extends State<SavedRoutesPage> {
                     ),
                     title: Text(route.name),
                     subtitle: Text(
-                      '${places.length} နေရာ  •  တိုးတက်မှု ${progress.label}',
+                      '${places.length} နေရာ  •  ရောက်ရှိပြီး ${progress.label}',
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,

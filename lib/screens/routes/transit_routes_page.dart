@@ -1272,6 +1272,8 @@ class _TransitRouteDetailPageState extends State<TransitRouteDetailPage> {
                                 '${transitModeLabel(route.mode)} '
                                 '${route.shortName}',
                             stops: reportStops,
+                            initialFrom: route.from,
+                            initialTo: route.to,
                           ),
                         ),
                       ),
@@ -1329,6 +1331,8 @@ class _TransitRouteDetailPageState extends State<TransitRouteDetailPage> {
                                           '${transitModeLabel(route.mode)} '
                                           '${route.shortName}',
                                       stops: reportStops,
+                                      initialFrom: route.from,
+                                      initialTo: route.to,
                                       initialStopIndex: index,
                                       compact: true,
                                     ),

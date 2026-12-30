@@ -3,11 +3,12 @@
 /// Backend contract (travel_note, prefix `/api/v1`, login required):
 /// - `POST /corrections` {targetType, targetId, changes, reason}
 /// - `GET /me/corrections`
-/// - `POST /transit-corrections` {city, lineId, lineName, stopId?,
-///   stopName?, issueType, description, suggestedName?, suggestedLat?,
-///   suggestedLng?} — wrong transit line/stop reports (YBS 2017 data
+/// - `POST /transit-correction-reports` {cityId, lineId, lineName,
+///   stopId, stopName, issueType, description, suggestedName,
+///   suggestedLatitude, suggestedLongitude, suggestedFrom,
+///   suggestedTo} — wrong transit line/stop reports (YBS 2017 data
 ///   may be outdated); admin approval applies the fix to the catalog.
-/// - `GET /transit-corrections/mine` — own reports with status.
+/// - `GET /me/transit-correction-reports` — own reports with status.
 /// - `PUT /ratings` {targetType, targetId, stars}
 /// - `GET /ratings?targetType=&targetId=` -> {average, count, myStars}
 /// - `GET/POST /comments`, `DELETE /comments/:id`
@@ -178,9 +179,10 @@ class CorrectionProposal {
     required this.reason,
     required this.status,
     this.createdAt,
+    this.reviewNote = '',
   });
 
-  /// Maps a `GET /transit-corrections/mine` item onto the same shape
+  /// Maps a `GET /me/transit-correction-reports` item onto the shape
   /// the Settings "My correction suggestions" list already renders.
   factory CorrectionProposal.fromTransitJson(Map<String, dynamic> json) {
     final lineName = _str(json['lineName'] ?? json['lineId']);
@@ -190,10 +192,14 @@ class CorrectionProposal {
         'issueType': _str(json['issueType']),
       if (_str(json['suggestedName']).isNotEmpty)
         'suggestedName': _str(json['suggestedName']),
-      if (json['suggestedLat'] != null)
-        'suggestedLat': json['suggestedLat'],
-      if (json['suggestedLng'] != null)
-        'suggestedLng': json['suggestedLng'],
+      if (json['suggestedLatitude'] != null)
+        'suggestedLatitude': json['suggestedLatitude'],
+      if (json['suggestedLongitude'] != null)
+        'suggestedLongitude': json['suggestedLongitude'],
+      if (_str(json['suggestedFrom']).isNotEmpty)
+        'suggestedFrom': _str(json['suggestedFrom']),
+      if (_str(json['suggestedTo']).isNotEmpty)
+        'suggestedTo': _str(json['suggestedTo']),
     };
     return CorrectionProposal(
       id: _str(json['id']),
@@ -206,6 +212,7 @@ class CorrectionProposal {
           ? 'pending'
           : _str(json['status']).toLowerCase(),
       createdAt: _date(json['createdAt']),
+      reviewNote: _str(json['reviewNote']),
     );
   }
 
@@ -234,6 +241,9 @@ class CorrectionProposal {
   final String status;
   final DateTime? createdAt;
 
+  /// Admin review note (transit reports), shown when present.
+  final String reviewNote;
+
   /// Short human summary of the proposed changes, e.g. `name: …`.
   String get changesSummary => [
         for (final entry in changes.entries)
@@ -244,14 +254,14 @@ class CorrectionProposal {
 
 
 /// Issue types for a transit correction report (`issueType` in
-/// `POST /transit-corrections`).
+/// `POST /transit-correction-reports`; backend enum, do not rename).
 abstract final class TransitIssueType {
   static const wrongStopName = 'wrong_stop_name';
-  static const stopMissing = 'stop_missing';
-  static const stopRemoved = 'stop_removed';
-  static const wrongLocation = 'wrong_location';
-  static const wrongRoute = 'wrong_route';
-  static const lineNoLongerRuns = 'line_no_longer_runs';
+  static const stopMissing = 'missing_stop';
+  static const stopRemoved = 'stop_no_longer_exists';
+  static const wrongLocation = 'wrong_stop_location';
+  static const wrongRoute = 'line_changed';
+  static const lineNoLongerRuns = 'line_discontinued';
   static const other = 'other';
 
   static const all = [

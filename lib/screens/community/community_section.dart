@@ -13,7 +13,7 @@ import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 /// line (and, with [initialStopIndex], one of its stops). Guests get
 /// a login-required notice; logged-in users get the shared
 /// [CorrectionFormPage] in transit-report mode, posting to
-/// `POST /transit-corrections`. Status shows in Settings → My
+/// `POST /transit-correction-reports`. Status shows in Settings → My
 /// correction suggestions.
 class TransitReportButton extends StatelessWidget {
   const TransitReportButton({
@@ -25,6 +25,8 @@ class TransitReportButton extends StatelessWidget {
     this.stops = const [],
     this.initialStopIndex = -1,
     this.compact = false,
+    this.initialFrom = '',
+    this.initialTo = '',
   });
 
   /// [CommunityTarget.ybsRoute] or [CommunityTarget.transitRoute].
@@ -37,6 +39,11 @@ class TransitReportButton extends StatelessWidget {
 
   /// Icon-only trailing button for a stop row.
   final bool compact;
+
+  /// Current terminals, prefilled for a Yangon `line_changed`
+  /// report's suggestedFrom/suggestedTo.
+  final String initialFrom;
+  final String initialTo;
 
   Future<void> _open(BuildContext context) async {
     final l10n = context.l10n;
@@ -79,6 +86,8 @@ class TransitReportButton extends StatelessWidget {
           transitLineName: lineName,
           transitStops: stops,
           initialStopIndex: initialStopIndex,
+          initialFrom: initialFrom,
+          initialTo: initialTo,
         ),
       ),
     );
@@ -160,7 +169,7 @@ class CommunitySection extends StatefulWidget {
 
   /// Transit line only: when [transitLineId] is set, the correction
   /// button becomes a "Report wrong info" transit report posting to
-  /// `POST /transit-corrections` instead of `/corrections`.
+  /// `POST /transit-correction-reports` instead of `/corrections`.
   final String transitCity;
   final String transitLineId;
   final String transitLineName;
@@ -887,34 +896,87 @@ class _CorrectionFormPageState extends State<CorrectionFormPage> {
     };
   }
 
+  void _transitSnack(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  /// Per-issue required fields, matching the backend's 400 rules so
+  /// users are told here instead of hitting a server error.
+  String? _transitRequirementError() {
+    final l10n = context.l10n;
+    final stop = _selectedStop;
+    final suggestedName = _suggestedName.text.trim();
+    final hasCoords = _suggestedLat.text.trim().isNotEmpty &&
+        _suggestedLng.text.trim().isNotEmpty;
+    return switch (_issueType) {
+      TransitIssueType.wrongStopName => stop == null
+          ? l10n.transitReportNeedStop
+          : suggestedName.isEmpty
+          ? l10n.transitReportNeedSuggestedName
+          : null,
+      TransitIssueType.wrongLocation => stop == null
+          ? l10n.transitReportNeedStop
+          : !hasCoords
+          ? l10n.transitReportNeedCoords
+          : null,
+      TransitIssueType.stopMissing => suggestedName.isEmpty
+          ? l10n.transitReportNeedSuggestedName
+          : !hasCoords
+          ? l10n.transitReportNeedCoords
+          : null,
+      TransitIssueType.stopRemoved =>
+        stop == null ? l10n.transitReportNeedStop : null,
+      TransitIssueType.wrongRoute => _lineChangeSatisfied()
+          ? null
+          : l10n.transitReportNeedLineChange,
+      _ => null,
+    };
+  }
+
+  /// `line_changed`: a suggested name, or (Yangon only) a changed
+  /// from/to terminal.
+  bool _lineChangeSatisfied() {
+    if (_suggestedName.text.trim().isNotEmpty) return true;
+    if (widget.transitCity != 'yangon') return false;
+    final from = _from.text.trim();
+    final to = _to.text.trim();
+    return (from.isNotEmpty && from != widget.initialFrom.trim()) ||
+        (to.isNotEmpty && to != widget.initialTo.trim());
+  }
+
   Future<void> _submitTransitReport() async {
     final description = _reason.text.trim();
     if (description.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.transitReportNeedDescription)),
-      );
+      _transitSnack(context.l10n.transitReportNeedDescription);
+      return;
+    }
+    final requirementError = _transitRequirementError();
+    if (requirementError != null) {
+      _transitSnack(requirementError);
       return;
     }
     final latText = _suggestedLat.text.trim();
     final lngText = _suggestedLng.text.trim();
-    double? suggestedLat;
-    double? suggestedLng;
+    double? suggestedLatitude;
+    double? suggestedLongitude;
     if (latText.isNotEmpty || lngText.isNotEmpty) {
-      suggestedLat = double.tryParse(latText);
-      suggestedLng = double.tryParse(lngText);
-      if (suggestedLat == null ||
-          suggestedLng == null ||
-          suggestedLat < -90 ||
-          suggestedLat > 90 ||
-          suggestedLng < -180 ||
-          suggestedLng > 180) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.transitReportBadLocation)),
-        );
+      suggestedLatitude = double.tryParse(latText);
+      suggestedLongitude = double.tryParse(lngText);
+      if (suggestedLatitude == null ||
+          suggestedLongitude == null ||
+          suggestedLatitude < -90 ||
+          suggestedLatitude > 90 ||
+          suggestedLongitude < -180 ||
+          suggestedLongitude > 180) {
+        _transitSnack(context.l10n.transitReportBadLocation);
         return;
       }
     }
     final stop = _selectedStop;
+    final isYangonLineChange = _issueType == TransitIssueType.wrongRoute &&
+        widget.transitCity == 'yangon';
     setState(() => _busy = true);
     try {
       await ApiClient.instance.proposeTransitCorrection(
@@ -928,19 +990,21 @@ class _CorrectionFormPageState extends State<CorrectionFormPage> {
         issueType: _issueType,
         description: description,
         suggestedName: _suggestedName.text.trim(),
-        suggestedLat: suggestedLat,
-        suggestedLng: suggestedLng,
+        suggestedLatitude: suggestedLatitude,
+        suggestedLongitude: suggestedLongitude,
+        suggestedFrom: isYangonLineChange ? _from.text.trim() : null,
+        suggestedTo: isYangonLineChange ? _to.text.trim() : null,
       );
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              error.toString().replaceFirst('Exception: ', ''),
-            ),
-          ),
-        );
+        final l10n = context.l10n;
+        _transitSnack(switch (error) {
+          ApiException(statusCode: 409) => l10n.transitReportDuplicate,
+          ApiException(statusCode: 429) => l10n.transitReportRateLimited,
+          ApiException(statusCode: 404) => l10n.transitReportNotFound,
+          _ => error.toString().replaceFirst('Exception: ', ''),
+        });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1100,6 +1164,11 @@ class _CorrectionFormPageState extends State<CorrectionFormPage> {
               const SizedBox(height: 16),
             ],
             _field(_suggestedName, l10n.transitReportSuggestedName),
+            if (_issueType == TransitIssueType.wrongRoute &&
+                widget.transitCity == 'yangon') ...[
+              _field(_from, l10n.transitReportSuggestedFrom),
+              _field(_to, l10n.transitReportSuggestedTo),
+            ],
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1338,6 +1407,15 @@ class _MyProposalsPageState extends State<MyProposalsPage> {
                         if (item.reason.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           Text(item.reason),
+                        ],
+                        if (item.reviewNote.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            item.reviewNote,
+                            style: const TextStyle(
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
                         ],
                         if (item.createdAt != null) ...[
                           const SizedBox(height: 8),

@@ -1154,6 +1154,33 @@ Start a trip and finish it to share your journey.';
   String get transitReportSent => 'Report sent. Thank you — it is pending admin review. See Settings → My correction suggestions for its status.';
 
   @override
+  String get transitReportSuggestedFrom => 'Suggested from (terminal)';
+
+  @override
+  String get transitReportSuggestedTo => 'Suggested to (terminal)';
+
+  @override
+  String get transitReportNeedStop => 'Please choose the stop this report is about.';
+
+  @override
+  String get transitReportNeedSuggestedName => 'Please enter the suggested correct name.';
+
+  @override
+  String get transitReportNeedCoords => 'Please enter the suggested latitude and longitude.';
+
+  @override
+  String get transitReportNeedLineChange => 'Please enter the suggested new name, or change the from/to terminals.';
+
+  @override
+  String get transitReportDuplicate => 'You already have a pending report like this. Please wait for the admin to review it.';
+
+  @override
+  String get transitReportRateLimited => 'Too many reports today (limit 20 per day). Please try again tomorrow.';
+
+  @override
+  String get transitReportNotFound => 'This line or stop could not be found on the server. It may have changed — please reopen the line and try again.';
+
+  @override
   String get communityDeleteCommentTitle => 'Delete this comment?';
 
   @override

@@ -1139,9 +1139,13 @@ class ApiClient {
   /// Report wrong transit line/stop info (အချက်အလက် မှားနေသည်),
   /// e.g. outdated 2017 YBS data. Login required. An admin approves
   /// on the backend; only then does the fix reach the catalog.
-  /// Contract: `POST /transit-corrections` {city, lineId, lineName,
-  /// stopId?, stopName?, issueType, description, suggestedName?,
-  /// suggestedLat?, suggestedLng?} (paths are /api/v1-relative).
+  /// Contract (travel_note): `POST /transit-correction-reports`
+  /// {cityId, lineId, lineName, stopId, stopName, issueType,
+  /// description, suggestedName, suggestedLatitude,
+  /// suggestedLongitude, suggestedFrom, suggestedTo}; paths are
+  /// /api/v1-relative. [lineId] is sent as a number for Yangon YBS
+  /// and as a string for other cities. Errors: 409 duplicate
+  /// pending report, 429 over 20/day, 404 unknown line/stop.
   Future<CorrectionProposal> proposeTransitCorrection({
     required String city,
     required String lineId,
@@ -1151,16 +1155,19 @@ class ApiClient {
     required String issueType,
     required String description,
     String? suggestedName,
-    double? suggestedLat,
-    double? suggestedLng,
+    double? suggestedLatitude,
+    double? suggestedLongitude,
+    String? suggestedFrom,
+    String? suggestedTo,
   }) async {
     final decoded = await _send(
       'POST',
-      '/transit-corrections',
+      '/transit-correction-reports',
       body: {
-        'city': city,
         'cityId': city,
-        'lineId': lineId,
+        'lineId': city == 'yangon'
+            ? (int.tryParse(lineId) ?? lineId)
+            : lineId,
         'lineName': lineName,
         if (stopId != null && stopId.isNotEmpty) 'stopId': stopId,
         if (stopName != null && stopName.isNotEmpty) 'stopName': stopName,
@@ -1168,8 +1175,14 @@ class ApiClient {
         'description': description,
         if (suggestedName != null && suggestedName.isNotEmpty)
           'suggestedName': suggestedName,
-        if (suggestedLat != null) 'suggestedLat': suggestedLat,
-        if (suggestedLng != null) 'suggestedLng': suggestedLng,
+        if (suggestedLatitude != null)
+          'suggestedLatitude': suggestedLatitude,
+        if (suggestedLongitude != null)
+          'suggestedLongitude': suggestedLongitude,
+        if (suggestedFrom != null && suggestedFrom.isNotEmpty)
+          'suggestedFrom': suggestedFrom,
+        if (suggestedTo != null && suggestedTo.isNotEmpty)
+          'suggestedTo': suggestedTo,
       },
     );
     final body = decoded['correction'] is Map
@@ -1181,13 +1194,14 @@ class ApiClient {
   }
 
   /// Own transit correction reports with pending/approved/rejected
-  /// status: `GET /transit-corrections/mine`.
+  /// status: `GET /me/transit-correction-reports` (no status
+  /// filter, so pending/approved/rejected all show).
   Future<List<CorrectionProposal>> myTransitCorrections() async {
-    final raw = await _request('GET', '/transit-corrections/mine');
+    final raw = await _request('GET', '/me/transit-correction-reports');
     return [
       for (final item in communityListFrom(
         raw,
-        const ['corrections', 'reports'],
+        const ['reports', 'transitCorrectionReports', 'corrections'],
       ))
         CorrectionProposal.fromTransitJson(item),
     ];

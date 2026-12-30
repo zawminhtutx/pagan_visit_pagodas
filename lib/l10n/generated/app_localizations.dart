@@ -2252,6 +2252,60 @@ Use “Add a city” below to add one yourself.'**
   /// **'Report sent. Thank you — it is pending admin review. See Settings → My correction suggestions for its status.'**
   String get transitReportSent;
 
+  /// No description provided for @{transitReportSuggestedFrom}.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested from (terminal)'**
+  String get transitReportSuggestedFrom;
+
+  /// No description provided for @{transitReportSuggestedTo}.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested to (terminal)'**
+  String get transitReportSuggestedTo;
+
+  /// No description provided for @{transitReportNeedStop}.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose the stop this report is about.'**
+  String get transitReportNeedStop;
+
+  /// No description provided for @{transitReportNeedSuggestedName}.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the suggested correct name.'**
+  String get transitReportNeedSuggestedName;
+
+  /// No description provided for @{transitReportNeedCoords}.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the suggested latitude and longitude.'**
+  String get transitReportNeedCoords;
+
+  /// No description provided for @{transitReportNeedLineChange}.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the suggested new name, or change the from/to terminals.'**
+  String get transitReportNeedLineChange;
+
+  /// No description provided for @{transitReportDuplicate}.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a pending report like this. Please wait for the admin to review it.'**
+  String get transitReportDuplicate;
+
+  /// No description provided for @{transitReportRateLimited}.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many reports today (limit 20 per day). Please try again tomorrow.'**
+  String get transitReportRateLimited;
+
+  /// No description provided for @{transitReportNotFound}.
+  ///
+  /// In en, this message translates to:
+  /// **'This line or stop could not be found on the server. It may have changed — please reopen the line and try again.'**
+  String get transitReportNotFound;
+
   /// No description provided for @{communityDeleteCommentTitle}.
   ///
   /// In en, this message translates to:

@@ -546,6 +546,9 @@ class TripLog {
   }
 
   Duration movingDurationAt(DateTime now) {
+    // A prepared (ready) trip has not started yet: its clock must
+    // stay at zero however long the ready map was open.
+    if (isReady) return Duration.zero;
     var ms = movingMs;
     if (status == TripStatus.tracking && runningSince != null) {
       ms += now.difference(runningSince!).inMilliseconds;
@@ -565,6 +568,10 @@ class TripLog {
   /// Unlike [movingDurationAt] this keeps counting while paused, which is
   /// what the ongoing-trip card shows.
   Duration elapsedDurationAt(DateTime now) {
+    // Ready = prepared but Start not tapped yet. startedAt is only
+    // the preparation time until TripEngine.begin restamps it, so
+    // never count the waiting time as trip time.
+    if (isReady) return Duration.zero;
     final end = endedAt ?? now;
     final ms = end.difference(startedAt).inMilliseconds;
     return Duration(milliseconds: ms < 0 ? 0 : ms);

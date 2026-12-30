@@ -40,5 +40,6 @@ export 'premium_service.dart';
 export 'business_places.dart';
 export 'trip_blog_style.dart';
 export 'video_job_service.dart';
+export 'blog_video_share.dart';
 export 'map_direction.dart';
 export 'trip_route_guidance.dart';

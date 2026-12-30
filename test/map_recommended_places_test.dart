@@ -58,6 +58,16 @@ void main() {
       expect(base.forCity('mandalay').places.single.hasLocation, isTrue);
     });
 
+    test('unfiltered base handed to the Map has every city at once', () {
+      // The Map tab receives the full base (not forCity(selected)),
+      // so panning away from the selected city still shows the
+      // other cities' recommended pins.
+      expect(
+        base.places.map((place) => place.cityId).toSet(),
+        containsAll(<String>{'mandalay', 'yangon', 'bangkok', 'bagan'}),
+      );
+    });
+
     test('Bagan keeps its original place id for saved marks/routes', () {
       expect(base.forCity('bagan').places.single.id, 'bagan-uuid');
     });

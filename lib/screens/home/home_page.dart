@@ -247,8 +247,13 @@ class _BaganHomePageState extends State<BaganHomePage> {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }
       final data = _catalog(snapshot.data!);
+      // The Map tab shows EVERY recommended location, not only the
+      // selected city's: panning from Yangon to Mandalay (or any
+      // other city/country) must still show that city's recommended
+      // pins. So the map gets the unfiltered base; Explore and
+      // Routes keep the selected-city catalog above.
       Widget locationMap() => MapPage(
-        data: data,
+        data: snapshot.data!,
         city: TripSession.hasCity ? _city : TripSession.hereCity,
         followUser: !TripSession.hasCity,
         onPickCity: _pickCity,

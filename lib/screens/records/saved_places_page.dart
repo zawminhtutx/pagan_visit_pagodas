@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/explore/place_filter.dart';
 import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
@@ -86,7 +87,7 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
             return Scaffold(
-              appBar: AppBar(title: const Text('မှတ်ထားသော နေရာများ')),
+              appBar: AppBar(title: Text(context.l10n.savedPlacesTitle)),
               body: const Center(child: CircularProgressIndicator()),
             );
           }
@@ -123,7 +124,7 @@ class _SavedPlacesPageState extends State<SavedPlacesPage> {
                 place,
           ];
           return Scaffold(
-            appBar: AppBar(title: const Text('မှတ်ထားသော နေရာများ')),
+            appBar: AppBar(title: Text(context.l10n.savedPlacesTitle)),
             body: ListView(
               padding: const EdgeInsets.all(16),
               children: [

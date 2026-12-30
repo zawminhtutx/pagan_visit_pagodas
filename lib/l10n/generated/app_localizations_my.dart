@@ -1548,4 +1548,45 @@ class AppLocalizationsMy extends AppLocalizations {
   String premiumPlanLimitVideoBody(int count) {
     return 'Premium ခရီးစဉ်တွင် ဗီဒီယို $count ခုအထိပဲ ထည့်နိုင်သည်။ နောက်တစ်ခု ထည့်ရန် တစ်ခုဖယ်ပါ။';
   }
+
+  @override
+  String get postSettingsTitle => 'ပို့စ် ဆက်တင်';
+
+  @override
+  String get postSettingsSubtitle => 'Timeline မှာ ပြမည့် ပို့စ်အမျိုးအစား ရွေးပါ။';
+
+  @override
+  String get editProfileTitle => 'ပရိုဖိုင် ပြင်မည်';
+
+  @override
+  String get savedTripsTitle => 'သိမ်းထားသော ခရီးစဉ်များ';
+
+  @override
+  String get ybsLinesTitle => 'YBS ယာဉ်လိုင်းများ';
+
+  @override
+  String get ybsChooseLineTitle => 'YBS လိုင်းရွေးရန်';
+
+  @override
+  String get pickPlaceOnMapTitle => 'မြေပုံပေါ်မှာ နေရာရွေးရန်';
+
+  @override
+  String get selectedTripsTitle => 'ရွေးထားသော ခရီးစဉ်များ';
+
+  @override
+  String get savedPlacesTitle => 'မှတ်ထားသော နေရာများ';
+
+  @override
+  String get createStoryTitle => 'Story ဖန်တီးမည်';
+
+  @override
+  String get liveRouteTitle => 'Live လမ်းကြောင်း';
+
+  @override
+  String get tripReplayTitle => 'ခရီးပြန်ကြည့်';
+
+  @override
+  String directionsToTitle(String name) {
+    return '$name သို့ လမ်းညွှန်';
+  }
 }

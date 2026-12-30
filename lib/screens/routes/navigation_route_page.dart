@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
 
 import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
@@ -92,7 +93,7 @@ class _NavigationRoutePageState extends State<NavigationRoutePage> {
     );
     return Scaffold(
       appBar: AppBar(
-        title: Text('${widget.destination.mmName} သို့ လမ်းညွှန်'),
+        title: Text(context.l10n.directionsToTitle(widget.destination.mmName)),
       ),
       body: _error != null
           ? Center(

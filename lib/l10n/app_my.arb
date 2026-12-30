@@ -504,5 +504,19 @@
   "premiumPlanLimitVideoBody": "Premium ခရီးစဉ်တွင် ဗီဒီယို {count} ခုအထိပဲ ထည့်နိုင်သည်။ နောက်တစ်ခု ထည့်ရန် တစ်ခုဖယ်ပါ။",
   "@premiumPlanLimitVideoBody": {"placeholders": {"count": {"type": "int"}}},
   "@premiumUnlimitedPhotos": {"placeholders": {"count": {"type": "int"}}},
-  "@premiumUnlimitedVideos": {"placeholders": {"count": {"type": "int"}}}
+  "@premiumUnlimitedVideos": {"placeholders": {"count": {"type": "int"}}},
+  "postSettingsTitle": "ပို့စ် ဆက်တင်",
+  "postSettingsSubtitle": "Timeline မှာ ပြမည့် ပို့စ်အမျိုးအစား ရွေးပါ။",
+  "editProfileTitle": "ပရိုဖိုင် ပြင်မည်",
+  "savedTripsTitle": "သိမ်းထားသော ခရီးစဉ်များ",
+  "ybsLinesTitle": "YBS ယာဉ်လိုင်းများ",
+  "ybsChooseLineTitle": "YBS လိုင်းရွေးရန်",
+  "pickPlaceOnMapTitle": "မြေပုံပေါ်မှာ နေရာရွေးရန်",
+  "selectedTripsTitle": "ရွေးထားသော ခရီးစဉ်များ",
+  "savedPlacesTitle": "မှတ်ထားသော နေရာများ",
+  "createStoryTitle": "Story ဖန်တီးမည်",
+  "liveRouteTitle": "Live လမ်းကြောင်း",
+  "tripReplayTitle": "ခရီးပြန်ကြည့်",
+  "directionsToTitle": "{name} သို့ လမ်းညွှန်",
+  "@directionsToTitle": {"placeholders": {"name": {"type": "String"}}}
 }

@@ -1548,4 +1548,45 @@ Start a trip and finish it to share your journey.';
   String premiumPlanLimitVideoBody(int count) {
     return 'Premium trips can add up to $count videos per trip. Remove a video to add another.';
   }
+
+  @override
+  String get postSettingsTitle => 'Post settings';
+
+  @override
+  String get postSettingsSubtitle => 'Choose which post types show on your timeline.';
+
+  @override
+  String get editProfileTitle => 'Edit profile';
+
+  @override
+  String get savedTripsTitle => 'Saved trips';
+
+  @override
+  String get ybsLinesTitle => 'YBS bus lines';
+
+  @override
+  String get ybsChooseLineTitle => 'Choose a YBS line';
+
+  @override
+  String get pickPlaceOnMapTitle => 'Pick a place on the map';
+
+  @override
+  String get selectedTripsTitle => 'Selected trips';
+
+  @override
+  String get savedPlacesTitle => 'Saved places';
+
+  @override
+  String get createStoryTitle => 'Create story';
+
+  @override
+  String get liveRouteTitle => 'Live route';
+
+  @override
+  String get tripReplayTitle => 'Trip replay';
+
+  @override
+  String directionsToTitle(String name) {
+    return 'Directions to $name';
+  }
 }

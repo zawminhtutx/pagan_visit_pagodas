@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/screens/video/trip_video_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
@@ -282,8 +283,8 @@ class _CreateVideoPageState extends State<CreateVideoPage> {
         surfaceTintColor: Colors.white,
         elevation: 0,
         centerTitle: true,
-        title: const Text(
-          'ခရီးပြန်ကြည့်',
+        title: Text(
+          context.l10n.tripReplayTitle,
           style: TextStyle(
             color: Colors.black,
             fontWeight: FontWeight.w800,

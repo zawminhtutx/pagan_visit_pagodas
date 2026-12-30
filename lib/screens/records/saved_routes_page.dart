@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/routes/create_custom_route_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/route_detail_page.dart';
@@ -70,7 +71,7 @@ class _SavedRoutesPageState extends State<SavedRoutesPage> {
     builder: (context, snapshot) {
       if (!snapshot.hasData) {
         return Scaffold(
-          appBar: AppBar(title: const Text('ရွေးထားသော ခရီးစဉ်များ')),
+          appBar: AppBar(title: Text(context.l10n.selectedTripsTitle)),
           body: const Center(child: CircularProgressIndicator()),
         );
       }
@@ -82,7 +83,7 @@ class _SavedRoutesPageState extends State<SavedRoutesPage> {
         ...journey.customRoutes.map(TravelRoute.fromLocalJson),
       ];
       return Scaffold(
-        appBar: AppBar(title: const Text('ရွေးထားသော ခရီးစဉ်များ')),
+        appBar: AppBar(title: Text(context.l10n.selectedTripsTitle)),
         body: routes.isEmpty
             ? const Center(child: Text('ရွေးထားသော ခရီးစဉ် မရှိသေးပါ။'))
             : ListView.separated(

@@ -637,5 +637,19 @@
   "premiumPlanLimitVideoBody": "Premium trips can add up to {count} videos per trip. Remove a video to add another.",
   "@premiumPlanLimitVideoBody": {"placeholders": {"count": {"type": "int"}}},
   "@premiumUnlimitedPhotos": {"placeholders": {"count": {"type": "int"}}},
-  "@premiumUnlimitedVideos": {"placeholders": {"count": {"type": "int"}}}
+  "@premiumUnlimitedVideos": {"placeholders": {"count": {"type": "int"}}},
+  "postSettingsTitle": "Post settings",
+  "postSettingsSubtitle": "Choose which post types show on your timeline.",
+  "editProfileTitle": "Edit profile",
+  "savedTripsTitle": "Saved trips",
+  "ybsLinesTitle": "YBS bus lines",
+  "ybsChooseLineTitle": "Choose a YBS line",
+  "pickPlaceOnMapTitle": "Pick a place on the map",
+  "selectedTripsTitle": "Selected trips",
+  "savedPlacesTitle": "Saved places",
+  "createStoryTitle": "Create story",
+  "liveRouteTitle": "Live route",
+  "tripReplayTitle": "Trip replay",
+  "directionsToTitle": "Directions to {name}",
+  "@directionsToTitle": {"placeholders": {"name": {"type": "String"}}}
 }

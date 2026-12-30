@@ -58,7 +58,19 @@ class AppSettings extends ChangeNotifier {
     try {
       _authToken = await _secure.read(key: _tokenKey) ?? '';
       _refreshToken = await _secure.read(key: _refreshTokenKey) ?? '';
-      _savedAccounts = _parseAccounts(await _secure.read(key: _accountsKey));
+      final storedAccounts = await _secure.read(key: _accountsKey);
+      _savedAccounts = _parseAccounts(storedAccounts);
+      // Clean duplicates saved by older builds out of secure storage,
+      // not just out of the in-memory list.
+      if (storedAccounts != null &&
+          storedAccounts.isNotEmpty &&
+          jsonEncode([for (final a in _savedAccounts) a.toJson()]) !=
+              storedAccounts) {
+        await _secure.write(
+          key: _accountsKey,
+          value: jsonEncode([for (final a in _savedAccounts) a.toJson()]),
+        );
+      }
       // One-time migration from plain SharedPreferences, then erase.
       final legacyToken = _prefs?.getString(_tokenKey) ?? '';
       if (_authToken.isEmpty && legacyToken.isNotEmpty) {
@@ -383,11 +395,11 @@ class AppSettings extends ChangeNotifier {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return const [];
-      return [
+      return dedupeAccounts([
         for (final item in decoded)
           if (item is Map)
             SavedAccount.fromJson(Map<String, dynamic>.from(item)),
-      ].where((item) => item.token.isNotEmpty).toList();
+      ].where((item) => item.token.isNotEmpty).toList());
     } catch (_) {
       return const [];
     }
@@ -418,6 +430,56 @@ class AppSettings extends ChangeNotifier {
       return true;
     }
     return false;
+  }
+
+  /// Collapses duplicate saved accounts, keeping the first (most
+  /// recently remembered) entry and filling its empty fields from the
+  /// duplicates it absorbs. Two entries are the same account when a
+  /// user id, email or token matches, or when neither has an email
+  /// and the name and avatar are identical — older/Google sessions
+  /// could be remembered again under a fresh user id with no email,
+  /// which piled the same account up in the switcher.
+  static List<SavedAccount> dedupeAccounts(List<SavedAccount> accounts) {
+    final result = <SavedAccount>[];
+    for (final account in accounts) {
+      final index = result.indexWhere(
+        (kept) => _isDuplicateAccount(kept, account),
+      );
+      if (index < 0) {
+        result.add(account);
+      } else {
+        result[index] = _mergeAccount(result[index], account);
+      }
+    }
+    return result;
+  }
+
+  static bool _isDuplicateAccount(SavedAccount a, SavedAccount b) {
+    if (a.userId.isNotEmpty && a.userId == b.userId) return true;
+    if (a.email.isNotEmpty &&
+        a.email.toLowerCase() == b.email.toLowerCase()) {
+      return true;
+    }
+    if (a.token.isNotEmpty && a.token == b.token) return true;
+    return a.email.isEmpty &&
+        b.email.isEmpty &&
+        a.name.trim().isNotEmpty &&
+        a.name.trim().toLowerCase() == b.name.trim().toLowerCase() &&
+        a.avatarUrl == b.avatarUrl;
+  }
+
+  static SavedAccount _mergeAccount(SavedAccount kept, SavedAccount dup) {
+    String fill(String value, String fallback) =>
+        value.isNotEmpty ? value : fallback;
+    return SavedAccount(
+      userId: fill(kept.userId, dup.userId),
+      email: fill(kept.email, dup.email),
+      name: fill(kept.name, dup.name),
+      token: fill(kept.token, dup.token),
+      refreshToken: fill(kept.refreshToken, dup.refreshToken),
+      provider: fill(kept.provider, dup.provider),
+      avatarUrl: fill(kept.avatarUrl, dup.avatarUrl),
+    );
   }
 
   Future<void> setSession({
@@ -548,16 +610,16 @@ class AppSettings extends ChangeNotifier {
     await _writeAccounts([
       current,
       for (final account in savedAccounts)
-        if (!_sameAccount(
-          account,
-          userId: current.userId,
-          email: current.email,
-        ))
+        // replaceAvatar: the server said this account has no photo, so
+        // drop its duplicates instead of letting the merge in
+        // _writeAccounts resurrect the stale avatar from one of them.
+        if (!replaceAvatar || !_isDuplicateAccount(current, account))
           account,
     ]);
   }
 
   Future<void> _writeAccounts(List<SavedAccount> accounts) async {
+    accounts = dedupeAccounts(accounts);
     _savedAccounts = accounts;
     await _secure.write(
       key: _accountsKey,

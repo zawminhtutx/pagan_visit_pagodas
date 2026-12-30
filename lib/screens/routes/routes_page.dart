@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/routes/create_custom_route_page.dart';
@@ -176,11 +177,7 @@ class _RoutesPageState extends State<RoutesPage> {
             margin: const EdgeInsets.only(bottom: 24),
             child: ListTile(
               leading: const Icon(Icons.bookmark_outline),
-              title: const Text('သိမ်းထားသော ခရီးစဉ်များ'),
-              subtitle: const Text(
-                'သူငယ်ချင်းမျှဝေတဲ့ ခရီးစဉ်နဲ့ ကိုယ့် post တွေထဲက '
-                'သိမ်းထားတာများ',
-              ),
+              title: Text(context.l10n.savedTripsTitle),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
@@ -240,7 +237,7 @@ class _RoutesPageState extends State<RoutesPage> {
             children: [
               Expanded(
                 child: Text(
-                  'ကျွန်ုပ်ရွေးထားသော ခရီးစဉ်',
+                  context.l10n.myChoicesTripsTitle,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),

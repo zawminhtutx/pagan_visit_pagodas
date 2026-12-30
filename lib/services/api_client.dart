@@ -38,9 +38,17 @@ class ApiException implements Exception {
     this.statusCode,
     this.isOffline = false,
     this.code,
+    this.details,
   });
   final String message;
   final int? statusCode;
+
+  /// Full decoded error body when the server sent one. Journey sync
+  /// reads the server's current version/etag (and data, when sent)
+  /// from a 409 conflict body to pull-merge and retry once.
+  final Map<String, dynamic>? details;
+
+  bool get isConflict => statusCode == 409;
 
   /// Machine-readable server error code when sent (e.g.
   /// `PREMIUM_REQUIRED` when a free trip passes its media limit).
@@ -127,12 +135,17 @@ class ApiClient {
           ? moment
           : moment.copyWith(remoteUrl: resolveMediaUrl(moment.remoteUrl));
 
-  Map<String, String> _headers({bool auth = true, bool jsonBody = false}) => {
+  Map<String, String> _headers({
+    bool auth = true,
+    bool jsonBody = false,
+    Map<String, String>? extra,
+  }) => {
     if (jsonBody) 'Content-Type': 'application/json',
     'Accept': 'application/json',
     'User-Agent': 'com.baganpilgrimage.bagan_pilgrimage',
     if (auth && _settings.authToken.isNotEmpty)
       'Authorization': 'Bearer ${_settings.authToken}',
+    ...?extra,
   };
 
   Future<Map<String, dynamic>> register({
@@ -283,13 +296,29 @@ class ApiClient {
     return decoded;
   }
 
-  Future<Map<String, dynamic>> putJourney(AppUserData data) async {
+  /// Pushes the journey snapshot. When the server provided a
+  /// [baseVersion]/[etag] on the preceding pull, they are sent back
+  /// (body `baseVersion`, `X-Journey-Version`, and `If-Match` for a
+  /// server-issued etag) so a backend with optimistic concurrency
+  /// can answer 409 instead of silently overwriting a newer copy
+  /// from another device. An older backend ignores the extra
+  /// field/headers, so this is safe before that backend ships.
+  Future<Map<String, dynamic>> putJourney(
+    AppUserData data, {
+    int? baseVersion,
+    String? etag,
+  }) async {
     return _send(
       'PUT',
       '/me/journey',
       body: {
         'data': data.toJson(),
         'clientUpdatedAt': DateTime.now().toUtc().toIso8601String(),
+        if (baseVersion != null) 'baseVersion': baseVersion,
+      },
+      extraHeaders: {
+        if (baseVersion != null) 'X-Journey-Version': '$baseVersion',
+        if (etag != null && etag.isNotEmpty) 'If-Match': etag,
       },
     );
   }
@@ -2303,7 +2332,12 @@ class ApiClient {
     if (message == null || message.isEmpty) {
       message = 'Server အမှား ($statusCode)';
     }
-    return ApiException(message, statusCode: statusCode, code: code);
+    return ApiException(
+      message,
+      statusCode: statusCode,
+      code: code,
+      details: decoded is Map ? Map<String, dynamic>.from(decoded) : null,
+    );
   }
 
   Future<Map<String, dynamic>> _send(
@@ -2311,8 +2345,15 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
     bool auth = true,
+    Map<String, String>? extraHeaders,
   }) async {
-    final raw = await _request(method, path, body: body, auth: auth);
+    final raw = await _request(
+      method,
+      path,
+      body: body,
+      auth: auth,
+      extraHeaders: extraHeaders,
+    );
     if (raw is Map) return Map<String, dynamic>.from(raw);
     return {};
   }
@@ -2339,13 +2380,18 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool auth = true,
     bool retried = false,
+    Map<String, String>? extraHeaders,
   }) async {
     await _ensureOnline();
     final uri = _uri(path);
     late http.Response response;
     try {
       final encoded = body == null ? null : jsonEncode(body);
-      final headers = _headers(auth: auth, jsonBody: encoded != null);
+      final headers = _headers(
+        auth: auth,
+        jsonBody: encoded != null,
+        extra: extraHeaders,
+      );
       response = switch (method) {
         'GET' => await _http.get(uri, headers: headers).timeout(
           const Duration(seconds: 50),
@@ -2386,7 +2432,14 @@ class ApiClient {
         auth &&
         !path.startsWith('/auth/')) {
       if (!retried && await _refreshSession()) {
-        return _request(method, path, body: body, auth: auth, retried: true);
+        return _request(
+          method,
+          path,
+          body: body,
+          auth: auth,
+          retried: true,
+          extraHeaders: extraHeaders,
+        );
       }
       throw await _sessionExpiredError();
     }

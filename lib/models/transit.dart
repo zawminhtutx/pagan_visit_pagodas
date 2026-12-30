@@ -14,48 +14,225 @@ import 'package:latlong2/latlong.dart';
 /// numeric ids, LineString or MultiLineString geometry) so a slightly
 /// different backend shape degrades to empty states instead of crashing.
 
-/// Canonical transit city id for a selected catalog city, or null when
-/// the city has no seeded transit lines. Accepts the aliases the backend
-/// and recommended-places dataset use (`bangkok` / `city-bangkok`,
-/// `prague` / `city-prague` / `praha`) and falls back to the English
-/// city name, so the Routes tab can gate its transit card on this alone.
-String? transitCityIdFor(String cityId, {String engName = ''}) {
-  final id = cityId.trim().toLowerCase();
-  final name = engName.trim().toLowerCase();
-  bool matches(List<String> aliases) =>
-      aliases.contains(id) || aliases.contains(name);
-  if (matches(const ['bangkok', 'city-bangkok', 'bkk'])) return 'bangkok';
-  if (matches(const ['prague', 'city-prague', 'praha'])) return 'prague';
+/// Cities whose transit card is built into the app. These always show
+/// (guest, offline, or a failed city-index fetch) so an index outage
+/// can never make Yangon YBS / Bangkok / Prague disappear; admin-added
+/// cities beyond these are discovered from the backend index
+/// (`GET /transit/cities`, see [TransitCityIndexEntry]).
+const seededTransitCityIds = {'yangon', 'bangkok', 'prague'};
+
+/// Canonical transit city id: lower-case slug with any `city-` prefix
+/// stripped and known aliases folded (`bkk` -> `bangkok`,
+/// `praha` -> `prague`). Applied to catalog ids, index ids and English
+/// names alike so `city-mandalay`, `Mandalay` and `mandalay` all match.
+String normalizeTransitCityId(String raw) {
+  var id = raw.trim().toLowerCase().replaceAll(RegExp(r'[\s_]+'), '-');
+  while (id.startsWith('city-')) {
+    id = id.substring('city-'.length);
+  }
+  return switch (id) {
+    'bkk' => 'bangkok',
+    'praha' => 'prague',
+    _ => id,
+  };
+}
+
+/// Canonical country id for matching an index entry against the
+/// selected browsing country, which may carry ISO codes (`MM`) or
+/// prefixed ids (`country-myanmar`) while the index uses names.
+/// Mirrors `normalizeRecommendedCountryId`; a missing country means
+/// Myanmar, as in every pre-country dataset in the app.
+String normalizeTransitCountryId(String raw) =>
+    switch (raw.trim().toLowerCase()) {
+      '' || 'mm' || 'myanmar' || 'country-myanmar' || 'burma' => 'myanmar',
+      'th' || 'thailand' || 'country-thailand' => 'thailand',
+      'cz' || 'czechia' || 'czech republic' || 'country-czechia' =>
+        'czechia',
+      final other =>
+        other.startsWith('country-')
+            ? other.substring('country-'.length)
+            : other,
+    };
+
+/// One city with admin transit lines, from `GET /transit/cities`
+/// (`{cities: [{cityId, countryId, mmName, engName, routeCount,
+/// stopCount, version, etag}]}`). This is how a newly added city
+/// (e.g. Mandalay) surfaces in the app without an app update: the
+/// card opens `TransitRoutesPage(cityId: entry.cityId)`, whose
+/// existing version/etag cache refresh then loads its lines.
+class TransitCityIndexEntry {
+  const TransitCityIndexEntry({
+    required this.cityId,
+    this.countryId = 'myanmar',
+    this.mmName = '',
+    this.engName = '',
+    this.routeCount,
+    this.stopCount,
+    this.version = '',
+    this.etag = '',
+  });
+
+  factory TransitCityIndexEntry.fromJson(Map<String, dynamic> json) {
+    int? count(Object? value) => switch (value) {
+      num() => value.toInt(),
+      String() => int.tryParse(value.trim()),
+      _ => null,
+    };
+    return TransitCityIndexEntry(
+      cityId: normalizeTransitCityId(
+        _firstStr(json, const ['cityId', 'id', 'city']),
+      ),
+      countryId: normalizeTransitCountryId(
+        _firstStr(json, const ['countryId', 'country']),
+      ),
+      mmName: _firstStr(json, const ['mmName', 'nameMy', 'nameMm', 'myName']),
+      engName: _firstStr(json, const [
+        'engName',
+        'nameEn',
+        'enName',
+        'name',
+      ]),
+      routeCount: count(json['routeCount'] ?? json['routesCount']),
+      stopCount: count(json['stopCount'] ?? json['stopsCount']),
+      version: _str(json['version']),
+      etag: _str(json['etag']),
+    );
+  }
+
+  /// Canonical id (see [normalizeTransitCityId]); also the id handed
+  /// to the per-city transit endpoints.
+  final String cityId;
+  final String countryId;
+  final String mmName;
+  final String engName;
+
+  /// Null when the backend did not send a count (unknown, not zero):
+  /// only an explicit zero hides the city, since it has no lines.
+  final int? routeCount;
+  final int? stopCount;
+  final String version;
+  final String etag;
+
+  bool get hasLines => routeCount == null || routeCount! > 0;
+  bool get isSeeded => seededTransitCityIds.contains(cityId);
+
+  Map<String, dynamic> toJson() => {
+    'cityId': cityId,
+    'countryId': countryId,
+    'mmName': mmName,
+    'engName': engName,
+    'routeCount': routeCount,
+    'stopCount': stopCount,
+    'version': version,
+    'etag': etag,
+  };
+}
+
+/// Parses the `GET /transit/cities` payload (or the cached copy of
+/// it): `{cities: [...]}` or a bare list. Rows without a city id or
+/// with an explicit zero route count are dropped, duplicates by
+/// canonical id keep the first row, and a malformed payload yields
+/// an empty index — the seeded cards still show either way.
+List<TransitCityIndexEntry> parseTransitCityIndex(Object? payload) {
+  final rows = switch (payload) {
+    Map() => payload['cities'],
+    List() => payload,
+    _ => null,
+  };
+  if (rows is! List) return const [];
+  final seen = <String>{};
+  final entries = <TransitCityIndexEntry>[];
+  for (final raw in rows) {
+    if (raw is! Map) continue;
+    final entry = TransitCityIndexEntry.fromJson(
+      Map<String, dynamic>.from(raw),
+    );
+    if (entry.cityId.isEmpty || !entry.hasLines) continue;
+    if (seen.add(entry.cityId)) entries.add(entry);
+  }
+  return entries;
+}
+
+/// Stable fingerprint of an index, so screens only rebuild when a
+/// refresh actually changed something (no rebuild loops).
+String transitCityIndexSignature(List<TransitCityIndexEntry> index) => [
+  for (final entry in index)
+    '${entry.cityId}|${entry.countryId}|${entry.mmName}|${entry.engName}'
+        '|${entry.routeCount}|${entry.stopCount}|${entry.version}'
+        '|${entry.etag}',
+].join(';');
+
+/// The index entry for a catalog city, matched by canonical id or
+/// English name on either side (`city-mandalay` / `Mandalay` /
+/// a custom city named Mandalay all find the `mandalay` entry).
+TransitCityIndexEntry? transitIndexEntryFor(
+  String cityId, {
+  String engName = '',
+  Iterable<TransitCityIndexEntry> index = const [],
+}) {
+  final id = normalizeTransitCityId(cityId);
+  final name = normalizeTransitCityId(engName);
+  for (final entry in index) {
+    final entryName = normalizeTransitCityId(entry.engName);
+    if (entry.cityId == id ||
+        (name.isNotEmpty && (entry.cityId == name || entryName == name)) ||
+        (entryName.isNotEmpty && entryName == id)) {
+      return entry;
+    }
+  }
   return null;
 }
 
-/// Canonical transit entry id for any city with seeded lines,
+/// Canonical transit city id for a selected catalog city, or null when
+/// the city has no transit lines. Seeded Bangkok/Prague match by
+/// alias or English name even with an empty [index] (guest/offline);
+/// any other city matches only when the backend index lists it.
+/// Yangon is excluded here — it keeps its dedicated YBS pages; see
+/// [transitEntryCityIdFor].
+String? transitCityIdFor(
+  String cityId, {
+  String engName = '',
+  Iterable<TransitCityIndexEntry> index = const [],
+}) {
+  final id = normalizeTransitCityId(cityId);
+  final name = normalizeTransitCityId(engName);
+  if (id == 'bangkok' || name == 'bangkok') return 'bangkok';
+  if (id == 'prague' || name == 'prague') return 'prague';
+  final entry = transitIndexEntryFor(cityId, engName: engName, index: index);
+  return entry == null || entry.cityId == 'yangon' ? null : entry.cityId;
+}
+
+/// Canonical transit entry id for any city with transit lines,
 /// including Yangon (`yangon`, served by the dedicated YBS pages).
-/// Null when the city has no transit lines. Explore uses this for
-/// the selected browsing city; Trips uses
-/// [tripsTransitEntryCityIdFor] instead (current location only).
-String? transitEntryCityIdFor(String cityId, {String engName = ''}) {
-  final id = cityId.trim().toLowerCase();
-  final name = engName.trim().toLowerCase();
-  if (id == 'yangon' || id == 'city-yangon' || name == 'yangon') {
-    return 'yangon';
-  }
-  return transitCityIdFor(cityId, engName: engName);
+/// Null when the city has no lines. Explore uses this for the
+/// selected browsing city; Trips uses [tripsTransitEntryCityIdFor]
+/// instead (current location only).
+String? transitEntryCityIdFor(
+  String cityId, {
+  String engName = '',
+  Iterable<TransitCityIndexEntry> index = const [],
+}) {
+  final id = normalizeTransitCityId(cityId);
+  final name = normalizeTransitCityId(engName);
+  if (id == 'yangon' || name == 'yangon') return 'yangon';
+  return transitCityIdFor(cityId, engName: engName, index: index);
 }
 
 /// Transit entry for the Trips screen: current location only.
 /// The manually selected browsing city never surfaces transit here —
 /// no GPS fix, no known city nearby, or a current city without
-/// seeded lines all hide the card.
+/// transit lines (seeded or in the backend [index]) all hide the card.
 String? tripsTransitEntryCityIdFor({
   required bool hasCurrentLocation,
   required String currentCityId,
   String currentCityEngName = '',
+  Iterable<TransitCityIndexEntry> index = const [],
 }) {
   if (!hasCurrentLocation) return null;
   return transitEntryCityIdFor(
     currentCityId,
     engName: currentCityEngName,
+    index: index,
   );
 }
 

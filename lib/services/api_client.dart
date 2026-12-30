@@ -912,6 +912,16 @@ class ApiClient {
     ];
   }
 
+  /// Cities that have admin transit lines (`GET /transit/cities`),
+  /// so a newly added city (e.g. Mandalay) surfaces without an app
+  /// update. Login required like every transit endpoint; callers
+  /// fall back to the seeded Yangon/Bangkok/Prague cards on any
+  /// failure (guest, offline, old backend without the endpoint).
+  Future<List<TransitCityIndexEntry>> transitCities() async {
+    final decoded = await _send('GET', '/transit/cities', auth: true);
+    return parseTransitCityIndex(decoded);
+  }
+
   /// Bangkok / Prague public-transport lines — any logged-in user can
   /// read; login required (401 for guests), like Yangon YBS. Callers
   /// fail soft while the backend transit endpoints roll out.

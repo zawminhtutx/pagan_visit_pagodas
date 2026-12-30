@@ -333,6 +333,7 @@ class _TransitRoutesPageState extends State<TransitRoutesPage> {
   double _zoom = 11;
   String? _selectedRouteId;
   LatLng? _current;
+  bool _centeredOnLines = false;
 
   @override
   void initState() {
@@ -362,9 +363,34 @@ class _TransitRoutesPageState extends State<TransitRoutesPage> {
           ..addEntries(data.details.map((d) => MapEntry(d.id, d)));
         _loading = false;
       });
+      _centerOnLinesIfNeeded();
     } catch (error) {
       if (!mounted) return;
       setState(() { _loading = false; _error = '$error'; });
+    }
+  }
+
+  /// A city discovered from the transit index may have no known
+  /// pin yet (centre 0,0): once its lines load, centre the map on
+  /// the first line/stop instead of the ocean. Cities with a real
+  /// pin keep their given centre; the existing version/etag cache
+  /// refresh in TransitCache.loadTransit is untouched.
+  void _centerOnLinesIfNeeded() {
+    if (_centeredOnLines || !_mapReady) return;
+    if (widget.center.latitude != 0 || widget.center.longitude != 0) {
+      return;
+    }
+    for (final route in _routes.values) {
+      final point = route.stops.isNotEmpty
+          ? route.stops.first.point
+          : (route.lines.isNotEmpty && route.lines.first.isNotEmpty
+                ? route.lines.first.first
+                : null);
+      if (point == null) continue;
+      if (point.latitude == 0 && point.longitude == 0) continue;
+      _centeredOnLines = true;
+      _mapController.move(point, 12);
+      return;
     }
   }
 
@@ -468,7 +494,10 @@ class _TransitRoutesPageState extends State<TransitRoutesPage> {
               maxZoom: MapBasemap.maxZoomFor(_satellite),
               minZoom: 5,
               onTap: _onMapTap,
-              onMapReady: () => _mapReady = true,
+              onMapReady: () {
+                _mapReady = true;
+                _centerOnLinesIfNeeded();
+              },
               onMapEvent: (event) {
                 final rotation = event.camera.rotation;
                 final zoom = event.camera.zoom;

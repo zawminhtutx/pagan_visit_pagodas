@@ -34,6 +34,40 @@ class TransitCache {
     return false;
   }
 
+  // --- City index (which cities have admin transit lines) ---
+
+  static const _cityIndexKey = 'transit:cities-index';
+
+  /// Last successfully fetched city index from the local DB, for an
+  /// instant (and offline) first paint. Empty when never fetched.
+  /// Per-account like every LocalDb cache, so a guest never sees a
+  /// previous account's index.
+  static Future<List<TransitCityIndexEntry>> cachedCityIndex() async {
+    final cached = await LocalDb.instance.cacheGet(_cityIndexKey);
+    return parseTransitCityIndex(cached?.payload);
+  }
+
+  /// Refreshes the city index from `GET /transit/cities` and caches
+  /// it for offline use. Returns the fresh index on success (possibly
+  /// empty), an empty index for a guest or a 401 (login-only data is
+  /// not served from cache; the seeded cards still show), and null
+  /// on any other failure (offline / old backend) so the caller
+  /// keeps whatever cached index it already has.
+  static Future<List<TransitCityIndexEntry>?> refreshCityIndex() async {
+    if (!ApiClient.instance.isLoggedIn) return const [];
+    try {
+      final cities = await ApiClient.instance.transitCities();
+      await LocalDb.instance.cachePut(_cityIndexKey, {
+        'cities': [for (final city in cities) city.toJson()],
+      });
+      return cities;
+    } on ApiException catch (error) {
+      return error.statusCode == 401 ? const [] : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   // --- Yangon YBS ---
 
   static Future<({List<YbsRouteSummary> summaries, List<YbsRouteDetail> details})>

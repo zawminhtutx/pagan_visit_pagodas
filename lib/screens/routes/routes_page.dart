@@ -35,15 +35,25 @@ class _RoutesPageState extends State<RoutesPage> {
   /// is selected for browsing in Explore.
   LatLng? _current = TripSession.here;
 
+  /// Cities with admin transit lines, discovered from the backend
+  /// (`GET /transit/cities`): cached copy first (offline), then a
+  /// fresh fetch on every screen load — switching back to Trips
+  /// recreates this state, so a newly added city (e.g. Mandalay)
+  /// appears without an app restart. Empty (guest / offline with
+  /// no cache / fetch failed) still shows the seeded Yangon/
+  /// Bangkok/Prague card for the GPS city.
+  List<TransitCityIndexEntry> _transitIndex = const [];
+
   /// City the user is actually in, from GPS. Null with no fix or
   /// no known city nearby — never the selected browsing city.
   TripCity? get _localCity =>
       _current == null ? null : TripSession.nearestKnownCity(_current!);
 
   /// Transit card to show: current-location city only, and only
-  /// when that city actually has seeded lines (Yangon YBS /
-  /// Bangkok / Prague). Selecting Yangon for browsing must not
-  /// surface YBS here while the user is somewhere else; with no
+  /// when that city actually has transit lines (seeded Yangon YBS /
+  /// Bangkok / Prague, or an admin-added city in the backend
+  /// index). Selecting Yangon for browsing must not surface YBS
+  /// here while the user is somewhere else; with no
   /// current-location transit, no card shows at all.
   TripCity? get _transitCity {
     final local = _localCity;
@@ -52,14 +62,34 @@ class _RoutesPageState extends State<RoutesPage> {
       hasCurrentLocation: _current != null,
       currentCityId: local.id,
       currentCityEngName: local.engName,
+      index: _transitIndex,
     );
     return entryId == null ? null : local;
+  }
+
+  /// Cached city index first, then a fresh fetch; rebuilds only
+  /// when the index actually changed, so this never loops.
+  Future<void> _loadTransitIndex() async {
+    final cached = await TransitCache.cachedCityIndex();
+    if (!mounted) return;
+    if (cached.isNotEmpty &&
+        transitCityIndexSignature(cached) !=
+            transitCityIndexSignature(_transitIndex)) {
+      setState(() => _transitIndex = cached);
+    }
+    final fresh = await TransitCache.refreshCityIndex();
+    if (!mounted || fresh == null) return;
+    if (transitCityIndexSignature(fresh) !=
+        transitCityIndexSignature(_transitIndex)) {
+      setState(() => _transitIndex = fresh);
+    }
   }
 
   @override
   void initState() {
     super.initState();
     unawaited(_locate());
+    unawaited(_loadTransitIndex());
   }
 
   Future<void> _locate() async {
@@ -195,6 +225,7 @@ class _RoutesPageState extends State<RoutesPage> {
               city: _transitCity!,
               center: _current,
               isCurrentLocation: true,
+              transitIndex: _transitIndex,
             ),
             const SizedBox(height: 24),
           ],

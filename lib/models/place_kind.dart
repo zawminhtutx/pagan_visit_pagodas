@@ -51,6 +51,34 @@ enum PlaceKind {
     Color(0xffef6c00),
     PlaceGroup.worship,
   ),
+  stupa(
+    'stupa',
+    'စေတီ',
+    Icons.temple_buddhist,
+    Color(0xffa0522d),
+    PlaceGroup.worship,
+  ),
+  historical(
+    'historical',
+    'သမိုင်းဝင်နေရာ',
+    Icons.account_balance,
+    Color(0xff6d4c41),
+    PlaceGroup.worship,
+  ),
+  castle(
+    'castle',
+    'ရဲတိုက်',
+    Icons.castle,
+    Color(0xff546e7a),
+    PlaceGroup.worship,
+  ),
+  palace(
+    'palace',
+    'နန်းတော်',
+    Icons.castle,
+    Color(0xff8e24aa),
+    PlaceGroup.worship,
+  ),
   restaurant(
     'restaurant',
     'စားသောက်ဆိုင်',
@@ -175,6 +203,27 @@ enum PlaceKind {
     'ပန်းခြံ',
     Icons.park,
     Color(0xff34a853),
+    PlaceGroup.recreation,
+  ),
+  beach(
+    'beach',
+    'ကမ်းခြေ',
+    Icons.beach_access,
+    Color(0xff039be5),
+    PlaceGroup.recreation,
+  ),
+  nature(
+    'nature',
+    'သဘာဝနေရာ',
+    Icons.nature,
+    Color(0xff2e7d32),
+    PlaceGroup.recreation,
+  ),
+  island(
+    'island',
+    'ကျွန်း',
+    Icons.waves,
+    Color(0xff00838f),
     PlaceGroup.recreation,
   ),
   playground(
@@ -376,12 +425,56 @@ enum PlaceKind {
     playground,
   ];
 
+  /// Kind strings older datasets / admin free-text / other surfaces
+  /// used for a canonical kind above. Keys are normalized (lowercase,
+  /// no spaces, `-` or `_`), like the lookup in [fromId].
+  static const _aliases = <String, PlaceKind>{
+    // Recommended datasets before 2026-12-30: temple/statue rows and
+    // the admin default "place" all used to render as pagoda.
+    'temple': pagoda,
+    'wat': pagoda,
+    'statue': pagoda,
+    'place': other,
+    'landmark': historical,
+    'historic': historical,
+    'ruins': historical,
+    'ancientcity': historical,
+    'bridge': historical,
+    'chateau': castle,
+    'garden': park,
+    'gardens': park,
+    'lake': nature,
+    'mountain': nature,
+    'cave': nature,
+    'waterfall': nature,
+    'river': nature,
+    'hill': viewpoint,
+    'tower': viewpoint,
+    'hotspring': spa,
+    'hotsprings': spa,
+    // Generic / business-listing categories (SHOP, RESORT, KTV, ...).
+    'shopping': shop,
+    'food': restaurant,
+    'cafe': coffee,
+    'resort': hotel,
+    'ktv': bar,
+  };
+
+  /// Resolves a served/stored kind id. Unknown, empty and null ids
+  /// are [other] — never pagoda: a market, beach or bridge whose
+  /// kind string this build does not know must not claim to be a
+  /// pagoda (the 2026-12-30 recommended-places bug, where 129 of
+  /// 212 places fell through to pagoda).
   static PlaceKind fromId(String? id) {
-    if (id == null || id.isEmpty) return PlaceKind.pagoda;
+    final normalized = (id ?? '')
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[\s_-]+'), '');
+    if (normalized.isEmpty) return PlaceKind.other;
     for (final kind in PlaceKind.values) {
-      if (kind.id == id) return kind;
+      if (kind.id.toLowerCase() == normalized) return kind;
     }
-    return PlaceKind.pagoda;
+    return _aliases[normalized] ?? PlaceKind.other;
   }
 
   static List<PlaceKind> matching(String query) {

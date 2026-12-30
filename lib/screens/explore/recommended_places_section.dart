@@ -9,6 +9,7 @@ import 'package:bagan_pilgrimage/screens/explore/recommended_place_detail_page.d
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/navigation_route_page.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/bundled_pilgrimage.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/recommended_places.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
@@ -512,15 +513,15 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
             ],
           ),
           const SizedBox(height: 10),
-          // India/Nepal pilgrimage route order card: ALWAYS shown,
-          // not only after India/Nepal is picked in the country
-          // select. Explore opens on the GPS/Myanmar country and the
-          // recommended list is country-scoped, so gating this card
-          // on the selected country meant nothing India/Nepal was
-          // visible on opening Explore ("not showing" on the phone).
-          // The route itself is bundled, so it also shows for guests
-          // above the login prompt; server places stay login-only.
-          ...[
+          // India/Nepal pilgrimage route order card: scoped to its
+          // own country/cities only, like the Bagan route shows only
+          // for Bagan. It must not appear under Mandalay/Myanmar or
+          // any other selection; pick India or Nepal (all cities, or
+          // a pilgrimage city) to see it.
+          if (showPilgrimageRouteCard(
+            countryId: _countryId,
+            cityId: _cityId,
+          )) ...[
             Card(
               clipBehavior: Clip.antiAlias,
               color: Brand.cream,

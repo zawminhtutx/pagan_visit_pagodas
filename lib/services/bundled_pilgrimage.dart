@@ -107,6 +107,30 @@ const bundledPilgrimageRouteStops = <PilgrimageRouteStop>[
   PilgrimageRouteStop(order: 11, cityId: 'city-kathmandu', placeId: 'kathmandu-swayambhunath', mmName: 'ခတ္တမန္ဒူ', engName: 'Kathmandu', noteMm: 'ဆွာယမ္ဘူနာထနှင့် ဗောဓနာထ စေတီများ', noteEn: 'Swayambhunath and Boudhanath stupas'),
 ];
 
+/// Whether the India + Nepal pilgrimage route card belongs on the
+/// current Explore selection. Like the Bagan route (Bagan only), the
+/// card is scoped to its own places: it shows only when India or
+/// Nepal is the selected country and either no city is picked yet
+/// (all-cities view of that country) or the picked city is one of
+/// the pilgrimage cities. It must never appear under another
+/// country/city (e.g. Mandalay, Myanmar).
+bool showPilgrimageRouteCard({
+  required String countryId,
+  required String cityId,
+}) {
+  final country = normalizeRecommendedCountryId(countryId);
+  if (country != 'india' && country != 'nepal') return false;
+  final city = cityId.trim().toLowerCase();
+  if (city.isEmpty) return true;
+  return bundledPilgrimageCities.any(
+    (bundled) =>
+        bundled.countryId == country &&
+        (bundled.id == city ||
+            bundled.catalogCityId == city ||
+            'city-${bundled.catalogCityId}' == city),
+  );
+}
+
 /// Server/cached cities plus any bundled pilgrimage city the dataset
 /// does not carry yet (same id, or same English name in the same
 /// country). Myanmar/Thailand/Czechia rows pass through untouched.

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bagan_pilgrimage/l10n/app_locales.dart';
@@ -20,6 +21,7 @@ class AppSettings extends ChangeNotifier {
   static const _blogMusicKey = 'trip_blog_music';
   static const _apiUrlKey = 'api_base_url';
   static const _tokenKey = 'auth_token';
+  static const _refreshTokenKey = 'auth_refresh_token';
   static const _emailKey = 'auth_email';
   static const _nameKey = 'auth_name';
   static const _userIdKey = 'auth_user_id';
@@ -42,9 +44,43 @@ class AppSettings extends ChangeNotifier {
       'https://travel-note-4cr8.onrender.com/api/v1';
 
   SharedPreferences? _prefs;
+  // Access/refresh tokens + saved-account tokens live in platform
+  // secure storage (Android Keystore), never plain SharedPreferences.
+  final _secure = const FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
+  String _authToken = '';
+  String _refreshToken = '';
+  List<SavedAccount> _savedAccounts = const [];
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
+    try {
+      _authToken = await _secure.read(key: _tokenKey) ?? '';
+      _refreshToken = await _secure.read(key: _refreshTokenKey) ?? '';
+      _savedAccounts = _parseAccounts(await _secure.read(key: _accountsKey));
+      // One-time migration from plain SharedPreferences, then erase.
+      final legacyToken = _prefs?.getString(_tokenKey) ?? '';
+      if (_authToken.isEmpty && legacyToken.isNotEmpty) {
+        _authToken = legacyToken;
+        await _secure.write(key: _tokenKey, value: legacyToken);
+      }
+      final legacyAccounts = _prefs?.getString(_accountsKey);
+      if (_savedAccounts.isEmpty && legacyAccounts != null) {
+        _savedAccounts = _parseAccounts(legacyAccounts);
+        if (_savedAccounts.isNotEmpty) {
+          await _secure.write(key: _accountsKey, value: legacyAccounts);
+        }
+      }
+    } catch (_) {
+      // Secure storage unavailable: stay logged out rather than
+      // falling back to plaintext token storage.
+      _authToken = '';
+      _refreshToken = '';
+      _savedAccounts = const [];
+    }
+    await _prefs?.remove(_tokenKey);
+    await _prefs?.remove(_accountsKey);
     final stored = _prefs?.getString(_apiUrlKey) ?? '';
     if (stored.isEmpty || isLegacyLocalUrl(stored)) {
       await _prefs?.setString(_apiUrlKey, defaultApiBaseUrl);
@@ -146,7 +182,9 @@ class AppSettings extends ChangeNotifier {
         : defaultApiBaseUrl;
   }
 
-  String get authToken => _prefs?.getString(_tokenKey) ?? '';
+  String get authToken => _authToken;
+
+  String get refreshToken => _refreshToken;
 
   String get authEmail => _prefs?.getString(_emailKey) ?? '';
 
@@ -338,8 +376,9 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<SavedAccount> get savedAccounts {
-    final raw = _prefs?.getString(_accountsKey);
+  List<SavedAccount> get savedAccounts => _savedAccounts;
+
+  static List<SavedAccount> _parseAccounts(String? raw) {
     if (raw == null || raw.isEmpty) return const [];
     try {
       final decoded = jsonDecode(raw);
@@ -389,6 +428,7 @@ class AppSettings extends ChangeNotifier {
     String? userId,
     String avatarUrl = '',
     bool replaceAvatar = false,
+    String refreshToken = '',
   }) async {
     // A different token/email means a different account is signing in
     // (sign-up, sign-in or account switch). The previous account's user
@@ -399,7 +439,12 @@ class AppSettings extends ChangeNotifier {
     final identityChanged =
         token != authToken ||
         email.toLowerCase() != authEmail.toLowerCase();
-    await _prefs?.setString(_tokenKey, token);
+    _authToken = token;
+    if (refreshToken.isNotEmpty) _refreshToken = refreshToken;
+    await _secure.write(key: _tokenKey, value: token);
+    if (refreshToken.isNotEmpty) {
+      await _secure.write(key: _refreshTokenKey, value: refreshToken);
+    }
     await _prefs?.setString(_emailKey, email);
     await _prefs?.setString(_nameKey, name);
     if (provider != null) {
@@ -434,6 +479,7 @@ class AppSettings extends ChangeNotifier {
       provider: account.provider,
       userId: account.userId,
       avatarUrl: account.avatarUrl,
+      refreshToken: account.refreshToken,
     );
   }
 
@@ -451,6 +497,10 @@ class AppSettings extends ChangeNotifier {
           if (!_sameAccount(account, userId: id, email: email)) account,
       ]);
     }
+    _authToken = '';
+    _refreshToken = '';
+    await _secure.delete(key: _tokenKey);
+    await _secure.delete(key: _refreshTokenKey);
     await _prefs?.remove(_tokenKey);
     await _prefs?.remove(_emailKey);
     await _prefs?.remove(_nameKey);
@@ -461,6 +511,8 @@ class AppSettings extends ChangeNotifier {
   }
 
   Future<void> clearAllSessions() async {
+    _savedAccounts = const [];
+    await _secure.delete(key: _accountsKey);
     await _prefs?.remove(_accountsKey);
     await clearSession();
   }
@@ -489,6 +541,7 @@ class AppSettings extends ChangeNotifier {
       email: email,
       name: authName,
       token: authToken,
+      refreshToken: _refreshToken,
       provider: authProvider,
       avatarUrl: photo,
     );
@@ -505,9 +558,10 @@ class AppSettings extends ChangeNotifier {
   }
 
   Future<void> _writeAccounts(List<SavedAccount> accounts) async {
-    await _prefs?.setString(
-      _accountsKey,
-      jsonEncode([for (final account in accounts) account.toJson()]),
+    _savedAccounts = accounts;
+    await _secure.write(
+      key: _accountsKey,
+      value: jsonEncode([for (final account in accounts) account.toJson()]),
     );
   }
 }
@@ -518,6 +572,7 @@ class SavedAccount {
     required this.email,
     required this.name,
     required this.token,
+    this.refreshToken = '',
     this.provider = '',
     this.avatarUrl = '',
   });
@@ -526,6 +581,7 @@ class SavedAccount {
   final String email;
   final String name;
   final String token;
+  final String refreshToken;
   final String provider;
   final String avatarUrl;
 
@@ -543,6 +599,7 @@ class SavedAccount {
     'email': email,
     'name': name,
     'token': token,
+    'refreshToken': refreshToken,
     'provider': provider,
     'avatarUrl': avatarUrl,
   };
@@ -552,6 +609,7 @@ class SavedAccount {
     email: json['email']?.toString() ?? '',
     name: json['name']?.toString() ?? '',
     token: json['token']?.toString() ?? '',
+    refreshToken: json['refreshToken']?.toString() ?? '',
     provider: json['provider']?.toString() ?? '',
     avatarUrl: json['avatarUrl']?.toString() ?? '',
   );

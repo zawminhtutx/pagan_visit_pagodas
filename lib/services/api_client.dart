@@ -154,7 +154,53 @@ class ApiClient {
     try {
       await unregisterDeviceToken();
     } catch (_) {}
+    try {
+      await _send(
+        'POST',
+        '/auth/logout',
+        body: {'refreshToken': _settings.refreshToken},
+      );
+    } catch (_) {}
     await _settings.clearSession();
+  }
+
+  Future<bool>? _refreshing;
+
+  /// Rotates the refresh token once (shared by concurrent 401s).
+  Future<bool> _refreshSession() {
+    return _refreshing ??= () async {
+      try {
+        final refresh = _settings.refreshToken;
+        if (refresh.isEmpty) return false;
+        final response = await _http
+            .post(
+              _uri('/auth/refresh'),
+              headers: _headers(auth: false, jsonBody: true),
+              body: jsonEncode({'refreshToken': refresh}),
+            )
+            .timeout(const Duration(seconds: 50));
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          return false;
+        }
+        final decoded = jsonDecode(response.body);
+        if (decoded is! Map) return false;
+        final token = decoded['token']?.toString() ?? '';
+        if (token.isEmpty) return false;
+        await _settings.setSession(
+          token: token,
+          refreshToken: decoded['refreshToken']?.toString() ?? '',
+          email: _settings.authEmail,
+          name: _settings.authName,
+          provider: _settings.authProvider,
+          userId: _settings.authUserId,
+        );
+        return true;
+      } catch (_) {
+        return false;
+      } finally {
+        _refreshing = null;
+      }
+    }();
   }
 
   /// Register this device's FCM token for push notifications.
@@ -2005,6 +2051,7 @@ class ApiClient {
       email: user['email']?.toString() ?? body['email']?.toString() ?? '',
       name: user['name']?.toString() ?? '',
       userId: user['id']?.toString() ?? '',
+      refreshToken: decoded['refreshToken']?.toString() ?? '',
       provider: body.containsKey('idToken') || body.containsKey('accessToken')
           ? 'google'
           : 'email',
@@ -2068,6 +2115,7 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
     bool auth = true,
+    bool retried = false,
   }) async {
     await _ensureOnline();
     final uri = _uri(path);
@@ -2110,6 +2158,13 @@ class ApiClient {
         }
         throw ApiException('Server တုံ့ပြန်ချက် ပုံစံမမှန်ပါ။');
       }
+    }
+    if (response.statusCode == 401 &&
+        auth &&
+        !retried &&
+        !path.startsWith('/auth/') &&
+        await _refreshSession()) {
+      return _request(method, path, body: body, auth: auth, retried: true);
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw _apiError(decoded, response.statusCode);

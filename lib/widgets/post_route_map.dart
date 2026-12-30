@@ -37,6 +37,7 @@ class PostRouteMap extends StatelessWidget {
     this.onTap,
     this.moments = const [],
     this.onMomentTap,
+    this.satellite = false,
   });
 
   final List<PostPathPoint> path;
@@ -53,6 +54,9 @@ class PostRouteMap extends StatelessWidget {
   /// is dropped (post detail). On cards [onTap] stays and a pin tap
   /// opens the detail, where pins are tappable.
   final ValueChanged<int>? onMomentTap;
+
+  /// Satellite basemap (Create Video preview card); street otherwise.
+  final bool satellite;
 
   /// When set (post cards), the whole map is one tap target with a
   /// ripple that opens the post detail. The map itself is
@@ -132,7 +136,7 @@ class PostRouteMap extends StatelessWidget {
                   ),
                 ),
           children: [
-            MapBasemap.layer(satellite: false),
+            MapBasemap.layer(satellite: satellite),
             if (!pinOnly)
               PolylineLayer(
                 polylines: [

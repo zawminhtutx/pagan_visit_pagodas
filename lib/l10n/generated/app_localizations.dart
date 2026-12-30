@@ -2968,4 +2968,16 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
 
   String get videoJobNoWatermark;
 
+  String get videoJobHeading;
+
+  String get videoJobAttachedTitle;
+
+  String get videoJobSave;
+
+  String get videoJobSaveFirst;
+
+  String get videoJobSavedToGallery;
+
+  String get videoJobSavePreview;
+
 }

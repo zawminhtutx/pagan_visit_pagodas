@@ -311,6 +311,7 @@ class TravelPost {
     this.originalVisibility,
     this.tripStartedAt,
     this.tripEndedAt,
+    this.blogVideoUrl = '',
   });
 
   factory TravelPost.fromJson(Map<String, dynamic> json) => TravelPost(
@@ -381,7 +382,50 @@ class TravelPost {
     tripEndedAt: DateTime.tryParse(
       json['tripEndedAt']?.toString() ?? '',
     )?.toLocal(),
+    blogVideoUrl: blogVideoUrlFrom(json),
   );
+
+  /// Ready rendered trip-blog video attached to this post, when the
+  /// backend carries it on the post/trip payload (flat
+  /// `blogVideoUrl`/`videoUrl`, or nested under `blogVideo`,
+  /// `videoJob`, `latestVideoJob` or `trip`). Empty when the backend
+  /// only exposes owner-only video jobs and sends no attached URL —
+  /// viewers then simply see no attached video (see PostDetailPage,
+  /// which also tries the video-jobs list and hides it on refusal).
+  static String blogVideoUrlFrom(Map<String, dynamic> json) {
+    String pick(Object? raw) => raw?.toString().trim() ?? '';
+    for (final key in const [
+      'blogVideoUrl',
+      'tripVideoUrl',
+      'renderedVideoUrl',
+      'videoUrl',
+    ]) {
+      final value = pick(json[key]);
+      if (value.isNotEmpty) return value;
+    }
+    for (final key in const [
+      'blogVideo',
+      'videoJob',
+      'latestVideoJob',
+      'tripVideo',
+      'trip',
+    ]) {
+      final nested = json[key];
+      if (nested is Map) {
+        final value = blogVideoUrlFrom(Map<String, dynamic>.from(nested));
+        if (value.isNotEmpty) return value;
+        final url = pick(nested['url']);
+        // A nested job object: only trust its bare `url` when it
+        // looks like a ready render, not some other link.
+        if (url.isNotEmpty &&
+            (nested['status']?.toString() == 'ready' ||
+                url.toLowerCase().contains('.mp4'))) {
+          return url;
+        }
+      }
+    }
+    return '';
+  }
 
   /// Server reaction emoji; empty string means none, so a liked post
   /// with no emoji is a plain 👍 like (tapping 👍 then unlikes).
@@ -481,6 +525,7 @@ class TravelPost {
           : 'trip',
       tripStartedAt: _tripTimeFrom(json, const ['startedAt', 'startAt']),
       tripEndedAt: _tripTimeFrom(json, const ['endedAt', 'finishedAt', 'endAt']),
+      blogVideoUrl: blogVideoUrlFrom(json),
     );
   }
 
@@ -788,6 +833,9 @@ class TravelPost {
   final DateTime? tripStartedAt;
   final DateTime? tripEndedAt;
 
+  /// Attached ready blog-video MP4 URL (see [blogVideoUrlFrom]).
+  final String blogVideoUrl;
+
   bool get isPlaceReview => feedType == 'place_review';
   bool get isReshare => feedType == 'trip_reshare' || reshareId.isNotEmpty;
 
@@ -907,6 +955,7 @@ class TravelPost {
     'originalVisibility': originalVisibility?.name,
     'tripStartedAt': tripStartedAt?.toUtc().toIso8601String(),
     'tripEndedAt': tripEndedAt?.toUtc().toIso8601String(),
+    'blogVideoUrl': blogVideoUrl,
   };
 
   bool ownedBy(String userId, {String name = ''}) {
@@ -946,6 +995,7 @@ class TravelPost {
     int? shareCount,
     bool? sharedByMe,
     bool? savedByMe,
+    String? blogVideoUrl,
   }) => TravelPost(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -994,6 +1044,7 @@ class TravelPost {
     originalVisibility: originalVisibility,
     tripStartedAt: tripStartedAt,
     tripEndedAt: tripEndedAt,
+    blogVideoUrl: blogVideoUrl ?? this.blogVideoUrl,
   );
 
   static String _modeFromApi(String? raw) =>

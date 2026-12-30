@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/models/pagoda.dart';
 import 'package:bagan_pilgrimage/models/place_kind.dart';
+import 'package:bagan_pilgrimage/models/place_photo.dart';
 
 /// Recommended places served by the backend
 /// (`/recommended-places/*`, login required for every endpoint): Myanmar
@@ -47,30 +48,13 @@ String _asCountryId(Object? value) {
   return id.isEmpty ? 'myanmar' : id;
 }
 
-/// Photo URLs of a place row, from whichever spelling the backend
-/// uses: `photoUrls` / `images` list, or `photoUrl` / `imageUrl`.
-List<String> _photoUrlsOf(Map<String, dynamic> json) {
-  final urls = <String>[];
-  for (final key in const ['photoUrls', 'images']) {
-    final raw = json[key];
-    if (raw is List) {
-      for (final item in raw) {
-        final url = _asString(item);
-        if (url.isNotEmpty && !urls.contains(url)) urls.add(url);
-      }
-    }
-  }
-  for (final key in const ['photoUrl', 'imageUrl']) {
-    final url = _asString(json[key]);
-    if (url.isNotEmpty && !urls.contains(url)) urls.insert(0, url);
-  }
-  return urls;
-}
-
-String _photoUrlOf(Map<String, dynamic> json) {
-  final urls = _photoUrlsOf(json);
-  return urls.isEmpty ? '' : urls.first;
-}
+/// Photos of a place row, from whichever spelling the backend
+/// uses: the `photos` array of `{url, attribution, ...}` objects
+/// (Wikimedia, multiple per place), the older `photoUrls` /
+/// `images` string lists, or the single-photo `photoUrl` /
+/// `imageUrl` compat field. See [PlacePhoto.listFromJson].
+List<PlacePhoto> _photosOf(Map<String, dynamic> json) =>
+    PlacePhoto.listFromJson(json);
 
 /// Localized country name for a recommended `countryId`
 /// (`myanmar` / `thailand` / `czechia`); unknown ids show as-is.
@@ -244,30 +228,34 @@ class RecommendedPlace {
     this.countryId = 'myanmar',
     this.photoUrl = '',
     this.photoUrls = const [],
+    this.photos = const [],
   });
 
-  factory RecommendedPlace.fromJson(Map<String, dynamic> json) =>
-      RecommendedPlace(
-        id: _asString(json['id']),
-        cityId: _asString(json['cityId']),
-        mmName: _asString(json['mmName']),
-        engName: _asString(json['engName']),
-        latitude: _asDouble(json['latitude']),
-        longitude: _asDouble(json['longitude']),
-        whyVisit: _asString(json['whyVisit']),
-        beautyDescription: _asString(json['beautyDescription']),
-        description: _asString(json['description']),
-        whyVisitEn: _asString(json['whyVisitEn']),
-        beautyDescriptionEn: _asString(json['beautyDescriptionEn']),
-        descriptionEn: _asString(json['descriptionEn']),
-        kind: _asString(json['kind']),
-        recommended: _asBool(json['recommended'], fallback: true),
-        source: _asString(json['source']),
-        catalogCityId: _asString(json['catalogCityId']),
-        countryId: _asCountryId(json['countryId']),
-        photoUrl: _photoUrlOf(json),
-        photoUrls: _photoUrlsOf(json),
-      );
+  factory RecommendedPlace.fromJson(Map<String, dynamic> json) {
+    final photos = _photosOf(json);
+    return RecommendedPlace(
+      id: _asString(json['id']),
+      cityId: _asString(json['cityId']),
+      mmName: _asString(json['mmName']),
+      engName: _asString(json['engName']),
+      latitude: _asDouble(json['latitude']),
+      longitude: _asDouble(json['longitude']),
+      whyVisit: _asString(json['whyVisit']),
+      beautyDescription: _asString(json['beautyDescription']),
+      description: _asString(json['description']),
+      whyVisitEn: _asString(json['whyVisitEn']),
+      beautyDescriptionEn: _asString(json['beautyDescriptionEn']),
+      descriptionEn: _asString(json['descriptionEn']),
+      kind: _asString(json['kind']),
+      recommended: _asBool(json['recommended'], fallback: true),
+      source: _asString(json['source']),
+      catalogCityId: _asString(json['catalogCityId']),
+      countryId: _asCountryId(json['countryId']),
+      photoUrl: photos.isEmpty ? '' : photos.first.url,
+      photoUrls: [for (final photo in photos) photo.url],
+      photos: photos,
+    );
+  }
 
   /// Parse a bare list or a `{source, places: [...]}` envelope, skipping junk rows
   /// and rows without an id or any name.
@@ -332,8 +320,26 @@ class RecommendedPlace {
   /// `photoUrls` / `images` entry, whichever the backend sends.
   final String photoUrl;
 
-  /// All photos for the place (`photoUrls` / `images`), cover first.
+  /// All photo URLs for the place, cover first. Kept for existing
+  /// callers; [galleryPhotos] is the credited list the UI shows.
   final List<String> photoUrls;
+
+  /// Credited photos (`photos` array), cover first. Empty on rows
+  /// built in code with only [photoUrl] (bundled pilgrimage data) —
+  /// use [galleryPhotos], which derives those too.
+  final List<PlacePhoto> photos;
+
+  /// Photos for the drawer gallery / full-screen viewer: [photos]
+  /// when present, otherwise derived from [photoUrls] / [photoUrl]
+  /// so bundled and old-cache rows still show their cover photo
+  /// (Wikimedia Commons credit is derived from the URL).
+  List<PlacePhoto> get galleryPhotos {
+    if (photos.isNotEmpty) return photos;
+    final urls = photoUrls.isNotEmpty
+        ? photoUrls
+        : (photoUrl.isEmpty ? const <String>[] : [photoUrl]);
+    return [for (final url in urls) PlacePhoto(url: url)];
+  }
 
   bool get isMyanmar => countryId == 'myanmar';
 
@@ -401,13 +407,16 @@ class RecommendedPlace {
     'countryId': countryId,
     'photoUrl': photoUrl,
     'photoUrls': photoUrls,
+    // Credited photos ride along so the offline cache (which stores
+    // this JSON) never strips the gallery or its attribution.
+    'photos': [for (final photo in galleryPhotos) photo.toJson()],
   };
 
   /// This place, keeping [other]'s photo when this copy has none —
   /// a detail refresh from a backend without photoUrls yet must not
   /// blank the bundled/cached photo already on screen.
   RecommendedPlace withPhotoFallback(RecommendedPlace other) =>
-      photoUrl.isNotEmpty || other.photoUrl.isEmpty
+      galleryPhotos.isNotEmpty || other.galleryPhotos.isEmpty
       ? this
       : RecommendedPlace(
           id: id,
@@ -429,6 +438,7 @@ class RecommendedPlace {
           countryId: countryId,
           photoUrl: other.photoUrl,
           photoUrls: other.photoUrls,
+          photos: other.photos,
         );
 
   /// Bridge to the existing place UI (navigation destination, location
@@ -447,9 +457,8 @@ class RecommendedPlace {
         descriptionText(isMy: isMy),
     ].join('\n\n'),
     kind: PlaceKind.fromId(kind),
-    images: photoUrls.isNotEmpty
-        ? photoUrls
-        : (photoUrl.isEmpty ? const [] : [photoUrl]),
+    images: [for (final photo in galleryPhotos) photo.url],
+    photos: galleryPhotos,
     // Journey marks are keyed by catalog city id (`yangon`), while this
     // dataset may only carry `city-yangon`; normalize so want-to-go /
     // visited marks land in the same journey the Explore tabs read.

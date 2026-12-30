@@ -710,5 +710,14 @@
   "placeStatusPending": "Pending approval",
   "placeStatusApproved": "Approved",
   "placeStatusRejected": "Rejected",
-  "placeAdminNote": "Admin note"
+  "placeAdminNote": "Admin note",
+  "placePhotos": "Photos",
+  "noPlacePhotos": "No photos yet",
+  "viewDetails": "Details",
+  "directionsAction": "Directions",
+  "satelliteMap": "Satellite map",
+  "streetMap": "Street map",
+  "compassNorth": "Compass — tap for north",
+  "addToTrip": "Add to trip",
+  "removeFromTrip": "Remove from trip"
 }

@@ -1768,4 +1768,23 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get placeAdminNote => 'Admin မှတ်ချက်';
+  @override
+  String get placePhotos => "ဓာတ်ပုံများ";
+  @override
+  String get noPlacePhotos => "ဓာတ်ပုံ မရှိသေးပါ";
+  @override
+  String get viewDetails => "အသေးစိတ်";
+  @override
+  String get directionsAction => "လမ်းညွှန်";
+  @override
+  String get satelliteMap => "ဂြိုဟ်တုမြေပုံ";
+  @override
+  String get streetMap => "လမ်းမြေပုံ";
+  @override
+  String get compassNorth => "သံလိုက်အိမ်မြှောင် — မြောက်အရပ်သို့ ပြန်ရန် နှိပ်ပါ";
+  @override
+  String get addToTrip => "ခရီးစဉ်ထဲ ထည့်မည်";
+  @override
+  String get removeFromTrip => "ခရီးစဉ်မှ ဖယ်မည်";
+
 }

@@ -10,6 +10,7 @@ import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_tracking_page.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
+import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 
 /// Start Trip live (ready) map: tapping the floating '+' button on
 /// the Trips screen opens this screen first — a live map centred on
@@ -38,6 +39,8 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
   LatLng? _current = TripSession.here;
   bool _locating = true;
   bool _starting = false;
+  bool _satellite = false;
+  double _rotation = 0;
 
   @override
   void initState() {
@@ -134,10 +137,16 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
             options: MapOptions(
               initialCenter: center,
               initialZoom: _current == null ? 12 : 15,
-              maxZoom: MapBasemap.maxZoomFor(false),
+              maxZoom: MapBasemap.maxZoomFor(_satellite),
+              onMapEvent: (event) {
+                final next = event.camera.rotation;
+                if ((next - _rotation).abs() > 0.2) {
+                  setState(() => _rotation = next);
+                }
+              },
             ),
             children: [
-              MapBasemap.layer(satellite: false),
+              MapBasemap.layer(satellite: _satellite),
               if (_current != null)
                 MarkerLayer(
                   markers: [
@@ -188,14 +197,27 @@ class _StartTripMapPageState extends State<StartTripMapPage> {
           Positioned(
             right: 16,
             bottom: 104,
-            child: FloatingActionButton.small(
-              heroTag: 'start-trip-my-location',
-              tooltip: l10n.locating,
-              backgroundColor: Brand.cream,
-              foregroundColor: Brand.terracotta,
-              onPressed: _locating ? null : () => unawaited(_locate()),
-              child: const Icon(Icons.my_location_rounded),
+            child: MapControlsColumn(
+              satellite: _satellite,
+              heroPrefix: 'start-trip',
+              rotation: _rotation,
+              locating: _locating,
+              onSatelliteToggle: () {
+                final next = !_satellite;
+                setState(() => _satellite = next);
+                MapBasemap.clampZoom(_mapController, satellite: next);
+              },
+              onCompass: () {
+                _mapController.rotate(0);
+                setState(() => _rotation = 0);
+              },
+              onMyLocation: () => unawaited(_locate()),
             ),
+          ),
+          Positioned(
+            left: 16,
+            bottom: 104,
+            child: MapAttribution(satellite: _satellite),
           ),
           // Map + Start only — no settings dialog/sheet, and no
           // helper/suggestion text under the Start button.

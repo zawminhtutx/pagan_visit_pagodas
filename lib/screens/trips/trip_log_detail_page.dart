@@ -14,6 +14,7 @@ import 'package:bagan_pilgrimage/screens/video/create_video_page.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
+import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 import 'package:bagan_pilgrimage/widgets/premium_upsell_sheet.dart';
 import 'package:bagan_pilgrimage/widgets/trip_share_card.dart';
 import 'package:bagan_pilgrimage/widgets/trip_video_job_card.dart';
@@ -48,6 +49,24 @@ class TripLogDetailPage extends StatefulWidget {
 
 class _TripLogDetailPageState extends State<TripLogDetailPage> {
   late TripLog _log = widget.log;
+  final _mapController = MapController();
+  bool _satellite = false;
+  double _rotation = 0;
+  bool _locating = false;
+
+  Future<void> _goToMyLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      final current = await const LocationService().current();
+      if (!mounted) return;
+      _mapController.move(current, 15);
+    } catch (_) {
+      // GPS denied/off: stay on the trip route.
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
   RangeValues? _trim;
   JourneyStore? _resolvedStore;
 
@@ -436,19 +455,31 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
           if (mapPoints.isNotEmpty)
             SizedBox(
               height: 260,
-              child: FlutterMap(
-                options: MapOptions(
-                  initialCameraFit: CameraFit.coordinates(
-                    coordinates: mapPoints,
-                    padding: const EdgeInsets.all(32),
-                    maxZoom: 16,
-                  ),
-                  interactionOptions: const InteractionOptions(
-                    flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
-                  ),
-                ),
+              child: Stack(
                 children: [
-                  MapBasemap.layer(satellite: false),
+                  FlutterMap(
+                    mapController: _mapController,
+                    options: MapOptions(
+                      initialCameraFit: CameraFit.coordinates(
+                        coordinates: mapPoints,
+                        padding: const EdgeInsets.all(32),
+                        maxZoom: 16,
+                      ),
+                      maxZoom: MapBasemap.maxZoomFor(_satellite),
+                      interactionOptions: const InteractionOptions(
+                        flags: InteractiveFlag.pinchZoom |
+                            InteractiveFlag.drag |
+                            InteractiveFlag.rotate,
+                      ),
+                      onMapEvent: (event) {
+                        final next = event.camera.rotation;
+                        if ((next - _rotation).abs() > 0.2) {
+                          setState(() => _rotation = next);
+                        }
+                      },
+                    ),
+                    children: [
+                      MapBasemap.layer(satellite: _satellite),
                   if (visible.length > 1)
                     PolylineLayer(
                       polylines: [
@@ -519,6 +550,36 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
                           child: const _RouteDot(color: Brand.terracotta),
                         ),
                     ],
+                      ),
+                    ],
+                  ),
+                  Positioned(
+                    right: 12,
+                    top: 12,
+                    child: MapControlsColumn(
+                      satellite: _satellite,
+                      heroPrefix: 'trip-detail',
+                      rotation: _rotation,
+                      locating: _locating,
+                      onSatelliteToggle: () {
+                        final next = !_satellite;
+                        setState(() => _satellite = next);
+                        MapBasemap.clampZoom(
+                          _mapController,
+                          satellite: next,
+                        );
+                      },
+                      onCompass: () {
+                        _mapController.rotate(0);
+                        setState(() => _rotation = 0);
+                      },
+                      onMyLocation: _goToMyLocation,
+                    ),
+                  ),
+                  Positioned(
+                    right: 8,
+                    bottom: 8,
+                    child: MapAttribution(satellite: _satellite),
                   ),
                 ],
               ),

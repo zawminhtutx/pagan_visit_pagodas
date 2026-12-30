@@ -10,12 +10,14 @@ import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
+import 'package:bagan_pilgrimage/screens/routes/navigation_route_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/route_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_tracking_page.dart';
 import 'package:bagan_pilgrimage/widgets/business_places.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 import 'package:bagan_pilgrimage/widgets/map/pagoda_map_pin.dart';
+import 'package:bagan_pilgrimage/widgets/place_gallery_sheet.dart';
 
 class MapPage extends StatefulWidget {
   const MapPage({
@@ -209,6 +211,36 @@ class _MapPageState extends State<MapPage> {
         SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
       );
     }
+  }
+
+  /// Tapping a place pin opens the Google-Maps-style drawer:
+  /// photo gallery (tap a photo for full-screen), name, kind and
+  /// Directions / Details. Recommended pins carry their credited
+  /// Wikimedia photos through [Pagoda.galleryPhotos].
+  Future<void> _showPlaceDrawer(Pagoda place) async {
+    final action = await showPlaceGallerySheet(
+      context,
+      title: _isMy
+          ? (place.mmName.isNotEmpty ? place.mmName : place.engName)
+          : (place.engName.isNotEmpty ? place.engName : place.mmName),
+      subtitle: [
+        place.kind.label,
+        if (_isMy && place.engName.isNotEmpty) place.engName,
+        if (!_isMy && place.mmName.isNotEmpty) place.mmName,
+      ].join('  •  '),
+      snippet: place.description ?? '',
+      photos: place.galleryPhotos,
+      primaryLabel: place.hasLocation ? context.l10n.directionsAction : null,
+      secondaryLabel: context.l10n.viewDetails,
+    );
+    if (!mounted || action == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => action == PlaceGalleryAction.primary
+            ? NavigationRoutePage(destination: place)
+            : PlaceDetailPage(place: place),
+      ),
+    );
   }
 
   void _resetNorth() {
@@ -542,11 +574,7 @@ class _MapPageState extends State<MapPage> {
                         name: place.mmName,
                         icon: place.kind.icon,
                         color: place.kind.color,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => PlaceDetailPage(place: place),
-                          ),
-                        ),
+                        onTap: () => _showPlaceDrawer(place),
                       ),
                     ),
                   // Sponsored business pins (gold, labelled) above

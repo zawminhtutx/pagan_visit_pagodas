@@ -7,12 +7,17 @@ class PagodaMapPin extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.onTap,
+    this.onLongPress,
     this.order,
   });
   final String name;
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
+
+  /// Optional long-press (e.g. open the photo drawer where tap
+  /// already means select, as in the custom-trip map picker).
+  final VoidCallback? onLongPress;
 
   /// Priority/order number on a planned route (1 = go first).
   /// Shown as a badge so the traveller can see the suggested
@@ -23,6 +28,7 @@ class PagodaMapPin extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.94),

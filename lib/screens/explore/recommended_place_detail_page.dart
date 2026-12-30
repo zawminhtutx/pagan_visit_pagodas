@@ -6,8 +6,11 @@ import 'package:bagan_pilgrimage/models/recommended_place.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/navigation_route_page.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/location_service.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
+import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
+import 'package:bagan_pilgrimage/widgets/place_gallery_sheet.dart';
 
 /// "Recommended" badge shown on recommended cards and the detail header.
 /// Command/badge labels stay English in both locales.
@@ -67,6 +70,24 @@ class RecommendedPlaceDetailPage extends StatefulWidget {
 class _RecommendedPlaceDetailPageState
     extends State<RecommendedPlaceDetailPage> {
   late RecommendedPlace _place = widget.place;
+  final _mapController = MapController();
+  bool _satellite = false;
+  double _rotation = 0;
+  bool _locating = false;
+
+  Future<void> _goToMyLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      final current = await const LocationService().current();
+      if (!mounted) return;
+      _mapController.move(current, 15);
+    } catch (_) {
+      // GPS denied/off: stay on the place pin.
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
 
   @override
   void initState() {
@@ -158,17 +179,12 @@ class _RecommendedPlaceDetailPageState
               ],
             ),
           ),
-          if (place.photoUrl.isNotEmpty) ...[
+          if (place.galleryPhotos.isNotEmpty) ...[
             const SizedBox(height: 16),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Image.network(
-                place.photoUrl,
-                height: 220,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
+            PlacePhotoGallery(
+              photos: place.galleryPhotos,
+              title: place.displayName(isMy: _isMy),
+              height: 220,
             ),
           ],
           const SizedBox(height: 16),
@@ -184,12 +200,20 @@ class _RecommendedPlaceDetailPageState
                 child: Stack(
                   children: [
                     FlutterMap(
+                      mapController: _mapController,
                       options: MapOptions(
                         initialCenter: place.point!,
                         initialZoom: 13,
+                        maxZoom: MapBasemap.maxZoomFor(_satellite),
+                        onMapEvent: (event) {
+                          final next = event.camera.rotation;
+                          if ((next - _rotation).abs() > 0.2) {
+                            setState(() => _rotation = next);
+                          }
+                        },
                       ),
                       children: [
-                        MapBasemap.layer(satellite: false),
+                        MapBasemap.layer(satellite: _satellite),
                         MarkerLayer(
                           markers: [
                             Marker(
@@ -206,10 +230,33 @@ class _RecommendedPlaceDetailPageState
                         ),
                       ],
                     ),
-                    const Positioned(
+                    Positioned(
+                      right: 10,
+                      top: 10,
+                      child: MapControlsColumn(
+                        satellite: _satellite,
+                        heroPrefix: 'recommended-detail',
+                        rotation: _rotation,
+                        locating: _locating,
+                        onSatelliteToggle: () {
+                          final next = !_satellite;
+                          setState(() => _satellite = next);
+                          MapBasemap.clampZoom(
+                            _mapController,
+                            satellite: next,
+                          );
+                        },
+                        onCompass: () {
+                          _mapController.rotate(0);
+                          setState(() => _rotation = 0);
+                        },
+                        onMyLocation: _goToMyLocation,
+                      ),
+                    ),
+                    Positioned(
                       right: 6,
                       bottom: 6,
-                      child: MapAttribution(satellite: false),
+                      child: MapAttribution(satellite: _satellite),
                     ),
                   ],
                 ),
@@ -258,7 +305,7 @@ class _RecommendedPlaceDetailPageState
                 ),
               ),
               icon: const Icon(Icons.directions_outlined),
-              label: const Text('Directions'),
+              label: Text(context.l10n.directionsAction),
             ),
           ],
           if (place.whyVisitText(isMy: _isMy).isNotEmpty)

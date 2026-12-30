@@ -29,6 +29,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
   bool _locating = false;
   LatLng? _current;
   double _rotation = 0;
+  bool _satellite = false;
 
   @override
   void initState() {
@@ -226,6 +227,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
                   options: MapOptions(
                     initialCenter: center,
                     initialZoom: 15,
+                    maxZoom: MapBasemap.maxZoomFor(_satellite),
                     onMapReady: () {
                       _mapReady = true;
                       _moveToCurrent();
@@ -238,7 +240,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
                     },
                   ),
                   children: [
-                    MapBasemap.layer(satellite: false),
+                    MapBasemap.layer(satellite: _satellite),
                     MarkerLayer(
                       markers: [
                         // Own position, named — skipped when own live
@@ -290,10 +292,28 @@ class _LiveMapPageState extends State<LiveMapPage> {
                   ],
                 ),
                 Positioned(
+                  left: 8,
+                  bottom: 8,
+                  child: MapAttribution(satellite: _satellite),
+                ),
+                Positioned(
                   right: 12,
                   bottom: 16,
                   child: Column(
                     children: [
+                      SatelliteToggleButton(
+                        satellite: _satellite,
+                        heroTag: 'live-map-satellite',
+                        onPressed: () {
+                          final next = !_satellite;
+                          setState(() => _satellite = next);
+                          MapBasemap.clampZoom(
+                            _mapController,
+                            satellite: next,
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 12),
                       CompassButton(
                         rotation: _rotation,
                         onPressed: _resetNorth,

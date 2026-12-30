@@ -5,8 +5,10 @@ import 'package:latlong2/latlong.dart';
 import 'package:bagan_pilgrimage/models/personal_transit.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
 import 'package:bagan_pilgrimage/services/local_db.dart';
+import 'package:bagan_pilgrimage/services/location_service.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
+import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 
 /// The user's own transit lines for one city, stored in the
 /// per-account local database and usable offline. When online the
@@ -514,7 +516,7 @@ class _PersonalTransitPageState extends State<PersonalTransitPage> {
   }
 }
 
-class _TransitLineDetailPage extends StatelessWidget {
+class _TransitLineDetailPage extends StatefulWidget {
   const _TransitLineDetailPage({
     required this.name,
     required this.stops,
@@ -532,19 +534,58 @@ class _TransitLineDetailPage extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
+  State<_TransitLineDetailPage> createState() =>
+      _TransitLineDetailPageState();
+}
+
+class _TransitLineDetailPageState extends State<_TransitLineDetailPage> {
+  final _mapController = MapController();
+  bool _satellite = false;
+  double _rotation = 0;
+  bool _locating = false;
+
+  Future<void> _goToMyLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      final current = await const LocationService().current();
+      if (!mounted) return;
+      _mapController.move(current, 15);
+    } catch (_) {
+      // GPS denied/off: stay on the line.
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final mapCenter = stops.isEmpty ? center : stops.first.point;
+    final stops = widget.stops;
+    final mapCenter = stops.isEmpty ? widget.center : stops.first.point;
     final points = [for (final stop in stops) stop.point];
     return Scaffold(
-      appBar: AppBar(title: Text(name)),
+      appBar: AppBar(title: Text(widget.name)),
       body: Column(
         children: [
           SizedBox(
             height: 320,
-            child: FlutterMap(
-              options: MapOptions(initialCenter: mapCenter, initialZoom: 12),
+            child: Stack(
               children: [
-                MapBasemap.layer(satellite: false),
+                FlutterMap(
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: mapCenter,
+                    initialZoom: 12,
+                    maxZoom: MapBasemap.maxZoomFor(_satellite),
+                    onMapEvent: (event) {
+                      final next = event.camera.rotation;
+                      if ((next - _rotation).abs() > 0.2) {
+                        setState(() => _rotation = next);
+                      }
+                    },
+                  ),
+                  children: [
+                    MapBasemap.layer(satellite: _satellite),
                 if (points.length > 1)
                   PolylineLayer(
                     polylines: [
@@ -555,19 +596,46 @@ class _TransitLineDetailPage extends StatelessWidget {
                       ),
                     ],
                   ),
-                MarkerLayer(
-                  markers: [
-                    for (final stop in stops)
-                      Marker(
-                        point: stop.point,
-                        width: 28,
-                        height: 28,
-                        child: const Icon(
-                          Icons.location_on,
-                          color: Brand.terracotta,
-                        ),
-                      ),
+                    MarkerLayer(
+                      markers: [
+                        for (final stop in stops)
+                          Marker(
+                            point: stop.point,
+                            width: 28,
+                            height: 28,
+                            child: const Icon(
+                              Icons.location_on,
+                              color: Brand.terracotta,
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
+                ),
+                Positioned(
+                  right: 12,
+                  top: 12,
+                  child: MapControlsColumn(
+                    satellite: _satellite,
+                    heroPrefix: 'personal-transit',
+                    rotation: _rotation,
+                    locating: _locating,
+                    onSatelliteToggle: () {
+                      final next = !_satellite;
+                      setState(() => _satellite = next);
+                      MapBasemap.clampZoom(_mapController, satellite: next);
+                    },
+                    onCompass: () {
+                      _mapController.rotate(0);
+                      setState(() => _rotation = 0);
+                    },
+                    onMyLocation: _goToMyLocation,
+                  ),
+                ),
+                Positioned(
+                  right: 8,
+                  bottom: 8,
+                  child: MapAttribution(satellite: _satellite),
                 ),
               ],
             ),
@@ -592,12 +660,12 @@ class _TransitLineDetailPage extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                Expanded(child: Text(footer)),
-                if (actionLabel != null && onAction != null)
+                Expanded(child: Text(widget.footer)),
+                if (widget.actionLabel != null && widget.onAction != null)
                   FilledButton.icon(
-                    onPressed: onAction,
+                    onPressed: widget.onAction,
                     icon: const Icon(Icons.share),
-                    label: Text(actionLabel!),
+                    label: Text(widget.actionLabel!),
                   ),
               ],
             ),

@@ -12,7 +12,10 @@ import 'package:bagan_pilgrimage/models/trip_city.dart';
 /// duplicates. Until then — old backend, offline, no cache — Explore,
 /// Map pins and the custom-trip picker still show the pilgrimage
 /// cities/places. Photos are Wikimedia Commons files served through
-/// Special:FilePath thumbnails.
+/// Special:FilePath thumbnails. Bundled rows carry one cover photo
+/// each; the drawer gallery derives it (with Wikimedia Commons
+/// credit) and the backend `photos` array replaces it with the
+/// full credited gallery once the dataset is downloaded.
 
 final bundledPilgrimageCities = <RecommendedCity>[
   RecommendedCity(id: 'city-lumbini', mmName: 'လုမ္ဗိနီ', engName: 'Lumbini', regionMmName: 'လုမ္ဗိနီပြည်နယ်', regionEngName: 'Lumbini Province', latitude: 27.4696, longitude: 83.2756, placeCount: 3, source: 'bundled-pilgrimage', catalogCityId: 'lumbini', countryId: 'nepal'),

@@ -24,13 +24,13 @@ void main() {
       'id': 7,
       'category': 'error',
       'message': 'Map does not load',
-      'status': 'in_progress',
+      'status': 'read',
       'createdAt': '2026-12-28T10:00:00Z',
-      'adminReply': 'Looking into it',
+      'adminNote': 'Looking into it',
     });
     expect(item.id, '7');
     expect(item.category, FeedbackCategory.error);
-    expect(item.status, 'IN_PROGRESS');
+    expect(item.status, 'READ');
     expect(item.createdAt, isNotNull);
     expect(item.reply, 'Looking into it');
 

@@ -135,14 +135,15 @@ class _FeedbackPageState extends State<FeedbackPage> {
   };
 
   String _statusLabel(String status) => switch (status) {
-    'IN_PROGRESS' || 'REVIEWING' => context.l10n.feedbackStatusInProgress,
+    'IN_PROGRESS' || 'REVIEWING' || 'READ' =>
+        context.l10n.feedbackStatusInProgress,
     'DONE' || 'RESOLVED' || 'CLOSED' => context.l10n.feedbackStatusDone,
     'REJECTED' => context.l10n.feedbackStatusRejected,
     _ => context.l10n.feedbackStatusNew,
   };
 
   Color _statusColor(String status) => switch (status) {
-    'IN_PROGRESS' || 'REVIEWING' => const Color(0xFFB7791F),
+    'IN_PROGRESS' || 'REVIEWING' || 'READ' => const Color(0xFFB7791F),
     'DONE' || 'RESOLVED' || 'CLOSED' => const Color(0xFF2E7D32),
     'REJECTED' => const Color(0xFF9E9E9E),
     _ => Brand.terracotta,

@@ -22,7 +22,12 @@ class _CitySelectPageState extends State<CitySelectPage> {
 
   // Country -> city picker (နိုင်ငံ ရွေး → မြို့ ရွေး). Myanmar is the
   // default and the fallback when the backend has no /countries yet.
-  List<TravelCountry> _countries = const [TravelCountry.myanmar];
+  // India/Nepal are always selectable (bundled pilgrimage), pinned
+  // near the top by withPilgrimageCountries even before the backend
+  // country list lands / offline.
+  List<TravelCountry> _countries = withPilgrimageCountries(const [
+    TravelCountry.myanmar,
+  ]);
   String _countryId = AppSettings.instance.selectedCountryId;
   List<TripCity> _remoteCities = const [];
   bool _loadingCountries = true;
@@ -63,7 +68,7 @@ class _CitySelectPageState extends State<CitySelectPage> {
       if (!mounted) return;
       if (countries.isEmpty) throw StateError('No countries');
       setState(() {
-        _countries = countries;
+        _countries = withPilgrimageCountries(countries);
         _loadingCountries = false;
         if (!countries.any((country) => country.id == _countryId)) {
           _countryId = countries
@@ -80,7 +85,7 @@ class _CitySelectPageState extends State<CitySelectPage> {
       // keep a previously selected country selectable from cached cities.
       if (!mounted) return;
       setState(() {
-        _countries = [
+        _countries = withPilgrimageCountries([
           TravelCountry.myanmar,
           if (_countryId != TravelCountry.defaultCountryId)
             TravelCountry(
@@ -88,7 +93,7 @@ class _CitySelectPageState extends State<CitySelectPage> {
               mmName: _countryId,
               engName: _countryId,
             ),
-        ];
+        ]);
         _loadingCountries = false;
       });
     }
@@ -259,6 +264,15 @@ class _CitySelectPageState extends State<CitySelectPage> {
             !localIds.contains(city.id) &&
             city.matches(_query.text))
           city,
+      // Bundled India/Nepal pilgrimage cities: this picker is fed by
+      // the local registry + server cities only, so Bodh Gaya /
+      // Lumbini / ... never appeared here before the backend
+      // catalog carried them. Deduped against both lists above.
+      for (final city in bundledPilgrimageTripCities(_countryId))
+        if (!localIds.contains(city.id) &&
+            !_remoteCities.any((remote) => remote.id == city.id) &&
+            city.matches(_query.text))
+          city,
     ];
     if (_origin != null) {
       cities.sort(
@@ -355,9 +369,11 @@ class _CitySelectPageState extends State<CitySelectPage> {
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, index) {
                 final city = cities[index];
-                final isRemote = _remoteCities.any(
-                  (remote) => remote.id == city.id,
-                );
+                final isRemote =
+                    _remoteCities.any((remote) => remote.id == city.id) ||
+                    bundledPilgrimageCities.any(
+                      (bundled) => bundled.catalogCityId == city.id,
+                    );
                 final distance = _origin == null
                     ? null
                     : LocationService.formatDistance(

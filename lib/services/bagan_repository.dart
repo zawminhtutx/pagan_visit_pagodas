@@ -154,8 +154,10 @@ class BaganRepository {
   static Future<BaganData> _loadBase() async {
     if (_base != null) return _base!;
     final cached = await RecommendedPlacesStore.load();
-    return _base = cached == null
-        ? BaganData(places: const [], routes: const [])
-        : baseFromRecommended(cached.places);
+    // No cache yet (first run / guest / offline): still seed the
+    // bundled India/Nepal pilgrimage places, so their Map pins and
+    // Explore local cards exist before the first logged-in download
+    // instead of an empty base hiding them.
+    return _base = baseFromRecommended(cached?.places ?? const []);
   }
 }

@@ -1,5 +1,6 @@
 import 'package:bagan_pilgrimage/models/country_catalog.dart';
 import 'package:bagan_pilgrimage/models/recommended_place.dart';
+import 'package:bagan_pilgrimage/models/trip_city.dart';
 
 /// Bundled India + Nepal Buddhist pilgrimage fallback.
 ///
@@ -149,10 +150,27 @@ List<RecommendedPlace> mergeBundledPilgrimagePlaces(
   return merged;
 }
 
+/// Countries pinned to the top of every country select, in this
+/// order: the countries that actually carry recommended places.
+/// The backend `/countries` list is every ISO country (~249,
+/// alphabetical), so without pinning, India sat ~100 rows down and
+/// Nepal ~160 — on the phone that read as "India/Nepal not showing"
+/// even though both rows (and the bundled dataset) were present.
+const featuredCountryIds = [
+  'myanmar',
+  'india',
+  'nepal',
+  'thailand',
+  'czechia',
+];
+
 /// Country select options with India and Nepal always present, even
-/// before/without a backend `/countries` update (or offline). Existing
-/// server rows (any id spelling: `india` / `IN` / `country-india`)
-/// are kept as-is and never duplicated.
+/// before/without a backend `/countries` update (or offline), and
+/// the featured countries ([featuredCountryIds]) pinned first so
+/// they are visible without searching/scrolling the full ISO list.
+/// Existing server rows (any id spelling: `india` / `IN` /
+/// `country-india`) are kept as-is and never duplicated; the rest
+/// keep their server order.
 List<TravelCountry> withPilgrimageCountries(List<TravelCountry> countries) {
   final merged = [...countries];
   for (final bundled in const [TravelCountry.india, TravelCountry.nepal]) {
@@ -163,5 +181,49 @@ List<TravelCountry> withPilgrimageCountries(List<TravelCountry> countries) {
     );
     if (!present) merged.add(bundled);
   }
-  return merged;
+  TravelCountry? featured(String id) {
+    for (final country in merged) {
+      if (normalizeRecommendedCountryId(country.id) == id ||
+          normalizeRecommendedCountryId(country.code) == id) {
+        return country;
+      }
+    }
+    return null;
+  }
+
+  final pinned = <TravelCountry>[];
+  for (final id in featuredCountryIds) {
+    final country = featured(id);
+    if (country != null && !pinned.contains(country)) pinned.add(country);
+  }
+  return [
+    ...pinned,
+    for (final country in merged)
+      if (!pinned.contains(country)) country,
+  ];
+}
+
+/// Bundled pilgrimage cities of [countryId] as picker cities, for
+/// selects fed by the local registry + server city list only (the
+/// Map/Places city picker): without these, picking India/Nepal
+/// there showed no Bodh Gaya/Lumbini/... until the backend catalog
+/// carried them. Empty for every other country.
+List<TripCity> bundledPilgrimageTripCities(String countryId) {
+  final country = normalizeRecommendedCountryId(countryId);
+  if (country != 'india' && country != 'nepal') return const [];
+  return [
+    for (final city in bundledPilgrimageCities)
+      if (city.countryId == country)
+        TripCity(
+          id: city.catalogCityId.isNotEmpty
+              ? city.catalogCityId
+              : city.id,
+          mmName: city.mmName,
+          engName: city.engName,
+          latitude: city.latitude ?? 0,
+          longitude: city.longitude ?? 0,
+          countryId: city.countryId,
+          available: true,
+        ),
+  ];
 }

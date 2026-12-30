@@ -46,6 +46,12 @@ class ApiException implements Exception {
   bool get isPremiumRequired =>
       isPremiumRequiredError(code: code, message: message);
 
+  /// True when the server rejected the stored session (401):
+  /// expired/revoked token, or a pre-refresh legacy token the
+  /// server no longer accepts. Callers show a login prompt
+  /// instead of the raw server "Unauthorized" text.
+  bool get isUnauthorized => statusCode == 401;
+
   /// True when the failure is simply "no internet": [message] is
   /// the localized internet-required notice, safe to show as-is
   /// for any online-only action (post, friend, like/comment,
@@ -201,6 +207,43 @@ class ApiClient {
         _refreshing = null;
       }
     }();
+  }
+
+  static const sessionExpiredMessage =
+      'Login သက်တမ်းကုန်သွားပါပြီ။ login ပြန်ဝင်ပါ။';
+
+  /// A 401 on an authenticated request that refresh could not
+  /// rescue means the stored token is dead (expired, revoked, or
+  /// a legacy token from before refresh tokens existed). Clear
+  /// it so the app stops claiming to be logged in, and surface
+  /// a Burmese login prompt instead of raw "Unauthorized" —
+  /// Saved Trips showed exactly that after the JWT-expiry
+  /// security change rejected old tokens.
+  Future<ApiException> _sessionExpiredError() async {
+    if (_settings.authToken.isNotEmpty) {
+      await _settings.clearSession();
+    }
+    return ApiException(
+      sessionExpiredMessage,
+      statusCode: 401,
+      code: 'SESSION_EXPIRED',
+    );
+  }
+
+  /// Multipart uploads cannot be replayed after a refresh (the
+  /// file body is consumed), so on 401: refresh once — success
+  /// means the next manual retry works with the new token;
+  /// failure means the session is dead and is cleared.
+  Future<void> _throwIfUnauthorized(int statusCode) async {
+    if (statusCode != 401) return;
+    if (await _refreshSession()) {
+      throw ApiException(
+        'Login သက်တမ်း အသစ်လဲပြီးပါပြီ။ နောက်တစ်ခါ ကြိုးစားပါ။',
+        statusCode: 401,
+        code: 'SESSION_REFRESHED',
+      );
+    }
+    throw await _sessionExpiredError();
   }
 
   /// Register this device's FCM token for push notifications.
@@ -1282,6 +1325,7 @@ class ApiClient {
         throw ApiException('Server တုံ့ပြန်ချက် ပုံစံမမှန်ပါ။');
       }
     }
+    await _throwIfUnauthorized(response.statusCode);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw _apiError(decoded, response.statusCode);
     }
@@ -1559,6 +1603,7 @@ class ApiClient {
         throw ApiException('Server တုံ့ပြန်ချက် ပုံစံမမှန်ပါ။');
       }
     }
+    await _throwIfUnauthorized(response.statusCode);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final message = decoded is Map ? decoded['error']?.toString() : null;
       throw ApiException(
@@ -2161,10 +2206,11 @@ class ApiClient {
     }
     if (response.statusCode == 401 &&
         auth &&
-        !retried &&
-        !path.startsWith('/auth/') &&
-        await _refreshSession()) {
-      return _request(method, path, body: body, auth: auth, retried: true);
+        !path.startsWith('/auth/')) {
+      if (!retried && await _refreshSession()) {
+        return _request(method, path, body: body, auth: auth, retried: true);
+      }
+      throw await _sessionExpiredError();
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw _apiError(decoded, response.statusCode);

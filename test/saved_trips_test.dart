@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bagan_pilgrimage/models/travel_post.dart';
+import 'package:bagan_pilgrimage/services/api_client.dart';
 
 Map<String, dynamic> tripItem({
   String visibility = 'FRIENDS',
@@ -63,5 +64,16 @@ void main() {
       'mode': 'walk',
     });
     expect(post.canSave, isFalse);
+  });
+
+  test('401 is unauthorized with a Burmese login prompt, not raw text', () {
+    final error = ApiException(
+      ApiClient.sessionExpiredMessage,
+      statusCode: 401,
+      code: 'SESSION_EXPIRED',
+    );
+    expect(error.isUnauthorized, isTrue);
+    expect(error.message, isNot(contains('Unauthorized')));
+    expect(ApiException('x', statusCode: 500).isUnauthorized, isFalse);
   });
 }

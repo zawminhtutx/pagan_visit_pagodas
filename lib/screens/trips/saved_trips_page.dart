@@ -52,7 +52,12 @@ class _SavedTripsPageState extends State<SavedTripsPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = error.toString().replaceFirst('Exception: ', '');
+        // Dead/legacy token: ApiClient already cleared the
+        // session, so the login prompt below shows instead of
+        // the raw server "Unauthorized".
+        _error = error is ApiException && error.isUnauthorized
+            ? 'သိမ်းထားသော ခရီးစဉ်များ ကြည့်ရန် login ပြန်ဝင်ပါ။'
+            : error.toString().replaceFirst('Exception: ', '');
       });
     }
   }

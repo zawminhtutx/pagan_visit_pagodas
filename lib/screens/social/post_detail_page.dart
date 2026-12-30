@@ -12,6 +12,7 @@ import 'package:bagan_pilgrimage/widgets/offline_notice.dart';
 import 'package:bagan_pilgrimage/widgets/post_media_strip.dart';
 import 'package:bagan_pilgrimage/widgets/post_route_map.dart';
 import 'package:bagan_pilgrimage/widgets/post_time.dart';
+import 'package:bagan_pilgrimage/widgets/trip_video_job_card.dart';
 
 /// Post detail (ပို့စ် အသေးစိတ်): tapping a posted post reopens its
 /// trip route record — route map, replay, attached photo gallery,
@@ -56,6 +57,19 @@ class _PostDetailPageState extends State<PostDetailPage> {
     super.initState();
     _loadRouteIfNeeded();
     _loadMoments();
+    // Pending offline create-video badge for this post's trip.
+    VideoJobService.instance.addListener(_onVideoQueue);
+    unawaited(VideoJobService.instance.loadPending());
+  }
+
+  @override
+  void dispose() {
+    VideoJobService.instance.removeListener(_onVideoQueue);
+    super.dispose();
+  }
+
+  void _onVideoQueue() {
+    if (mounted) setState(() {});
   }
 
   /// Loads the trip's moments from the server and, for the owner's
@@ -258,6 +272,17 @@ class _PostDetailPageState extends State<PostDetailPage> {
               ),
             ],
           ),
+          if (VideoJobService.instance.pendingFor(
+                serverTripId: _tripId,
+                localTripId: _post.tripLogId ?? '',
+              ) !=
+              null) ...[
+            const SizedBox(height: 10),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: PendingVideoBadge(),
+            ),
+          ],
           if (_post.title.isNotEmpty) ...[
             const SizedBox(height: 14),
             Text(

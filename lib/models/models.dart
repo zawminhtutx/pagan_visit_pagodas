@@ -11,6 +11,7 @@ export 'social.dart';
 export 'transport_mode.dart';
 export 'travel_post.dart';
 export 'trip_video.dart';
+export 'trip_video_job.dart';
 export 'travel_route.dart';
 export 'trip_city.dart';
 export 'trip_log.dart';

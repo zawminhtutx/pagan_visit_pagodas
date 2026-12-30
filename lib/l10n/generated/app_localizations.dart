@@ -2680,4 +2680,50 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   String get tripReplayTitle;
 
   String directionsToTitle(String name);
+
+  String get videoJobTitle;
+
+  String get videoJobBody;
+
+  String get videoJobStandard;
+
+  String get videoJobStandardBody;
+
+  String get videoJobPremium;
+
+  String get videoJobPremiumBody;
+
+  String get videoJobCreate;
+
+  String get videoJobQueued;
+
+  String get videoJobRendering;
+
+  String get videoJobReady;
+
+  String get videoJobFailed;
+
+  String get videoJobPending;
+
+  String get videoJobPendingBody;
+
+  String get videoJobRetry;
+
+  String get videoJobWatch;
+
+  String get videoJobShare;
+
+  String get videoJobLogin;
+
+  String get videoJobSavedPending;
+
+  String get videoJobCreateFailed;
+
+  String get videoJobPremiumRequired;
+
+  String get videoJobCancelPending;
+
+  String get videoJobWatermark;
+
+  String get videoJobNoWatermark;
 }

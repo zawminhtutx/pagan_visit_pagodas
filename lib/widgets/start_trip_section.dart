@@ -115,6 +115,38 @@ class _StartTripSectionState extends State<StartTripSection> {
     _refreshSelf();
   }
 
+  /// Start on a prepared (ready) trip card: this tap is the real
+  /// start. Begin tracking now, then open the live map already
+  /// running — before this tap there is no timer and no Finish.
+  Future<void> _startReady(LiveTripRef ready, AppUserData app) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await LiveTripTracker.instance.attach(
+        ready.log,
+        cityId: ready.cityId,
+      );
+      await LiveTripTracker.instance.begin();
+      if (!mounted) return;
+      setState(() => _busy = false);
+      final started = LiveTripTracker.instance.log;
+      await _openTracking(
+        started?.id == ready.log.id ? started! : ready.log,
+        ready.cityId,
+        app,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+      _refreshSelf();
+    }
+  }
+
   /// Starts the trip immediately, like a regular trip: tapping
   /// Start Trip goes straight to live tracking. No settings
   /// dialog/sheet and no second Start button on a ready map.
@@ -243,6 +275,63 @@ class _StartTripSectionState extends State<StartTripSection> {
 
   String _timeLabel(DateTime time) =>
       '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+
+  /// Prepared route, Start not tapped yet: show Start only.
+  /// No elapsed timer (it has not started counting), no Finish
+  /// and no Open Map — those belong to a trip already running.
+  /// The small cancel icon only discards the prepared trip.
+  Widget _readyCard(LiveTripRef ready, AppUserData app) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final log = ready.log;
+    return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      color: theme.colorScheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(child: Icon(log.mode.icon)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('စတင်ရန်', style: theme.textTheme.labelLarge),
+                      Text(log.routeName, style: theme.textTheme.titleMedium),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n.cancelTrip,
+                  onPressed: _busy ? null : () => _cancelOngoing(ready),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _busy ? null : () => _startReady(ready, app),
+                icon: _busy
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      )
+                    : const Icon(Icons.play_arrow_rounded),
+                label: const Text('Start'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _ongoingCard(LiveTripRef ongoing, AppUserData app) {
     final l10n = context.l10n;
@@ -529,6 +618,15 @@ class _StartTripSectionState extends State<StartTripSection> {
       }
       final app = snapshot.data!;
       final ongoing = app.openTripRef;
+      // openTripRef also returns a merely prepared (ready) trip so
+      // the one-trip rule holds, but a ready trip is not ongoing:
+      // Start only, no timer, no Finish.
+      final trackerLog = LiveTripTracker.instance.log;
+      if (ongoing != null &&
+          ongoing.log.isReady &&
+          !(trackerLog?.id == ongoing.log.id && trackerLog!.hasStarted)) {
+        return _readyCard(ongoing, app);
+      }
       if (ongoing != null) return _ongoingCard(ongoing, app);
       return widget.hideStartCard
           ? const SizedBox.shrink()

@@ -196,12 +196,19 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
       await LiveTripTracker.instance.attach(existing, cityId: _store.cityId);
     } else {
       if (existing != null) {
+        // A prepared (ready) trip has not started: it cannot be
+        // finished, only discarded. A running trip is finished.
+        final ready = existing.isReady;
         final finishPrevious = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('ခရီးစဉ် တစ်ခု လုပ်နေသည်'),
+            title: Text(
+              ready ? 'စတင်ရန် ပြင်ထားသော ခရီးစဉ်' : 'ခရီးစဉ် တစ်ခု လုပ်နေသည်',
+            ),
             content: Text(
-              '${existing.routeName} ကို အရင် ပြီးအောင်လုပ်မလား။',
+              ready
+                  ? '${existing.routeName} ကို မစတင်ရသေးပါ။ ဖျက်ပြီး ဒီခရီးစဉ်ကို ပြင်မလား။'
+                  : '${existing.routeName} ကို အရင် ပြီးအောင်လုပ်မလား။',
             ),
             actions: [
               TextButton(
@@ -210,16 +217,23 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('ပြီးမည်'),
+                child: Text(ready ? 'ဖျက်မည်' : 'ပြီးမည်'),
               ),
             ],
           ),
         );
         if (finishPrevious != true) return;
-        await FreeTripService.finishHere(
-          log: existing,
-          store: JourneyStore(ongoing!.cityId),
-        );
+        if (ready) {
+          await FreeTripService.cancelHere(
+            log: existing,
+            store: JourneyStore(ongoing!.cityId),
+          );
+        } else {
+          await FreeTripService.finishHere(
+            log: existing,
+            store: JourneyStore(ongoing!.cityId),
+          );
+        }
       }
       if (!mounted) return;
       final log = await _store.startTrip(

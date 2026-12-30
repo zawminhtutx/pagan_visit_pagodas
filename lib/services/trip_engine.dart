@@ -95,7 +95,21 @@ class TripEngine {
   static TripLog begin(TripLog log, DateTime now) {
     if (log.status == TripStatus.paused) return resume(log, now);
     if (log.status != TripStatus.ready) return log;
-    return log.copyWith(status: TripStatus.tracking, runningSince: now);
+    // The trip starts when Start is tapped, not when the ready
+    // map / prepared log was created. Restamp startedAt (and zero
+    // the counters) so time spent looking at the route before
+    // Start never counts as trip time.
+    return log.copyWith(
+      status: TripStatus.tracking,
+      startedAt: now,
+      runningSince: now,
+      movingMs: 0,
+      pausedMs: 0,
+      autoPaused: false,
+      clearPausedAt: true,
+      clearStillSince: true,
+      clearEndedAt: true,
+    );
   }
 
   static TripLog pause(TripLog log, DateTime now, {required bool auto}) {

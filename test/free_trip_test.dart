@@ -82,6 +82,37 @@ void main() {
     expect(done.isOpen, isFalse);
   });
 
+  test('ready trip clock stays at zero until Start is tapped', () {
+    final preparedAt = DateTime.utc(2026, 12, 30, 6, 38);
+    final ready = TripLog.start(
+      id: 'trip-ready',
+      routeId: 'route-1',
+      routeName: 'Mandalay route',
+      mode: TransportMode.bicycle,
+      now: preparedAt,
+    );
+    final later = preparedAt.add(const Duration(minutes: 20));
+    expect(ready.isReady, isTrue);
+    expect(ready.hasStarted, isFalse);
+    // Looking at the ready map / Trips screen for 20 minutes must
+    // not count as trip time.
+    expect(ready.elapsedDurationAt(later), Duration.zero);
+    expect(ready.movingDurationAt(later), Duration.zero);
+
+    final started = TripEngine.begin(ready, later);
+    expect(started.hasStarted, isTrue);
+    expect(started.startedAt, later);
+    expect(started.elapsedDurationAt(later), Duration.zero);
+    expect(
+      started.elapsedDurationAt(later.add(const Duration(minutes: 5))),
+      const Duration(minutes: 5),
+    );
+    expect(
+      started.movingDurationAt(later.add(const Duration(minutes: 5))),
+      const Duration(minutes: 5),
+    );
+  });
+
   test('cancel produces a cancelled record that is no longer open', () {
     final start = DateTime.utc(2026, 12, 27, 9);
     final cancelled = TripEngine.cancel(

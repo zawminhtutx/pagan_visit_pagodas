@@ -450,6 +450,18 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
                 serverTripId: _log.serverTripId,
                 localTripId: _log.id,
                 title: _log.routeName,
+                tripDate: _log.startedAt,
+                distanceMeters: _log.distanceMeters,
+                duration: _log.movingDurationAt(
+                  _log.endedAt ?? DateTime.now(),
+                ),
+                path: [
+                  for (final point in _log.track)
+                    PostPathPoint(
+                      latitude: point.latitude,
+                      longitude: point.longitude,
+                    ),
+                ],
               ),
             ),
           if (mapPoints.isNotEmpty)

@@ -1663,6 +1663,24 @@ Start a trip and finish it to share your journey.';
   String get videoJobNoWatermark => 'no watermark';
 
   @override
+  String get videoJobHeading => 'Share your trip replay';
+
+  @override
+  String get videoJobAttachedTitle => 'Trip video';
+
+  @override
+  String get videoJobSave => 'Save';
+
+  @override
+  String get videoJobSaveFirst => 'Create the video first — when it is ready, Save stores the MP4 in your gallery.';
+
+  @override
+  String get videoJobSavedToGallery => 'Video saved to gallery';
+
+  @override
+  String get videoJobSavePreview => 'Save preview image';
+
+  @override
   String get businessSponsored => 'Sponsored';
 
   @override

@@ -1,13 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
+import 'package:bagan_pilgrimage/models/travel_post.dart';
+import 'package:bagan_pilgrimage/models/trip_log.dart';
 import 'package:bagan_pilgrimage/models/trip_video_job.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
+import 'package:bagan_pilgrimage/widgets/post_route_map.dart';
 import 'package:bagan_pilgrimage/widgets/premium_upsell_sheet.dart';
 
 /// Small "Pending" chip for a queued offline create-video request.
@@ -56,19 +60,50 @@ class PendingVideoBadge extends StatelessWidget {
 /// when internet returns — see [VideoJobService].
 ///
 /// Own TravelNote look (terracotta/cream/gold), not a copy of any
-/// other app's create-video screen.
+/// other app's create-video screen: portrait layout, a rounded
+/// satellite route preview card on top (trip title / date /
+/// distance / duration overlaid, play button once the render is
+/// ready), the big share heading under it, then the existing
+/// create / watch / share-file actions.
 class TripVideoJobCard extends StatefulWidget {
   const TripVideoJobCard({
     super.key,
     required this.serverTripId,
     required this.localTripId,
     required this.title,
+    this.tripDate,
+    this.distanceMeters = 0,
+    this.duration,
+    this.path = const [],
+    this.stops = const [],
+    this.initialVideoUrl = '',
+    this.autoCreate = false,
+    this.onJobChanged,
   });
 
   /// Server trip id; empty when the trip has not synced yet.
   final String serverTripId;
   final String localTripId;
   final String title;
+
+  /// Preview-card overlay metadata (all optional; shown when known).
+  final DateTime? tripDate;
+  final double distanceMeters;
+  final Duration? duration;
+  final List<PostPathPoint> path;
+  final List<ItineraryStop> stops;
+
+  /// Ready video already attached to the post/trip payload, so the
+  /// preview can play before (or without) the owner job list loads.
+  final String initialVideoUrl;
+
+  /// Start rendering as soon as the card opens (portrait Create
+  /// Video screen) so creation progress shows there immediately.
+  final bool autoCreate;
+
+  /// Lets the portrait share screen know the ready job, so its big
+  /// Save button can store the actual MP4 in the gallery.
+  final ValueChanged<TripVideoJob?>? onJobChanged;
 
   @override
   State<TripVideoJobCard> createState() => _TripVideoJobCardState();
@@ -81,6 +116,18 @@ class _TripVideoJobCardState extends State<TripVideoJobCard> {
   bool _sharing = false;
   bool _loadingJob = false;
   Timer? _poll;
+
+  String get _readyVideoUrl {
+    final job = _job;
+    if (job != null && job.isReady) return job.videoUrl;
+    return widget.initialVideoUrl;
+  }
+
+  void _setJob(TripVideoJob? job) {
+    if (!mounted) return;
+    setState(() => _job = job);
+    widget.onJobChanged?.call(job);
+  }
 
   PendingVideoRequest? get _pending => VideoJobService.instance.pendingFor(
     serverTripId: widget.serverTripId,
@@ -115,6 +162,11 @@ class _TripVideoJobCardState extends State<TripVideoJobCard> {
     // reconnect/resume sync.
     if (_pending != null && NetworkStatus.instance.online) {
       unawaited(_retryPending(silent: true));
+    } else if (widget.autoCreate &&
+        _pending == null &&
+        _readyVideoUrl.isEmpty &&
+        (_job == null || _job!.isFailed)) {
+      unawaited(_create());
     }
   }
 
@@ -137,7 +189,7 @@ class _TripVideoJobCardState extends State<TripVideoJobCard> {
         widget.serverTripId,
       );
       if (!mounted || jobs.isEmpty) return;
-      setState(() => _job = jobs.first);
+      _setJob(jobs.first);
       _syncPolling();
     } catch (_) {
       // Old backend / offline: the create UI below still works and
@@ -161,7 +213,7 @@ class _TripVideoJobCardState extends State<TripVideoJobCard> {
       try {
         final fresh = await ApiClient.instance.videoJob(current.id);
         if (!mounted) return;
-        setState(() => _job = fresh);
+        _setJob(fresh);
         if (!fresh.isActive) _poll?.cancel();
       } catch (_) {
         // Keep polling while the card is open; a dropped poll is
@@ -229,7 +281,7 @@ class _TripVideoJobCardState extends State<TripVideoJobCard> {
           localTripId: widget.localTripId,
         );
         if (!mounted) return;
-        setState(() => _job = job);
+        _setJob(job);
         _syncPolling();
       } on ApiException catch (error) {
         if (!mounted) return;
@@ -272,7 +324,7 @@ class _TripVideoJobCardState extends State<TripVideoJobCard> {
       if (!mounted) return;
       final job = accepted[pending.key];
       if (job != null) {
-        setState(() => _job = job);
+        _setJob(job);
         _syncPolling();
       } else {
         setState(() {});
@@ -302,11 +354,19 @@ class _TripVideoJobCardState extends State<TripVideoJobCard> {
     if (mounted) setState(() {});
   }
 
-  void _watch(TripVideoJob job) {
+  void _watch(TripVideoJob job) => _watchUrl(job.videoUrl);
+
+  void _watchUrl(String url) {
+    if (url.isEmpty) return;
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) =>
-            _VideoJobPlayerPage(url: job.videoUrl, title: widget.title),
+        builder: (_) => _VideoJobPlayerPage(
+          url: url,
+          title: widget.title,
+          tripDate: widget.tripDate,
+          distanceMeters: widget.distanceMeters,
+          duration: widget.duration,
+        ),
       ),
     );
   }
@@ -366,19 +426,26 @@ class _TripVideoJobCardState extends State<TripVideoJobCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _VideoPreviewCard(
+              title: widget.title,
+              tripDate: widget.tripDate,
+              distanceMeters: widget.distanceMeters,
+              duration: widget.duration,
+              path: widget.path,
+              stops: widget.stops,
+              readyVideoUrl: _readyVideoUrl,
+              onPlay: _readyVideoUrl.isEmpty
+                  ? null
+                  : () => _watchUrl(_readyVideoUrl),
+            ),
+            const SizedBox(height: 16),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const CircleAvatar(
-                  radius: 18,
-                  backgroundColor: Brand.terracotta,
-                  foregroundColor: Brand.cream,
-                  child: Icon(Icons.movie_creation_outlined, size: 19),
-                ),
-                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    l10n.videoJobTitle,
-                    style: theme.textTheme.titleMedium?.copyWith(
+                    l10n.videoJobHeading,
+                    style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: Brand.terracotta,
                     ),
@@ -521,6 +588,423 @@ class _TripVideoJobCardState extends State<TripVideoJobCard> {
                     )
                   : const Icon(Icons.movie_creation_outlined),
               label: Text(l10n.videoJobCreate),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "12/5/2026 · 8.4 km · 1:02:03" overlay line for the preview card;
+/// parts the caller does not know are simply left out.
+String videoPreviewMeta({
+  DateTime? tripDate,
+  double distanceMeters = 0,
+  Duration? duration,
+}) {
+  final parts = <String>[
+    if (tripDate != null)
+      '${tripDate.day}/${tripDate.month}/${tripDate.year}',
+    if (distanceMeters > 0) TripLog.formatKm(distanceMeters),
+    if (duration != null && duration.inSeconds > 0)
+      TripLog.formatClock(duration),
+  ];
+  return parts.join(' · ');
+}
+
+/// Rounded satellite route preview with the trip title and
+/// date/distance/duration overlaid at the bottom and, once a ready
+/// render exists, a terracotta play button in the middle. This is
+/// the top card of the portrait Create Video screen (and of the
+/// same card embedded on trip/post detail), replacing the old
+/// black landscape replay look.
+class _VideoPreviewCard extends StatelessWidget {
+  const _VideoPreviewCard({
+    required this.title,
+    this.tripDate,
+    this.distanceMeters = 0,
+    this.duration,
+    this.path = const [],
+    this.stops = const [],
+    this.readyVideoUrl = '',
+    this.onPlay,
+  });
+
+  final String title;
+  final DateTime? tripDate;
+  final double distanceMeters;
+  final Duration? duration;
+  final List<PostPathPoint> path;
+  final List<ItineraryStop> stops;
+  final String readyVideoUrl;
+  final VoidCallback? onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = videoPreviewMeta(
+      tripDate: tripDate,
+      distanceMeters: distanceMeters,
+      duration: duration,
+    );
+    final hasRoute =
+        path.any((point) => point.isValid) ||
+        stops.any((stop) => stop.hasLocation);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (hasRoute)
+              PostRouteMap(
+                path: path,
+                stops: stops,
+                height: 220,
+                satellite: true,
+              )
+            else
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Brand.terracotta, Color(0xFF5C2413)],
+                  ),
+                ),
+                child: Center(
+                  child: Icon(
+                    Icons.movie_creation_outlined,
+                    color: Brand.cream,
+                    size: 44,
+                  ),
+                ),
+              ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black26,
+                    Colors.transparent,
+                    Colors.black54,
+                  ],
+                ),
+              ),
+            ),
+            if (onPlay != null)
+              Center(
+                child: Material(
+                  color: Brand.terracotta,
+                  shape: const CircleBorder(),
+                  elevation: 4,
+                  child: IconButton(
+                    tooltip: context.l10n.videoJobWatch,
+                    onPressed: onPlay,
+                    iconSize: 34,
+                    color: Colors.white,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                  ),
+                ),
+              ),
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: 12,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      shadows: [
+                        Shadow(color: Colors.black54, blurRadius: 6),
+                      ],
+                    ),
+                  ),
+                  if (meta.isNotEmpty)
+                    Text(
+                      meta,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        shadows: [
+                          Shadow(color: Colors.black54, blurRadius: 6),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The ready blog video attached to a post, playable in place.
+/// Shown to viewers (friends/public) on post detail when the post
+/// payload carries an attached video URL or the video-jobs list is
+/// readable for them; the owner additionally gets the create /
+/// share card below it. Inline tap plays/pauses; Watch opens the
+/// portrait player; Share sends the actual MP4 file.
+class AttachedTripVideoCard extends StatefulWidget {
+  const AttachedTripVideoCard({
+    super.key,
+    required this.url,
+    required this.title,
+    this.tripDate,
+    this.distanceMeters = 0,
+    this.duration,
+    this.path = const [],
+    this.stops = const [],
+  });
+
+  final String url;
+  final String title;
+  final DateTime? tripDate;
+  final double distanceMeters;
+  final Duration? duration;
+  final List<PostPathPoint> path;
+  final List<ItineraryStop> stops;
+
+  @override
+  State<AttachedTripVideoCard> createState() => _AttachedTripVideoCardState();
+}
+
+class _AttachedTripVideoCardState extends State<AttachedTripVideoCard> {
+  VideoPlayerController? _controller;
+  bool _ready = false;
+  bool _failed = false;
+  bool _sharing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(widget.url),
+    );
+    _controller = controller;
+    try {
+      await controller.initialize();
+      if (!mounted) return;
+      setState(() => _ready = true);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    final controller = _controller;
+    if (controller == null || !_ready) return;
+    setState(() {
+      if (controller.value.isPlaying) {
+        controller.pause();
+      } else {
+        controller.play();
+      }
+    });
+  }
+
+  Future<void> _shareFile() async {
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(content: Text(context.l10n.videoJobShareDownloading)),
+    );
+    try {
+      final file = await BlogVideoShare.download(
+        url: widget.url,
+        title: widget.title,
+        jobId: '',
+      );
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'video/mp4')],
+          text: widget.title,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(content: Text(context.l10n.shareCardFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final controller = _controller;
+    final playing = controller?.value.isPlaying ?? false;
+    return Card(
+      color: Brand.cream,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: Brand.gold.withValues(alpha: 0.55)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const CircleAvatar(
+                  radius: 18,
+                  backgroundColor: Brand.terracotta,
+                  foregroundColor: Brand.cream,
+                  child: Icon(Icons.movie_creation_outlined, size: 19),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    l10n.videoJobAttachedTitle,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: Brand.terracotta,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (_ready && controller != null)
+                      GestureDetector(
+                        onTap: _toggle,
+                        child: VideoPlayer(controller),
+                      )
+                    else
+                      _VideoPreviewCard(
+                        title: widget.title,
+                        tripDate: widget.tripDate,
+                        distanceMeters: widget.distanceMeters,
+                        duration: widget.duration,
+                        path: widget.path,
+                        stops: widget.stops,
+                        readyVideoUrl: widget.url,
+                        onPlay: _failed ? null : _toggle,
+                      ),
+                    if (_ready && !playing)
+                      Center(
+                        child: Material(
+                          color: Brand.terracotta,
+                          shape: const CircleBorder(),
+                          elevation: 4,
+                          child: IconButton(
+                            tooltip: l10n.videoJobWatch,
+                            onPressed: _toggle,
+                            iconSize: 34,
+                            color: Colors.white,
+                            icon: const Icon(Icons.play_arrow_rounded),
+                          ),
+                        ),
+                      ),
+                    if (_failed)
+                      Positioned(
+                        left: 14,
+                        right: 14,
+                        bottom: 12,
+                        child: Text(
+                          l10n.videoJobFailed,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            shadows: [
+                              Shadow(color: Colors.black54, blurRadius: 6),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => _VideoJobPlayerPage(
+                            url: widget.url,
+                            title: widget.title,
+                            tripDate: widget.tripDate,
+                            distanceMeters: widget.distanceMeters,
+                            duration: widget.duration,
+                          ),
+                        ),
+                      );
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Brand.terracotta,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(l10n.videoJobWatch),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _sharing ? null : _shareFile,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Brand.terracotta,
+                      side: const BorderSide(color: Brand.terracotta),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                    icon: _sharing
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.ios_share),
+                    label: Text(
+                      _sharing
+                          ? l10n.videoJobShareDownloading
+                          : l10n.videoJobShare,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -720,13 +1204,25 @@ class _JobStatus extends StatelessWidget {
   }
 }
 
-/// Plays the rendered MP4 from its server URL (same video_player
-/// pattern as the trip replay moments).
+/// Portrait watch screen for the rendered MP4: rounded video card
+/// on top, big share heading and trip title/meta underneath —
+/// TravelNote cream/terracotta, not the old black landscape replay
+/// screen. The MP4 itself stays landscape (backend render); only
+/// the screen around it is portrait.
 class _VideoJobPlayerPage extends StatefulWidget {
-  const _VideoJobPlayerPage({required this.url, required this.title});
+  const _VideoJobPlayerPage({
+    required this.url,
+    required this.title,
+    this.tripDate,
+    this.distanceMeters = 0,
+    this.duration,
+  });
 
   final String url;
   final String title;
+  final DateTime? tripDate;
+  final double distanceMeters;
+  final Duration? duration;
 
   @override
   State<_VideoJobPlayerPage> createState() => _VideoJobPlayerPageState();
@@ -741,6 +1237,7 @@ class _VideoJobPlayerPageState extends State<_VideoJobPlayerPage> {
   @override
   void initState() {
     super.initState();
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     _init();
   }
 
@@ -757,56 +1254,101 @@ class _VideoJobPlayerPageState extends State<_VideoJobPlayerPage> {
 
   @override
   void dispose() {
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     _controller.dispose();
     super.dispose();
   }
 
+  void _toggle() {
+    if (!_ready) return;
+    setState(() {
+      if (_controller.value.isPlaying) {
+        _controller.pause();
+      } else {
+        _controller.play();
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final meta = videoPreviewMeta(
+      tripDate: widget.tripDate,
+      distanceMeters: widget.distanceMeters,
+      duration: widget.duration,
+    );
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Brand.cream,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: Text(widget.title),
+        backgroundColor: Brand.cream,
+        surfaceTintColor: Brand.cream,
+        title: Text(l10n.videoJobAttachedTitle),
       ),
-      body: Center(
-        child: _failed
-            ? Text(
-                context.l10n.videoJobFailed,
-                style: const TextStyle(color: Colors.white),
-              )
-            : !_ready
-            ? const CircularProgressIndicator(color: Brand.gold)
-            : GestureDetector(
-                onTap: () {
-                  setState(() {
-                    if (_controller.value.isPlaying) {
-                      _controller.pause();
-                    } else {
-                      _controller.play();
-                    }
-                  });
-                },
-                child: AspectRatio(
-                  aspectRatio: _controller.value.aspectRatio == 0
-                      ? 16 / 9
-                      : _controller.value.aspectRatio,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      VideoPlayer(_controller),
-                      if (!_controller.value.isPlaying)
-                        const CircleAvatar(
-                          radius: 30,
-                          backgroundColor: Brand.terracotta,
-                          foregroundColor: Colors.white,
-                          child: Icon(Icons.play_arrow_rounded, size: 34),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: ColoredBox(
+                color: Colors.black,
+                child: _failed
+                    ? Center(
+                        child: Text(
+                          l10n.videoJobFailed,
+                          style: const TextStyle(color: Colors.white),
                         ),
-                    ],
-                  ),
-                ),
+                      )
+                    : !_ready
+                    ? const Center(
+                        child: CircularProgressIndicator(color: Brand.gold),
+                      )
+                    : GestureDetector(
+                        onTap: _toggle,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          alignment: Alignment.center,
+                          children: [
+                            VideoPlayer(_controller),
+                            if (!_controller.value.isPlaying)
+                              const Center(
+                                child: CircleAvatar(
+                                  radius: 30,
+                                  backgroundColor: Brand.terracotta,
+                                  foregroundColor: Colors.white,
+                                  child: Icon(
+                                    Icons.play_arrow_rounded,
+                                    size: 34,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
               ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            l10n.videoJobHeading,
+            style: const TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+              color: Brand.terracotta,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            widget.title,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          ),
+          if (meta.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(meta, style: Theme.of(context).textTheme.bodyMedium),
+          ],
+        ],
       ),
     );
   }

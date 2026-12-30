@@ -6,7 +6,9 @@ import 'package:bagan_pilgrimage/models/place_kind.dart';
 /// Backend contract:
 ///   POST /place-submissions {name, kind, cityId?, cityName?,
 ///     countryId?, lat, lng, description?, phone?, openingHours?,
-///     photoUrls: [], videoUrls: [], visibility} -> submission
+///     photoUrls: [], videoUrls: [], visibility,
+///     locationVerified} -> submission (PUBLIC requires
+///     locationVerified:true, 400 otherwise)
 ///   GET  /place-submissions/mine
 ///   GET  /place-submissions/approved?cityId=
 /// All login-required. PRIVATE/FRIENDS publish immediately to that

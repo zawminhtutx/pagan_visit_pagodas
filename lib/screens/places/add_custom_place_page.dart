@@ -464,6 +464,10 @@ class _AddCustomPlacePageState extends State<AddCustomPlacePage> {
         'photoUrls': photoUrls,
         'videoUrls': videoUrls,
         'visibility': _visibility.apiValue,
+        // Backend requires locationVerified:true for PUBLIC (400
+        // otherwise); the public checklist gates submit on
+        // _pinVerified, so PUBLIC always sends true here.
+        'locationVerified': _pinVerified,
       });
       if (!mounted) return;
       // PRIVATE/FRIENDS publish immediately to that audience;

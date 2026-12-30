@@ -755,11 +755,6 @@ Share places around the city — pagodas, restaurants, viewpoints, playgrounds a
   /// **'or email'**
   String get orEmail;
 
-  /// No description provided for @{emailLabel}.
-  ///
-  /// In en, this message translates to:
-  /// **'Email'**
-  String get emailLabel;
 
   /// No description provided for @{passwordLabel}.
   ///
@@ -1206,11 +1201,6 @@ Use “Add a city” below to add one yourself.'**
   /// **'Visibility'**
   String get visibilityLabel;
 
-  /// No description provided for @{visibilityPrivate}.
-  ///
-  /// In en, this message translates to:
-  /// **'Private'**
-  String get visibilityPrivate;
 
   /// No description provided for @{tripSyncPending}.
   ///

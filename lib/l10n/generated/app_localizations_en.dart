@@ -367,8 +367,6 @@ Start a trip and finish it to share your journey.';
   @override
   String get orEmail => 'or email';
 
-  @override
-  String get emailLabel => 'Email';
 
   @override
   String get passwordLabel => 'Password (at least 8 characters)';
@@ -610,8 +608,6 @@ Start a trip and finish it to share your journey.';
   @override
   String get visibilityLabel => 'Visibility';
 
-  @override
-  String get visibilityPrivate => 'Private';
 
   @override
   String get tripSyncPending => 'Not synced yet';

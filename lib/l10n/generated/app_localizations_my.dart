@@ -367,8 +367,6 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get orEmail => 'သို့မဟုတ် email';
 
-  @override
-  String get emailLabel => 'Email';
 
   @override
   String get passwordLabel => 'Password (အနည်းဆုံး ၈ လုံး)';
@@ -610,8 +608,6 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get visibilityLabel => 'မြင်နိုင်မှု';
 
-  @override
-  String get visibilityPrivate => 'ကိုယ်ပိုင်';
 
   @override
   String get tripSyncPending => 'Server သို့ မပို့ရသေးပါ';

@@ -109,7 +109,6 @@
   "signupIntro": "မိမိနေထိုင်ရာ မြို့၊ နိုင်ငံတွင်း လည်ပတ်ကောင်းသော နေရာများကို အသုံးပြုသူများနှင့် သူငယ်ချင်းများအား မျှဝေရန် Travel Note ဖြစ်သည်။ ဘုရား၊ စားသောက်ဆိုင်၊ ရှုခင်း၊ ကစားကွင်း စသဖြင့် မရောက်ဖူးသေးသော နေရာများကို ရှာပြီး မျှဝေနိုင်သည်။",
   "googleSignInHint": "Google အကောင့်ဖြင့် ဝင်ပါ။ တစ်ကြိမ်ဝင်ပြီးရင် နောက်တစ်ခါ ထပ်ဝင်စရာ မလိုပါ။",
   "orEmail": "သို့မဟုတ် email",
-  "emailLabel": "အီးမေးလ်",
   "passwordLabel": "Password (အနည်းဆုံး ၈ လုံး)",
   "signIn": "ဝင်မည်",
   "signUp": "စာရင်းသွင်း",
@@ -184,7 +183,6 @@
   "tripLogsTitle": "ခရီးထွက်မှတ်တမ်း",
   "routeTripLogsTitle": "ဤခရီးစဉ်မှတ်တမ်း",
   "visibilityLabel": "မြင်နိုင်မှု",
-  "visibilityPrivate": "ကိုယ်တိုင်သာ",
   "tripSyncPending": "Server သို့ မပို့ရသေးပါ",
   "locating": "တည်နေရာ ရှာနေသည်…",
   "tripAlreadyOngoing": "ခရီးတစ်ခု လုပ်နေဆဲပါ။ အရင် ပြီးဆုံး/ပယ်ဖျက်ပါ။",
@@ -207,13 +205,7 @@
   "galleryAutoLimitedHint": "ရွေးထားသော ပုံများကိုသာ စစ်ဆေးနိုင်ပါသည်။ Settings တွင် ထပ်ခွင့်ပြုနိုင်သလို ကျန်သည်များကို ကိုယ်တိုင်လည်း ထည့်နိုင်ပါသည်။",
   "galleryAutoDeniedHint": "Gallery ခွင့်ပြုချက် ပိတ်ထားသောကြောင့် ခရီးအတွင်း ရိုက်ထားသော ပုံများကို အလိုအလျောက် မထည့်နိုင်ပါ။ ကိုယ်တိုင်ရွေး၍ ထည့်နိုင်ပါသည်။",
   "galleryAutoAdded": "Gallery မှ အမှတ်တရ {count} ခု ဤခရီးသို့ ထည့်ပြီးပါပြီ။",
-  "@galleryAutoAdded": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@galleryAutoAdded": {"placeholders": {"count": {"type": "int"}}},
   "galleryAutoTruncated": "ပထမဆုံး ပုံ/ဗီဒီယိုများကိုသာ ပြထားပါသည်။ ကျန်သည်များကို ကိုယ်တိုင်ထည့်ပါ။",
   "statsTitle": "သင်၏ ခရီးသွား စုစုပေါင်း",
   "statsTotalKm": "စုစုပေါင်း အကွာအဝေး",
@@ -231,21 +223,9 @@
   "liveShareFailed": "Live မျှဝေမှု မစတင်နိုင်ပါ။ ခရီးတော့ စတင်ပြီးပါပြီ။",
   "statsByTransportTitle": "ယာဉ်အမျိုးအစားအလိုက်",
   "statsPlacesCount": "နေရာ {count} ခု",
-  "@statsPlacesCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@statsPlacesCount": {"placeholders": {"count": {"type": "int"}}},
   "statsTripsCount": "ခရီး {count} ကြိမ်",
-  "@statsTripsCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@statsTripsCount": {"placeholders": {"count": {"type": "int"}}},
   "finishShareTitle": "ဒီခရီးကို မျှဝေမလား",
   "finishShareHint": "ဒီခရီးကို ပို့စ်အဖြစ် ဘယ်သူတွေ မြင်ရမလဲ ရွေးပါ။ ဒီမှာ Public မရွေးလျှင် လူထုသို့ မမျှဝေပါ။",
   "finishSharePublicHint": "လူတိုင်း Feed နှင့် Clips တွင် မြင်ရမည်",
@@ -261,13 +241,7 @@
   "tripPickerRecommended": "အကြံပြုထားသော လမ်းကြောင်းများ",
   "tripPickerEmpty": "ကိုက်ညီသော ခရီး/လမ်းကြောင်း မရှိပါ။ အမည် သို့မဟုတ် မြို့ ပြောင်းရှာကြည့်ပါ။",
   "tripPickerPlaces": "နေရာ {count} ခု",
-  "@tripPickerPlaces": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@tripPickerPlaces": {"placeholders": {"count": {"type": "int"}}},
   "clipPostedNotice": "Clips မှာ တင်ထားပြီ",
   "clipReplayHint": "လမ်းကြောင်းနှင့် အမှတ်တရများကို ပြန်ကြည့်ရန် နှိပ်ပါ။",
   "clipDeleteConfirmTitle": "ဤ Clip ကို ဖျက်မည်လား",
@@ -298,13 +272,7 @@
   "aboutThisPlace": "ဤနေရာအကြောင်း",
   "backgroundTrackingNote": "နောက်ခံတွင်လည်း မှတ်တမ်းတင်နေပါသည်။ App ပိတ်လိုက်လျှင်လည်း ဆက်မှတ်နိုင်ရန် Location ကို Always ခွင့်ပြုပါ။",
   "mediaPendingCount": "ဓာတ်ပုံ/ဗီဒီယို {count} ခု တင်ရန် စောင့်နေသည်",
-  "@mediaPendingCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@mediaPendingCount": {"placeholders": {"count": {"type": "int"}}},
   "mediaUploading": "တင်နေသည်…",
   "mediaSyncBlocked": "တင်မရပါ။ ဒီဖုန်းထဲမှာပဲ ရှိနေမည်။",
   "mediaTooLarge": "ဖိုင်ကြီးလွန်း၍ တင်မရပါ (40 MB ကျော်)။ ဒီဖုန်းထဲမှာပဲ ရှိနေမည်။",
@@ -324,13 +292,7 @@
   "friendsFromContacts": "Contacts ထဲမှ",
   "friendsSignInPrompt": "သူငယ်ချင်း ရှာရန်နှင့် တောင်းခံချက်များ ကြည့်ရန် အကောင့်ဝင်ပါ။",
   "friendsRequestSent": "{name} ထံ တောင်းခံပြီးပါပြီ။",
-  "@friendsRequestSent": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@friendsRequestSent": {"placeholders": {"name": {"type": "String"}}},
   "friendsSettingsTitle": "ရှာတွေ့နိုင်မှု နှင့် ကိုယ်ရေးကိုယ်တာ",
   "friendsPhoneLabel": "သင့်ဖုန်းနံပါတ်",
   "friendsPhoneHint": "09 123 456 789 — သင့်နံပါတ် ရှိသော သူငယ်ချင်းများ ရှာတွေ့နိုင်ရန်။ မည်သူ့ကိုမျှ မပြပါ။",
@@ -350,22 +312,10 @@
   "communityRatingTitle": "အဆင့်သတ်မှတ်ချက်",
   "communityNoRatings": "အဆင့်သတ်မှတ်ချက် မရှိသေးပါ။ ပထမဆုံး သတ်မှတ်ပေးပါ။",
   "communityRatingCount": "အဆင့်သတ်မှတ်ချက် {count} ခု",
-  "@communityRatingCount": {
-    "placeholders": {
-      "count": {
-        "type": "String"
-      }
-    }
-  },
+  "@communityRatingCount": {"placeholders": {"count": {"type": "String"}}},
   "communityTapToRate": "အဆင့်သတ်မှတ်ရန် ကြယ်ကို နှိပ်ပါ။",
   "communityMyRating": "သင့်အဆင့်: ကြယ် {stars} လုံး",
-  "@communityMyRating": {
-    "placeholders": {
-      "stars": {
-        "type": "String"
-      }
-    }
-  },
+  "@communityMyRating": {"placeholders": {"stars": {"type": "String"}}},
   "communityRecommendationsTitle": "အသုံးပြုသူများ၏ အကြံပြုချက်များ",
   "communityNoRecommendations": "အသုံးပြုသူအကြံပြုချက် မရှိသေးပါ။",
   "communityCommentsTitle": "မှတ်ချက်များ",
@@ -426,19 +376,14 @@
   "pushUnavailable": "ဤ build တွင် push အသိပေးချက် မတပ်ဆင်ရသေးပါ။",
   "pushNotificationTitle": "အသိပေးချက် အသစ်",
   "friendsAccepted": "{name} သည် သင်၏ သူငယ်ချင်း ဖြစ်သွားပါပြီ။",
-  "@friendsAccepted": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@friendsAccepted": {"placeholders": {"name": {"type": "String"}}},
   "accountSettingsTitle": "အကောင့် ဆက်တင်",
   "accountSettingsSubtitle": "ပရိုဖိုင်၊ privacy၊ အသိပေးချက်နှင့် သင်၏ data",
   "profileInfoSection": "ပရိုဖိုင် အချက်အလက်",
   "displayNameLabel": "အမည်",
   "usernameLabel": "Username",
   "bioLabel": "ကိုယ်ရေး",
+  "emailLabel": "အီးမေးလ်",
   "emailReadOnlyHint": "အီးမေးလ်ကို ဤနေရာတွင် ပြင်၍ မရပါ။",
   "profileSaved": "ပရိုဖိုင် သိမ်းပြီးပါပြီ။",
   "passwordSection": "စကားဝှက်နှင့် လုံခြုံရေး",
@@ -454,6 +399,7 @@
   "defaultVisibilityHint": "ပို့စ်/ခရီးစဉ် အသစ်များအတွက် ပုံသေ။ ပို့စ်တစ်ခုချင်းစီတွင် ပြင်နိုင်သည်။",
   "visibilityPublic": "အားလုံး",
   "visibilityFriends": "သူငယ်ချင်းများသာ",
+  "visibilityPrivate": "ကိုယ်တိုင်သာ",
   "friendRequestPolicyTitle": "မည်သူက သူငယ်ချင်း တောင်းခံနိုင်သနည်း",
   "policyEveryone": "အားလုံး",
   "policyFriendsOfFriends": "သူငယ်ချင်း၏ သူငယ်ချင်းများ",
@@ -497,31 +443,13 @@
   "premiumStatusPremium": "Premium ရထားသည်",
   "premiumStatusFree": "အခမဲ့ အစီအစဉ်",
   "premiumUntil": "Premium သက်တမ်း {date} အထိ",
-  "@premiumUntil": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
+  "@premiumUntil": {"placeholders": {"date": {"type": "String"}}},
   "premiumFreePlan": "အခမဲ့",
   "premiumPremiumPlan": "Premium",
   "premiumFreePhotos": "ခရီးစဉ်တစ်ခုလျှင် ဓာတ်ပုံ {count} ပုံ",
-  "@premiumFreePhotos": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@premiumFreePhotos": {"placeholders": {"count": {"type": "int"}}},
   "premiumFreeVideos": "ခရီးစဉ်တစ်ခုလျှင် ဗီဒီယို {count} ခု",
-  "@premiumFreeVideos": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@premiumFreeVideos": {"placeholders": {"count": {"type": "int"}}},
   "premiumUnlimitedPhotos": "ခရီးစဉ်တစ်ခုလျှင် ဓာတ်ပုံ {count} ပုံ",
   "premiumUnlimitedVideos": "ခရီးစဉ်တစ်ခုလျှင် ဗီဒီယို {count} ခု",
   "premiumStandardQuality": "ဓာတ်ပုံ အရည်အသွေး ပုံမှန်",
@@ -533,73 +461,28 @@
   "premiumPriceNote": "Package ဈေးနှုန်းနှင့် ခရီးစဉ်လိုက် ကန့်သတ်ချက်များကို admin က သတ်မှတ်ထားပြီး ပြောင်းနိုင်သည်။ ဤနေရာတွင် ပြထားသည်မှာ server မှ နောက်ဆုံး တန်ဖိုးများဖြစ်သည်။",
   "premiumLimitTitle": "အခမဲ့ အကန့်အသတ် ပြည့်သွားပြီ",
   "premiumLimitPhotoBody": "အခမဲ့ ခရီးစဉ်တွင် ဓာတ်ပုံ {count} ပုံအထိပဲ ထည့်နိုင်သည်။ Premium ယူရင် ခရီးစဉ်တစ်ခုလျှင် ဓာတ်ပုံ {premiumCount} ပုံအထိ ထည့်နိုင်မည်။",
-  "@premiumLimitPhotoBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "premiumCount": {
-        "type": "int"
-      }
-    }
-  },
+  "@premiumLimitPhotoBody": {"placeholders": {"count": {"type": "int"}, "premiumCount": {"type": "int"}}},
   "premiumLimitVideoBody": "အခမဲ့ ခရီးစဉ်တွင် ဗီဒီယို {count} ခုအထိပဲ ထည့်နိုင်သည်။ Premium ယူရင် ခရီးစဉ်တစ်ခုလျှင် ဗီဒီယို {premiumCount} ခုအထိ ထည့်နိုင်မည်။",
-  "@premiumLimitVideoBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "premiumCount": {
-        "type": "int"
-      }
-    }
-  },
+  "@premiumLimitVideoBody": {"placeholders": {"count": {"type": "int"}, "premiumCount": {"type": "int"}}},
   "premiumViewPremium": "Premium ကြည့်မည်",
   "premiumRequiredNotice": "ဤအမှတ်တရ တင်၍ မရပါ — သင့်အစီအစဉ်၏ ခရီးစဉ်လိုက် ကန့်သတ်ချက် ပြည့်သွားပြီ။",
   "premiumPackagesTitle": "Package များ",
   "premiumPackageMonths": "{months} လ package",
-  "@premiumPackageMonths": {
-    "placeholders": {
-      "months": {
-        "type": "int"
-      }
-    }
-  },
+  "@premiumPackageMonths": {"placeholders": {"months": {"type": "int"}}},
   "premiumPackageMonthsPlural": "{months} လ package",
-  "@premiumPackageMonthsPlural": {
-    "placeholders": {
-      "months": {
-        "type": "int"
-      }
-    }
-  },
+  "@premiumPackageMonthsPlural": {"placeholders": {"months": {"type": "int"}}},
   "premiumRedeemTitle": "Package code ထည့်ပါ",
   "premiumRedeemHint": "TN-XXXX-XXXX-XXXX",
   "premiumRedeemButton": "Premium ဖွင့်မည်",
   "premiumRedeemSuccess": "Premium ကို {date} အထိ ဖွင့်ပြီးပါပြီ။",
-  "@premiumRedeemSuccess": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
+  "@premiumRedeemSuccess": {"placeholders": {"date": {"type": "String"}}},
   "premiumRedeemInvalid": "Package code မတွေ့ပါ။ Code ကို စစ်ပြီး ထပ်ကြိုးစားပါ။",
   "premiumRedeemUsed": "ဒီ package code ကို သုံးပြီးသားဖြစ်သည်။",
   "premiumRedeemError": "ဖွင့်၍ မရပါ။ Internet စစ်ပြီး ထပ်ကြိုးစားပါ။",
   "premiumBuyTitle": "Premium ဝယ်မည်",
   "premiumBuyBody": "Package ရွေးပြီး အောက်က KPay / WavePay နံပါတ်ကို ငွေလွှဲပါ၊ ပြီးရင် ဝယ်ယူမှုတောင်းဆိုချက် ပို့ပါ။ Admin က ငွေလွှဲ စစ်ပြီး အတည်ပြုပြီးမှ Premium စပါမယ်။",
   "premiumPayTo": "{method} ဖြင့် ငွေချေရန်: {phone}",
-  "@premiumPayTo": {
-    "placeholders": {
-      "method": {
-        "type": "String"
-      },
-      "phone": {
-        "type": "String"
-      }
-    }
-  },
+  "@premiumPayTo": {"placeholders": {"method": {"type": "String"}, "phone": {"type": "String"}}},
   "premiumPayerPhone": "သင့် KPay/WavePay ဖုန်းနံပါတ် (မထည့်လည်းရ)",
   "premiumTxnRef": "Transaction ID / နောက်ဆုံးဂဏန်းများ (မထည့်လည်းရ)",
   "premiumSendRequest": "ဝယ်ယူမှု တောင်းဆိုချက် ပို့မည်",
@@ -608,54 +491,18 @@
   "premiumRequestPendingExists": "စောင့်ဆိုင်းနေတဲ့ တောင်းဆိုချက် ရှိပြီးသားပါ။ အသစ်ပို့ချင်ရင် အရင် ပယ်ဖျက်ပါ။",
   "premiumCancelRequest": "တောင်းဆိုချက် ပယ်ဖျက်မည်",
   "premiumRequestPending": "အတည်ပြုရန် စောင့်နေသည်: {summary}။ Admin က ငွေလွှဲ စစ်ပြီးမှ Premium စပါမယ်။",
-  "@premiumRequestPending": {
-    "placeholders": {
-      "summary": {
-        "type": "String"
-      }
-    }
-  },
+  "@premiumRequestPending": {"placeholders": {"summary": {"type": "String"}}},
   "premiumRequestApproved": "ဝယ်ယူမှု အတည်ပြုပြီး — Premium {date} အထိ။",
-  "@premiumRequestApproved": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
+  "@premiumRequestApproved": {"placeholders": {"date": {"type": "String"}}},
   "premiumRequestRejected": "နောက်ဆုံး တောင်းဆိုချက် အတည်မပြုပါ။ ငွေလွှဲ ပြန်စစ်ပြီး တောင်းဆိုချက် အသစ် ပို့ပါ။",
   "premiumPhoneCopied": "ဖုန်းနံပါတ် ကူးယူပြီးပါပြီ။",
   "premiumPlanLimitTitle": "Premium ကန့်သတ်ချက် ပြည့်သွားပြီ",
   "premiumPlanLimitPhotoBody": "Premium ခရီးစဉ်တွင် ဓာတ်ပုံ {count} ပုံအထိပဲ ထည့်နိုင်သည်။ နောက်တစ်ပုံ ထည့်ရန် တစ်ပုံ ဖယ်ပါ။",
-  "@premiumPlanLimitPhotoBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@premiumPlanLimitPhotoBody": {"placeholders": {"count": {"type": "int"}}},
   "premiumPlanLimitVideoBody": "Premium ခရီးစဉ်တွင် ဗီဒီယို {count} ခုအထိပဲ ထည့်နိုင်သည်။ နောက်တစ်ခု ထည့်ရန် တစ်ခုဖယ်ပါ။",
-  "@premiumPlanLimitVideoBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@premiumUnlimitedPhotos": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@premiumUnlimitedVideos": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@premiumPlanLimitVideoBody": {"placeholders": {"count": {"type": "int"}}},
+  "@premiumUnlimitedPhotos": {"placeholders": {"count": {"type": "int"}}},
+  "@premiumUnlimitedVideos": {"placeholders": {"count": {"type": "int"}}},
   "postSettingsTitle": "ပို့စ် ဆက်တင်",
   "postSettingsSubtitle": "Timeline မှာ ပြမည့် ပို့စ်အမျိုးအစား ရွေးပါ။",
   "editProfileTitle": "ပရိုဖိုင် ပြင်မည်",
@@ -670,13 +517,7 @@
   "liveRouteTitle": "Live လမ်းကြောင်း",
   "tripReplayTitle": "ခရီးပြန်ကြည့်",
   "directionsToTitle": "{name} သို့ လမ်းညွှန်",
-  "@directionsToTitle": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@directionsToTitle": {"placeholders": {"name": {"type": "String"}}},
   "videoJobTitle": "ဗီဒီယို ဖန်တီးမည်",
   "videoJobBody": "ဒီခရီးကို လမ်းကြောင်း၊ ဓာတ်ပုံ၊ video ပါတဲ့ မျှဝေနိုင်သော ဗီဒီယိုအဖြစ် ပြောင်းပါ။",
   "videoJobStandard": "Standard",

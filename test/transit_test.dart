@@ -3,6 +3,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bagan_pilgrimage/models/transit.dart';
+import 'package:bagan_pilgrimage/models/ybs.dart';
+import 'package:bagan_pilgrimage/screens/routes/ybs_routes_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/transit_routes_page.dart';
 
 void main() {
@@ -198,5 +200,37 @@ void main() {
     ))));
     expect(find.text('BTS'), findsOneWidget);
     expect(find.byIcon(Icons.subway), findsOneWidget);
+  });
+
+  test('duplicate stop label: return-leg copy suppressed, far namesake not', () {
+    YbsStop stop(String name, double lat, double lng) =>
+        YbsStop(name: name, latitude: lat, longitude: lng);
+    // Round trip: A -> B -> A (return copy ~40 m from the outbound A).
+    final roundTrip = [
+      stop('A', 16.8000, 96.1500),
+      stop('B', 16.8100, 96.1500),
+      stop('A', 16.8004, 96.1500),
+    ];
+    expect(ybsStopLabelDuplicatesEarlier(roundTrip, 2, zoom: 15), isTrue);
+    expect(ybsStopLabelDuplicatesEarlier(roundTrip, 1, zoom: 15), isFalse);
+    expect(ybsStopLabelDuplicatesEarlier(roundTrip, 0, zoom: 15), isFalse);
+    // Same name 2 km away is a different stop: keep both labels.
+    final far = [
+      stop('A', 16.8000, 96.1500),
+      stop('B', 16.8100, 96.1500),
+      stop('A', 16.8180, 96.1500),
+    ];
+    expect(ybsStopLabelDuplicatesEarlier(far, 2, zoom: 15), isFalse);
+    // Earlier copy thinned out at this zoom: this copy still labels.
+    final thinned = [
+      stop('T1', 16.8000, 96.1500),
+      stop('X', 16.8010, 96.1500),
+      stop('C', 16.8020, 96.1500),
+      stop('D', 16.8030, 96.1500),
+      stop('X', 16.8014, 96.1500),
+      stop('T2', 16.8100, 96.1500),
+    ];
+    expect(ybsStopLabelDuplicatesEarlier(thinned, 4, zoom: 13.5), isFalse);
+    expect(ybsStopLabelDuplicatesEarlier(thinned, 4, zoom: 15), isTrue);
   });
 }

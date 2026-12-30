@@ -34,6 +34,61 @@ bool ybsShowStopLabel({
   return false;
 }
 
+/// Whether stop [index]'s map label would repeat an earlier stop's label.
+///
+/// YBS route data is a round trip: the stop list runs outbound and then
+/// back along the same road, so almost every stop appears twice — once
+/// per direction, a few metres apart on opposite sides of the road
+/// (the first and last stops are the same terminal). Labelling both
+/// copies puts two identical name chips side by side on the map, so a
+/// stop whose name already gets a label within [withinMeters] keeps
+/// only its dot. The stop list itself is untouched: the detail list
+/// still shows the full outbound + return sequence. An earlier copy
+/// that zoom thinning would not label does not suppress this one, so
+/// the name still appears once at every zoom.
+bool stopLabelDuplicatesEarlier({
+  required List<({String name, double latitude, double longitude})> stops,
+  required int index,
+  required double zoom,
+  double withinMeters = 300,
+}) {
+  if (index <= 0 || index >= stops.length) return false;
+  final stop = stops[index];
+  final name = stop.name.trim().toLowerCase();
+  if (name.isEmpty) return false;
+  for (var j = 0; j < index; j++) {
+    final earlier = stops[j];
+    if (earlier.name.trim().toLowerCase() != name) continue;
+    if (!ybsShowStopLabel(
+      index: j,
+      stopCount: stops.length,
+      zoom: zoom,
+    )) {
+      continue;
+    }
+    final dLat = (stop.latitude - earlier.latitude) * 111320;
+    final dLng = (stop.longitude - earlier.longitude) *
+        111320 *
+        math.cos(stop.latitude * math.pi / 180);
+    if (math.sqrt(dLat * dLat + dLng * dLng) <= withinMeters) return true;
+  }
+  return false;
+}
+
+/// [stopLabelDuplicatesEarlier] for a YBS route's stops.
+bool ybsStopLabelDuplicatesEarlier(
+  List<YbsStop> stops,
+  int index, {
+  required double zoom,
+}) => stopLabelDuplicatesEarlier(
+  stops: [
+    for (final stop in stops)
+      (name: stop.name, latitude: stop.latitude, longitude: stop.longitude),
+  ],
+  index: index,
+  zoom: zoom,
+);
+
 /// Terracotta bus badge with the YBS route number in the centre of the bus.
 ///
 /// Used as the leading badge in the route list and in the detail header, so
@@ -706,10 +761,15 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
                     markers: [
                       for (var i = 0; i < selectedRoute.stops.length; i++)
                         if (ybsShowStopLabel(
-                          index: i,
-                          stopCount: selectedRoute.stops.length,
-                          zoom: _zoom,
-                        ))
+                              index: i,
+                              stopCount: selectedRoute.stops.length,
+                              zoom: _zoom,
+                            ) &&
+                            !ybsStopLabelDuplicatesEarlier(
+                              selectedRoute.stops,
+                              i,
+                              zoom: _zoom,
+                            ))
                           Marker(
                             point: selectedRoute.stops[i].point,
                             width: 140,
@@ -1234,10 +1294,11 @@ class _YbsRouteDetailPageState extends State<YbsRouteDetailPage> {
               markers: [
                 for (var i = 0; i < stops.length; i++)
                   if (ybsShowStopLabel(
-                    index: i,
-                    stopCount: stops.length,
-                    zoom: _zoom,
-                  ))
+                        index: i,
+                        stopCount: stops.length,
+                        zoom: _zoom,
+                      ) &&
+                      !ybsStopLabelDuplicatesEarlier(stops, i, zoom: _zoom))
                     Marker(
                       point: stops[i].point,
                       width: 140,

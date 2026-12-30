@@ -26,6 +26,26 @@ bool transitShowStopLabel({
   required double zoom,
 }) => ybsShowStopLabel(index: index, stopCount: stopCount, zoom: zoom);
 
+/// Whether stop [index]'s map label would repeat an earlier stop's
+/// label (same name nearby, e.g. the return-leg copy of a stop).
+/// See `stopLabelDuplicatesEarlier` on the YBS page.
+bool transitStopLabelDuplicatesEarlier(
+  List<TransitStop> stops,
+  int index, {
+  required double zoom,
+}) => stopLabelDuplicatesEarlier(
+  stops: [
+    for (final stop in stops)
+      (
+        name: '${stop.nameMy}|${stop.nameEn}',
+        latitude: stop.latitude,
+        longitude: stop.longitude,
+      ),
+  ],
+  index: index,
+  zoom: zoom,
+);
+
 /// Icon for a transit [mode] as seeded by the backend
 /// (skytrain / metro / rail / ferry / tram / train / bus).
 IconData transitModeIcon(String mode) => switch (mode.toLowerCase()) {
@@ -527,7 +547,8 @@ class _TransitRoutesPageState extends State<TransitRoutesPage> {
               if (selected != null)
                 MarkerLayer(markers: [
                   for (var i = 0; i < selected.stops.length; i++)
-                    if (transitShowStopLabel(index: i, stopCount: selected.stops.length, zoom: _zoom))
+                    if (transitShowStopLabel(index: i, stopCount: selected.stops.length, zoom: _zoom) &&
+                        !transitStopLabelDuplicatesEarlier(selected.stops, i, zoom: _zoom))
                       Marker(
                         point: selected.stops[i].point,
                         width: 140, height: 44,
@@ -1043,10 +1064,11 @@ class _TransitRouteDetailPageState extends State<TransitRouteDetailPage> {
               markers: [
                 for (var i = 0; i < stops.length; i++)
                   if (transitShowStopLabel(
-                    index: i,
-                    stopCount: stops.length,
-                    zoom: _zoom,
-                  ))
+                        index: i,
+                        stopCount: stops.length,
+                        zoom: _zoom,
+                      ) &&
+                      !transitStopLabelDuplicatesEarlier(stops, i, zoom: _zoom))
                     Marker(
                       point: stops[i].point,
                       width: 140,

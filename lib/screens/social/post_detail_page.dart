@@ -52,6 +52,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   bool get _canReplay => _path.length >= 2 || _tripId.isNotEmpty;
 
+  /// The blog-video card (create / watch / share the MP4 file to
+  /// other social apps) is owner-only, matching the backend video
+  /// jobs, so it shows on my own post — not on a friend's.
+  bool get _mine => _post.ownedBy(
+    AppSettings.instance.authUserId,
+    name: AppSettings.instance.authName,
+  );
+
   @override
   void initState() {
     super.initState();
@@ -272,11 +280,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
               ),
             ],
           ),
-          if (VideoJobService.instance.pendingFor(
-                serverTripId: _tripId,
-                localTripId: _post.tripLogId ?? '',
-              ) !=
-              null) ...[
+          if (!_mine &&
+              VideoJobService.instance.pendingFor(
+                    serverTripId: _tripId,
+                    localTripId: _post.tripLogId ?? '',
+                  ) !=
+                  null) ...[
             const SizedBox(height: 10),
             const Align(
               alignment: Alignment.centerLeft,
@@ -376,6 +385,20 @@ class _PostDetailPageState extends State<PostDetailPage> {
               onPressed: () => openClipReplay(context, _post),
               icon: const Icon(Icons.play_circle_outline),
               label: const Text('Replay route'),
+            ),
+          ],
+          if (_mine &&
+              (_tripId.isNotEmpty ||
+                  (_post.tripLogId ?? '').isNotEmpty)) ...[
+            const SizedBox(height: 12),
+            TripVideoJobCard(
+              serverTripId: _tripId,
+              localTripId: _post.tripLogId ?? '',
+              title: _post.title.isNotEmpty
+                  ? _post.title
+                  : (_post.routeName.isNotEmpty
+                        ? _post.routeName
+                        : 'TravelNote trip'),
             ),
           ],
           if (_loadingMedia && _galleryMedia.isEmpty) ...[

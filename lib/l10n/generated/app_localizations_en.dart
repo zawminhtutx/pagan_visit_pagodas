@@ -1635,7 +1635,11 @@ Start a trip and finish it to share your journey.';
   String get videoJobWatch => 'Watch';
 
   @override
-  String get videoJobShare => 'Share video';
+  String get videoJobShare => 'Share video file';
+
+  @override
+  String get videoJobShareDownloading =>
+      'Downloading the video file to share…';
 
   @override
   String get videoJobLogin => 'Sign in to create a video for this trip.';

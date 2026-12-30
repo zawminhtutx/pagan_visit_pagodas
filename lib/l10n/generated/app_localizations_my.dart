@@ -1635,7 +1635,11 @@ class AppLocalizationsMy extends AppLocalizations {
   String get videoJobWatch => 'ကြည့်မည်';
 
   @override
-  String get videoJobShare => 'ဗီဒီယို မျှဝေမည်';
+  String get videoJobShare => 'ဗီဒီယို file မျှဝေမည်';
+
+  @override
+  String get videoJobShareDownloading =>
+      'မျှဝေရန် ဗီဒီယို file ဒေါင်းလုဒ်လုပ်နေသည်…';
 
   @override
   String get videoJobLogin => 'ဒီခရီးအတွက် ဗီဒီယို ဖန်တီးရန် အကောင့်ဝင်ပါ။';

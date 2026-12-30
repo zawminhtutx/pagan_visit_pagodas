@@ -78,6 +78,7 @@ class _TripVideoJobCardState extends State<TripVideoJobCard> {
   String _style = 'standard';
   TripVideoJob? _job;
   bool _busy = false;
+  bool _sharing = false;
   bool _loadingJob = false;
   Timer? _poll;
 
@@ -310,16 +311,40 @@ class _TripVideoJobCardState extends State<TripVideoJobCard> {
     );
   }
 
+  /// Shares the rendered blog video as an actual MP4 file through
+  /// the system share sheet, so Facebook/TikTok and other social
+  /// apps receive the video itself — not a link. The file is
+  /// downloaded first (streamed, see [BlogVideoShare]); the title
+  /// rides along as the caption text where the receiving app keeps it.
   Future<void> _share(TripVideoJob job) async {
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(content: Text(context.l10n.videoJobShareDownloading)),
+    );
     try {
+      final file = await BlogVideoShare.download(
+        url: job.videoUrl,
+        title: widget.title,
+        jobId: job.id,
+      );
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar();
       await SharePlus.instance.share(
-        ShareParams(text: '${widget.title}\n${job.videoUrl}'),
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'video/mp4')],
+          text: widget.title,
+        ),
       );
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
         SnackBar(content: Text(context.l10n.shareCardFailed)),
       );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
     }
   }
 
@@ -446,7 +471,8 @@ class _TripVideoJobCardState extends State<TripVideoJobCard> {
               _JobStatus(
                 job: job,
                 onWatch: job.isReady ? () => _watch(job) : null,
-                onShare: job.isReady ? () => _share(job) : null,
+                onShare: job.isReady && !_sharing ? () => _share(job) : null,
+                sharing: _sharing,
               ),
             ],
             const SizedBox(height: 14),
@@ -578,11 +604,17 @@ class _StyleChoice extends StatelessWidget {
 }
 
 class _JobStatus extends StatelessWidget {
-  const _JobStatus({required this.job, this.onWatch, this.onShare});
+  const _JobStatus({
+    required this.job,
+    this.onWatch,
+    this.onShare,
+    this.sharing = false,
+  });
 
   final TripVideoJob job;
   final VoidCallback? onWatch;
   final VoidCallback? onShare;
+  final bool sharing;
 
   @override
   Widget build(BuildContext context) {
@@ -665,8 +697,18 @@ class _JobStatus extends StatelessWidget {
                       foregroundColor: Brand.terracotta,
                       side: const BorderSide(color: Brand.terracotta),
                     ),
-                    icon: const Icon(Icons.ios_share),
-                    label: Text(l10n.videoJobShare),
+                    icon: sharing
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.ios_share),
+                    label: Text(
+                      sharing
+                          ? l10n.videoJobShareDownloading
+                          : l10n.videoJobShare,
+                    ),
                   ),
                 ),
               ],

@@ -2952,6 +2952,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
 
   String get videoJobShare;
 
+  String get videoJobShareDownloading;
+
   String get videoJobLogin;
 
   String get videoJobSavedPending;

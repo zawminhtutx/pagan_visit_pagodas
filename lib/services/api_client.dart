@@ -24,6 +24,7 @@ import 'package:bagan_pilgrimage/models/social.dart';
 import 'package:bagan_pilgrimage/models/travel_post.dart';
 import 'package:bagan_pilgrimage/models/travel_stats.dart';
 import 'package:bagan_pilgrimage/models/trip_log.dart';
+import 'package:bagan_pilgrimage/models/trip_video_job.dart';
 import 'package:bagan_pilgrimage/models/user_journey.dart';
 import 'package:bagan_pilgrimage/models/user_profile.dart';
 import 'package:bagan_pilgrimage/services/app_settings.dart';
@@ -1365,6 +1366,68 @@ class ApiClient {
 
   Future<void> deleteTripMoment(String serverTripId, String mediaId) async {
     await _send('DELETE', '/trips/$serverTripId/media/$mediaId');
+  }
+
+  // Server-rendered trip video ("Create Video") contract:
+  //   POST /trips/:tripId/video-jobs {style: standard|premium}
+  //        -> 201 {job}; premium style is 403 when not Premium
+  //   GET  /trips/:tripId/video-jobs -> {jobs: [...]}
+  //   GET  /video-jobs/:id           -> {job}
+  // Paths are relative to the /api/v1 base like every other call,
+  // and go through _request, so auth + 401 refresh + the offline
+  // fast-fail (ApiException.isOffline) apply unchanged.
+
+  TripVideoJob _videoJobFrom(dynamic raw) {
+    final map = raw is Map ? (raw['job'] ?? raw) : null;
+    if (map is! Map) throw ApiException('Server တုံ့ပြန်ချက် ပုံစံမမှန်ပါ။');
+    final job = TripVideoJob.fromJson(Map<String, dynamic>.from(map));
+    return job.videoUrl.isEmpty
+        ? job
+        : job.copyWith(videoUrl: resolveMediaUrl(job.videoUrl));
+  }
+
+  Future<TripVideoJob> createTripVideoJob(
+    String serverTripId, {
+    required String style,
+  }) async {
+    final raw = await _request(
+      'POST',
+      '/trips/${Uri.encodeComponent(serverTripId)}/video-jobs',
+      body: {'style': style},
+    );
+    return _videoJobFrom(raw);
+  }
+
+  Future<List<TripVideoJob>> tripVideoJobs(String serverTripId) async {
+    final raw = await _request(
+      'GET',
+      '/trips/${Uri.encodeComponent(serverTripId)}/video-jobs',
+    );
+    final List<dynamic> items = switch (raw) {
+      final List<dynamic> list => list,
+      final Map map => (map['jobs'] ?? map['items']) as List<dynamic>? ??
+          const <dynamic>[],
+      _ => const <dynamic>[],
+    };
+    final jobs = [
+      for (final item in items)
+        if (item is Map) _videoJobFrom(item),
+    ];
+    // Newest first, whatever order the server used.
+    jobs.sort(
+      (a, b) => (b.createdAt ?? DateTime(0)).compareTo(
+        a.createdAt ?? DateTime(0),
+      ),
+    );
+    return jobs;
+  }
+
+  Future<TripVideoJob> videoJob(String jobId) async {
+    final raw = await _request(
+      'GET',
+      '/video-jobs/${Uri.encodeComponent(jobId)}',
+    );
+    return _videoJobFrom(raw);
   }
 
   // Auto trip-replay Clips + travel stats contract (backend in

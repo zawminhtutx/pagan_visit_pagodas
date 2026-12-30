@@ -8,6 +8,7 @@ import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/screens/video/trip_video_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
+import 'package:bagan_pilgrimage/widgets/trip_video_job_card.dart';
 
 class CreateVideoPage extends StatefulWidget {
   const CreateVideoPage({
@@ -333,6 +334,15 @@ class _CreateVideoPageState extends State<CreateVideoPage> {
                           ),
                         ),
                       ),
+                      if (trip.log != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                          child: TripVideoJobCard(
+                            serverTripId: trip.log!.serverTripId,
+                            localTripId: trip.log!.id,
+                            title: trip.title,
+                          ),
+                        ),
                       const Divider(height: 1),
                       _SettingRow(
                         title: 'ခရီးအမျိုးအစား',

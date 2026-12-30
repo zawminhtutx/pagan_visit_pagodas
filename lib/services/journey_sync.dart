@@ -10,6 +10,7 @@ import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/network_status.dart';
 import 'package:bagan_pilgrimage/services/social_service.dart';
 import 'package:bagan_pilgrimage/services/trip_moment_sync.dart';
+import 'package:bagan_pilgrimage/services/video_job_service.dart';
 
 class JourneySync extends ChangeNotifier with WidgetsBindingObserver {
   JourneySync._();
@@ -149,6 +150,11 @@ class JourneySync extends ChangeNotifier with WidgetsBindingObserver {
         await FreeTripService.reconcileActive();
         // Photo/video moments queued while offline / logged out.
         await TripMomentSync.retryPending();
+        // Create-video requests queued offline: send them for the
+        // same trip now that connectivity is back (syncNow runs on
+        // start, reconnect and app resume). After trip sync above,
+        // so a trip finished offline has its server id by now.
+        await VideoJobService.instance.retryPending();
       } catch (_) {}
       await SocialService.instance.syncPosts();
       await SocialService.instance.loadProfile();

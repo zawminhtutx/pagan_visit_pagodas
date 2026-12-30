@@ -16,6 +16,7 @@ import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/premium_upsell_sheet.dart';
 import 'package:bagan_pilgrimage/widgets/trip_share_card.dart';
+import 'package:bagan_pilgrimage/widgets/trip_video_job_card.dart';
 
 /// One polished trip detail screen: route map with polyline and
 /// moment/place pins, terracotta summary card (distance, duration,
@@ -421,6 +422,15 @@ class _TripLogDetailPageState extends State<TripLogDetailPage> {
                     ],
                   ),
                 ),
+              ),
+            ),
+          if (!_log.isOpen)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: TripVideoJobCard(
+                serverTripId: _log.serverTripId,
+                localTripId: _log.id,
+                title: _log.routeName,
               ),
             ),
           if (mapPoints.isNotEmpty)

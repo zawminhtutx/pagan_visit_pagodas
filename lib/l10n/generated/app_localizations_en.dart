@@ -1592,4 +1592,74 @@ Start a trip and finish it to share your journey.';
   String directionsToTitle(String name) {
     return 'Directions to $name';
   }
+
+  @override
+  String get videoJobTitle => 'Create video';
+
+  @override
+  String get videoJobBody => 'Turn this trip into a shareable video: route, photos and videos in one film.';
+
+  @override
+  String get videoJobStandard => 'Standard';
+
+  @override
+  String get videoJobStandardBody => 'Free · 720p · TravelNote watermark';
+
+  @override
+  String get videoJobPremium => 'Premium';
+
+  @override
+  String get videoJobPremiumBody => 'HD · no watermark · Premium effects';
+
+  @override
+  String get videoJobCreate => 'Create';
+
+  @override
+  String get videoJobQueued => 'Queued — waiting to render…';
+
+  @override
+  String get videoJobRendering => 'Rendering your video…';
+
+  @override
+  String get videoJobReady => 'Your video is ready';
+
+  @override
+  String get videoJobFailed => 'Video rendering failed';
+
+  @override
+  String get videoJobPending => 'Pending';
+
+  @override
+  String get videoJobPendingBody => 'Saved on this phone. It will be created automatically for this trip when internet returns.';
+
+  @override
+  String get videoJobRetry => 'Retry';
+
+  @override
+  String get videoJobWatch => 'Watch';
+
+  @override
+  String get videoJobShare => 'Share video';
+
+  @override
+  String get videoJobLogin => 'Sign in to create a video for this trip.';
+
+  @override
+  String get videoJobSavedPending => 'No internet — saved as Pending. It will be created when you are back online.';
+
+  @override
+  String get videoJobCreateFailed => 'Could not start the video. Try again.';
+
+  @override
+  String get videoJobPremiumRequired => 'The Premium style needs Premium.';
+
+  @override
+  String get videoJobCancelPending => 'Cancel pending';
+
+  @override
+  String get videoJobWatermark => 'watermark';
+
+  @override
+  String get videoJobNoWatermark => 'no watermark';
+
 }

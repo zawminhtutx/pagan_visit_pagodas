@@ -35,6 +35,9 @@ class _TripLogsPageState extends State<TripLogsPage> {
       if (mounted) setState(() => _now = DateTime.now());
     });
     LiveTripTracker.instance.addListener(_onTracker);
+    // Pending offline create-video badge per trip row.
+    VideoJobService.instance.addListener(_onTracker);
+    unawaited(VideoJobService.instance.loadPending());
     // Retry queued sync and pick up a server active trip, then refresh.
     unawaited(() async {
       await FreeTripService.retryPending();
@@ -47,6 +50,7 @@ class _TripLogsPageState extends State<TripLogsPage> {
   void dispose() {
     _clock?.cancel();
     LiveTripTracker.instance.removeListener(_onTracker);
+    VideoJobService.instance.removeListener(_onTracker);
     super.dispose();
   }
 
@@ -194,6 +198,12 @@ class _TripLogsPageState extends State<TripLogsPage> {
                       if (log.isCancelled) l10n.tripCancelledLabel,
                       if (log.isOpen) l10n.continueTrip,
                       if (log.needsSync) l10n.tripSyncPending,
+                      if (VideoJobService.instance.pendingFor(
+                            serverTripId: log.serverTripId,
+                            localTripId: log.id,
+                          ) !=
+                          null)
+                        l10n.videoJobPending,
                     ].join('  •  '),
                   ),
                   isThreeLine: true,

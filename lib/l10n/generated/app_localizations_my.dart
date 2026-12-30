@@ -1592,4 +1592,74 @@ class AppLocalizationsMy extends AppLocalizations {
   String directionsToTitle(String name) {
     return '$name သို့ လမ်းညွှန်';
   }
+
+  @override
+  String get videoJobTitle => 'ဗီဒီယို ဖန်တီးမည်';
+
+  @override
+  String get videoJobBody => 'ဒီခရီးကို လမ်းကြောင်း၊ ဓာတ်ပုံ၊ video ပါတဲ့ မျှဝေနိုင်သော ဗီဒီယိုအဖြစ် ပြောင်းပါ။';
+
+  @override
+  String get videoJobStandard => 'Standard';
+
+  @override
+  String get videoJobStandardBody => 'အခမဲ့ · 720p · TravelNote watermark ပါမည်';
+
+  @override
+  String get videoJobPremium => 'Premium';
+
+  @override
+  String get videoJobPremiumBody => 'HD · watermark မပါ · Premium effects ပါမည်';
+
+  @override
+  String get videoJobCreate => 'ဖန်တီးမည်';
+
+  @override
+  String get videoJobQueued => 'စောင့်ဆိုင်းနေသည် — render လုပ်ရန် တန်းစီနေသည်…';
+
+  @override
+  String get videoJobRendering => 'ဗီဒီယို render လုပ်နေသည်…';
+
+  @override
+  String get videoJobReady => 'ဗီဒီယို အဆင်သင့်ဖြစ်ပါပြီ';
+
+  @override
+  String get videoJobFailed => 'ဗီဒီယို render မအောင်မြင်ပါ';
+
+  @override
+  String get videoJobPending => 'စောင့်ဆိုင်းဆဲ';
+
+  @override
+  String get videoJobPendingBody => 'ဒီဖုန်းမှာ သိမ်းထားပါသည်။ Internet ပြန်ရရင် ဒီခရီးအတွက် အလိုအလျောက် ဖန်တီးပေးပါမည်။';
+
+  @override
+  String get videoJobRetry => 'ထပ်ကြိုးစားမည်';
+
+  @override
+  String get videoJobWatch => 'ကြည့်မည်';
+
+  @override
+  String get videoJobShare => 'ဗီဒီယို မျှဝေမည်';
+
+  @override
+  String get videoJobLogin => 'ဒီခရီးအတွက် ဗီဒီယို ဖန်တီးရန် အကောင့်ဝင်ပါ။';
+
+  @override
+  String get videoJobSavedPending => 'Internet မရှိပါ — Pending အဖြစ် သိမ်းထားပါသည်။ Online ပြန်ဖြစ်ရင် ဖန်တီးပေးပါမည်။';
+
+  @override
+  String get videoJobCreateFailed => 'ဗီဒီယို စတင်၍ မရပါ။ ထပ်ကြိုးစားပါ။';
+
+  @override
+  String get videoJobPremiumRequired => 'Premium style အတွက် Premium လိုအပ်ပါသည်။';
+
+  @override
+  String get videoJobCancelPending => 'Pending ဖျက်မည်';
+
+  @override
+  String get videoJobWatermark => 'watermark ပါ';
+
+  @override
+  String get videoJobNoWatermark => 'watermark မပါ';
+
 }

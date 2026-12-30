@@ -375,14 +375,7 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
                         fullscreen: _mapFullscreen,
                         onPressed: _toggleMapFullscreen,
                       ),
-                    ],
-                  ),
-                ),
-                Positioned(
-                  right: 8,
-                  bottom: 32,
-                  child: Column(
-                    children: [
+                      const SizedBox(height: 8),
                       CompassButton(
                         rotation: _rotation,
                         onPressed: _resetNorth,

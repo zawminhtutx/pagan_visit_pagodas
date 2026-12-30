@@ -89,8 +89,8 @@ class CompassButton extends StatelessWidget {
       customBorder: const CircleBorder(),
       onTap: onPressed,
       child: SizedBox(
-        width: 48,
-        height: 48,
+        width: 40,
+        height: 40,
         child: Tooltip(
           message: 'မြောက်အရပ်',
           child: AnimatedRotation(

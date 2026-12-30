@@ -1663,6 +1663,24 @@ class AppLocalizationsMy extends AppLocalizations {
   String get videoJobNoWatermark => 'watermark မပါ';
 
   @override
+  String get videoJobHeading => 'ခရီးပြန်ကြည့် မျှဝေမည်';
+
+  @override
+  String get videoJobAttachedTitle => 'ခရီး ဗီဒီယို';
+
+  @override
+  String get videoJobSave => 'Save';
+
+  @override
+  String get videoJobSaveFirst => 'ဗီဒီယို အရင် ဖန်တီးပါ — အဆင်သင့်ဖြစ်ရင် Save က MP4 ကို gallery ထဲ သိမ်းပေးပါမည်။';
+
+  @override
+  String get videoJobSavedToGallery => 'ဗီဒီယို gallery ထဲ သိမ်းပြီးပါပြီ';
+
+  @override
+  String get videoJobSavePreview => 'Preview ပုံ သိမ်းမည်';
+
+  @override
   String get businessSponsored => 'ကြော်ငြာ';
 
   @override

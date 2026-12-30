@@ -1265,6 +1265,12 @@ class ApiClient {
     return _parseFeedItems(items);
   }
 
+  /// Attached blog-video URLs may arrive relative, like moment URLs.
+  TravelPost _withResolvedBlogVideo(TravelPost post) =>
+      post.blogVideoUrl.isEmpty
+      ? post
+      : post.copyWith(blogVideoUrl: resolveMediaUrl(post.blogVideoUrl));
+
   /// Feed items are trips (type 'trip' or absent, existing shape) merged
   /// with place posts (type 'place_review') and auto trip-replay clips
   /// (type 'clip' / kind 'trip_replay'). Unknown types are skipped so a
@@ -1279,12 +1285,15 @@ class ApiClient {
           item['type'].toString() == 'clip' ||
           item['type'].toString() == 'trip_replay' ||
           item['kind']?.toString() == 'trip_replay')
-        TravelPost.fromFeedItem(item),
+        _withResolvedBlogVideo(TravelPost.fromFeedItem(item)),
   ];
 
   Future<List<TravelPost>> myTrips() async {
     final items = await _sendList('GET', '/trips');
-    return [for (final item in items) TravelPost.fromServerTrip(item)];
+    return [
+      for (final item in items)
+        _withResolvedBlogVideo(TravelPost.fromServerTrip(item)),
+    ];
   }
 
   /// One server trip/post by id (notification tap opens the post).
@@ -1296,7 +1305,7 @@ class ApiClient {
     if ((body['id']?.toString() ?? '').isEmpty) {
       throw ApiException('Post ကို ရှာမတွေ့ပါ။');
     }
-    return TravelPost.fromServerTrip(body);
+    return _withResolvedBlogVideo(TravelPost.fromServerTrip(body));
   }
 
   Future<void> likeTrip(String tripId) async {

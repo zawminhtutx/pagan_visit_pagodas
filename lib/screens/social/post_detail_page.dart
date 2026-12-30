@@ -40,6 +40,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
   List<TripMedia> _moments = const [];
   bool _loadingMedia = false;
 
+  /// Ready blog video attached to this post, playable by viewers.
+  /// Seeded from the post payload (`blogVideoUrl` and friends, see
+  /// TravelPost.blogVideoUrlFrom); when the payload carries none,
+  /// the video-jobs list is tried once — if the backend keeps jobs
+  /// owner-only it refuses and the attached card simply stays
+  /// hidden for viewers (backend limitation, noted in the PR).
+  String _attachedVideoUrl = '';
+
   List<PostMedia> get _galleryMedia =>
       postMediaWithMoments(_post.media, _moments);
 
@@ -63,8 +71,10 @@ class _PostDetailPageState extends State<PostDetailPage> {
   @override
   void initState() {
     super.initState();
+    _attachedVideoUrl = _post.blogVideoUrl;
     _loadRouteIfNeeded();
     _loadMoments();
+    _loadAttachedVideo();
     // Pending offline create-video badge for this post's trip.
     VideoJobService.instance.addListener(_onVideoQueue);
     unawaited(VideoJobService.instance.loadPending());
@@ -79,6 +89,27 @@ class _PostDetailPageState extends State<PostDetailPage> {
   void _onVideoQueue() {
     if (mounted) setState(() {});
   }
+
+  Future<void> _loadAttachedVideo() async {
+    if (_attachedVideoUrl.isNotEmpty || _tripId.isEmpty) return;
+    if (!AppSettings.instance.isLoggedIn) return;
+    try {
+      final jobs = await ApiClient.instance.tripVideoJobs(_tripId);
+      if (!mounted) return;
+      for (final job in jobs) {
+        if (job.isReady) {
+          setState(() => _attachedVideoUrl = job.videoUrl);
+          return;
+        }
+      }
+    } catch (_) {
+      // Owner-only jobs / private trip / offline: no attached card.
+    }
+  }
+
+  String get _videoTitle => _post.title.isNotEmpty
+      ? _post.title
+      : (_post.routeName.isNotEmpty ? _post.routeName : 'TravelNote trip');
 
   /// Loads the trip's moments from the server and, for the owner's
   /// own trip on this device, from the local log (local files show
@@ -387,6 +418,18 @@ class _PostDetailPageState extends State<PostDetailPage> {
               label: const Text('Replay route'),
             ),
           ],
+          if (!_mine && _attachedVideoUrl.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            AttachedTripVideoCard(
+              url: _attachedVideoUrl,
+              title: _videoTitle,
+              tripDate: _post.tripStartedAt ?? _post.createdAt,
+              distanceMeters: _post.distanceMeters,
+              duration: _post.duration,
+              path: _path,
+              stops: _post.stops,
+            ),
+          ],
           if (_mine &&
               (_tripId.isNotEmpty ||
                   (_post.tripLogId ?? '').isNotEmpty)) ...[
@@ -394,11 +437,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
             TripVideoJobCard(
               serverTripId: _tripId,
               localTripId: _post.tripLogId ?? '',
-              title: _post.title.isNotEmpty
-                  ? _post.title
-                  : (_post.routeName.isNotEmpty
-                        ? _post.routeName
-                        : 'TravelNote trip'),
+              title: _videoTitle,
+              tripDate: _post.tripStartedAt ?? _post.createdAt,
+              distanceMeters: _post.distanceMeters,
+              duration: _post.duration,
+              path: _path,
+              stops: _post.stops,
+              initialVideoUrl: _attachedVideoUrl,
             ),
           ],
           if (_loadingMedia && _galleryMedia.isEmpty) ...[

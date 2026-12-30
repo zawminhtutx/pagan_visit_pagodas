@@ -46,7 +46,10 @@ class FeedbackItem {
     message: json['message']?.toString() ?? '',
     status: (json['status']?.toString() ?? 'NEW').toUpperCase(),
     createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? ''),
+    // Backend sends the developer reply as `adminNote`; without it the
+    // admin's read/resolve note never showed under "my feedback".
     reply:
+        json['adminNote']?.toString() ??
         json['reply']?.toString() ??
         json['adminReply']?.toString() ??
         json['response']?.toString() ??

@@ -7,21 +7,28 @@ import 'package:bagan_pilgrimage/screens/routes/ybs_routes_page.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 
 /// Transit entry card for one city — Yangon YBS, Bangkok BTS/MRT/…,
-/// Prague Metro/Tram/… — or nothing when the city has no seeded
-/// transit lines.
+/// Prague Metro/Tram/…, or any admin-added city discovered from the
+/// backend city index (e.g. Mandalay, with a generic title/badge) —
+/// or nothing when the city has no transit lines.
 ///
 /// Used for both the GPS (current-location) city and the manually
 /// selected browsing city, on the Trips and Explore screens, so
-/// selecting Yangon / Bangkok / Prague always surfaces its lines
-/// even when the user is physically somewhere else. The current
-/// location stays authoritative for trip filing; this card only
-/// makes the selected city's lines reachable for browsing.
+/// selecting a transit city always surfaces its lines even when the
+/// user is physically somewhere else. The current location stays
+/// authoritative for trip filing; this card only makes the selected
+/// city's lines reachable for browsing.
+///
+/// [transitIndex] is the discovered city index (cached, then
+/// refreshed by the screen). With an empty index — guest, offline
+/// with no cache, or a failed fetch — the seeded Yangon/Bangkok/
+/// Prague cards still show exactly as before.
 class CityTransitCard extends StatelessWidget {
   const CityTransitCard({
     super.key,
     required this.city,
     this.center,
     this.isCurrentLocation = false,
+    this.transitIndex = const [],
   });
 
   final TripCity city;
@@ -35,21 +42,51 @@ class CityTransitCard extends StatelessWidget {
   /// card can say so next to a browsing-city card.
   final bool isCurrentLocation;
 
+  /// Discovered transit cities from `GET /transit/cities`.
+  final List<TransitCityIndexEntry> transitIndex;
+
   @override
   Widget build(BuildContext context) {
-    final entryId = transitEntryCityIdFor(city.id, engName: city.engName);
+    final entryId = transitEntryCityIdFor(
+      city.id,
+      engName: city.engName,
+      index: transitIndex,
+    );
     if (entryId == null) return const SizedBox.shrink();
+    final indexEntry = transitIndexEntryFor(
+      city.id,
+      engName: city.engName,
+      index: transitIndex,
+    );
     final isYangon = entryId == 'yangon';
+    final isBangkok = entryId == 'bangkok';
     final isPrague = entryId == 'prague';
+    // Names: the catalog city first, then the index row (a city
+    // synthesized from the index may only carry one of the two).
+    final mmName = city.mmName.isNotEmpty
+        ? city.mmName
+        : (indexEntry?.mmName ?? '');
+    final engName = city.engName.isNotEmpty
+        ? city.engName
+        : (indexEntry?.engName ?? '');
+    final displayName = mmName.isNotEmpty ? mmName : engName;
     final title = isYangon
         ? 'YBS ယာဉ်လိုင်းများ'
-        : '${city.mmName} သယ်ယူပို့ဆောင်ရေး လိုင်းများ';
+        : '$displayName သယ်ယူပို့ဆောင်ရေး လိုင်းများ';
+    final routeCount = indexEntry?.routeCount;
+    final stopCount = indexEntry?.stopCount;
     final subtitle = isYangon
         ? 'ရန်ကုန် bus လမ်းကြောင်းနှင့် မှတ်တိုင်များ'
         : isPrague
         ? 'Metro A/B/C · Tram · ရထား လိုင်းများနှင့် ဘူတာများ'
-        : 'BTS · MRT · Airport Rail Link · လှေ · '
-              'ရထား လိုင်းများနှင့် ဘူတာများ';
+        : isBangkok
+        ? 'BTS · MRT · Airport Rail Link · လှေ · '
+              'ရထား လိုင်းများနှင့် ဘူတာများ'
+        : routeCount != null && stopCount != null
+        ? 'ယာဉ်လိုင်း $routeCount လိုင်း · မှတ်တိုင် $stopCount ခု'
+        : routeCount != null
+        ? 'ယာဉ်လိုင်း $routeCount လိုင်းနှင့် မှတ်တိုင်များ'
+        : 'ယာဉ်လိုင်းများနှင့် မှတ်တိုင်များ';
     return Card(
       clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.zero,
@@ -60,8 +97,8 @@ class CityTransitCard extends StatelessWidget {
                 ? const YbsRoutesPage()
                 : TransitRoutesPage(
                     cityId: entryId,
-                    cityNameMy: city.mmName,
-                    cityNameEn: city.engName,
+                    cityNameMy: mmName.isNotEmpty ? mmName : engName,
+                    cityNameEn: engName.isNotEmpty ? engName : mmName,
                     center: center ?? city.point,
                   ),
           ),
@@ -78,21 +115,27 @@ class CityTransitCard extends StatelessWidget {
           child: Row(
             children: [
               TransitBadge(
+                // Discovered cities get the generic transit icon —
+                // never Bangkok's BTS / Prague's Metro branding.
                 mode: isYangon
                     ? 'bus'
                     : isPrague
                     ? 'tram'
-                    : 'metro',
+                    : isBangkok
+                    ? 'metro'
+                    : '',
                 shortName: isYangon
                     ? 'YBS'
                     : isPrague
                     ? 'A'
-                    : 'BTS',
-                colorValue: isYangon
-                    ? null
-                    : isPrague
+                    : isBangkok
+                    ? 'BTS'
+                    : _genericBadgeLabel(engName, entryId),
+                colorValue: isPrague
                     ? 0xFF00A550
-                    : 0xFF8DC63F,
+                    : isBangkok
+                    ? 0xFF8DC63F
+                    : null,
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -122,5 +165,14 @@ class CityTransitCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Badge pill for a discovered city: the first letters of its
+  /// English name (`Mandalay` -> `MAN`), falling back to the city id.
+  static String _genericBadgeLabel(String engName, String entryId) {
+    final letters = engName.replaceAll(RegExp(r'[^A-Za-z]'), '');
+    final source = letters.isNotEmpty ? letters : entryId;
+    final label = source.length <= 3 ? source : source.substring(0, 3);
+    return label.toUpperCase();
   }
 }

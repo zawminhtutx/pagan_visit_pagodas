@@ -101,6 +101,15 @@ class _ExplorePageState extends State<ExplorePage> {
   LatLng? _origin = TripSession.here;
   bool _userPickedCountryCity = false;
 
+  /// Cities with admin transit lines, discovered from the backend
+  /// (`GET /transit/cities`): cached copy first (offline), then a
+  /// fresh fetch on every screen load — switching back to Explore
+  /// recreates this state, so a newly added city (e.g. Mandalay)
+  /// appears without an app restart. Empty (guest / offline with no
+  /// cache / fetch failed) still shows the seeded Yangon/Bangkok/
+  /// Prague cards.
+  List<TransitCityIndexEntry> _transitIndex = const [];
+
   @override
   void initState() {
     super.initState();
@@ -117,6 +126,7 @@ class _ExplorePageState extends State<ExplorePage> {
     _refresh();
     _loadCountriesCities();
     _loadGpsDefault();
+    _loadTransitIndex();
   }
 
   List<TripCity> get _cities => customTripCitiesForCountry(
@@ -134,29 +144,28 @@ class _ExplorePageState extends State<ExplorePage> {
     return _selectedCity?.id == _cityId ? _selectedCity : null;
   }
 
-  /// Transit cards to show: the selected city when it has lines;
-  /// in the all-cities view, the selected country's transit cities
-  /// (Yangon / Bangkok / Prague), synthesized if the city list has
-  /// not loaded yet so the lines never wait on the catalog.
-  List<TripCity> get _transitCities {
-    final selected = _cityObject;
-    if (_cityId.isNotEmpty) {
-      return selected != null &&
-              transitEntryCityIdFor(
-                    selected.id,
-                    engName: selected.engName,
-                  ) !=
-                  null
-          ? [selected]
-          : const [];
+  /// Cached city index first, then a fresh fetch; rebuilds only
+  /// when the index actually changed, so this never loops.
+  Future<void> _loadTransitIndex() async {
+    final cached = await TransitCache.cachedCityIndex();
+    if (!mounted) return;
+    if (cached.isNotEmpty &&
+        transitCityIndexSignature(cached) !=
+            transitCityIndexSignature(_transitIndex)) {
+      setState(() => _transitIndex = cached);
     }
-    final found = <String, TripCity>{};
-    for (final city in _cities) {
-      final entry = transitEntryCityIdFor(city.id, engName: city.engName);
-      if (entry != null) found.putIfAbsent(entry, () => city);
+    final fresh = await TransitCache.refreshCityIndex();
+    if (!mounted || fresh == null) return;
+    if (transitCityIndexSignature(fresh) !=
+        transitCityIndexSignature(_transitIndex)) {
+      setState(() => _transitIndex = fresh);
     }
-    if (found.isEmpty) {
-      final fallback = switch (normalizeRecommendedCountryId(_countryId)) {
+  }
+
+  /// Seeded transit city of a country, synthesized so its card
+  /// never waits on (or disappears with) the catalog/index.
+  TripCity? _seededTransitCity(String countryId) =>
+      switch (normalizeTransitCountryId(countryId)) {
         'thailand' => const TripCity(
           id: 'bangkok',
           mmName: 'ဘန်ကောက်',
@@ -183,8 +192,75 @@ class _ExplorePageState extends State<ExplorePage> {
         ),
         _ => null,
       };
-      if (fallback != null) found[fallback.id] = fallback;
+
+  /// Transit cards to show: the selected city when it has lines
+  /// (seeded, or discovered in the backend index — e.g. Mandalay);
+  /// in the all-cities view, every transit city of the selected
+  /// country: catalog cities with lines, index cities of that
+  /// country not in the catalog list yet (synthesized from the
+  /// index row), and always the country's seeded city so Yangon /
+  /// Bangkok / Prague never disappear.
+  List<TripCity> get _transitCities {
+    final selected = _cityObject;
+    if (_cityId.isNotEmpty) {
+      if (selected != null) {
+        return transitEntryCityIdFor(
+                  selected.id,
+                  engName: selected.engName,
+                  index: _transitIndex,
+                ) !=
+                null
+            ? [selected]
+            : const [];
+      }
+      // Selected id known but its city object has not loaded yet:
+      // a seeded/index match still surfaces the card.
+      final entry = transitIndexEntryFor(_cityId, index: _transitIndex);
+      final entryId = transitEntryCityIdFor(_cityId, index: _transitIndex);
+      if (entryId == null) return const [];
+      final known = cityById(entryId);
+      if (known != null) return [known];
+      return [
+        TripCity(
+          id: entryId,
+          mmName: entry?.mmName ?? '',
+          engName: entry?.engName ?? '',
+          latitude: 0,
+          longitude: 0,
+          countryId: entry?.countryId ?? _countryId,
+        ),
+      ];
     }
+    final found = <String, TripCity>{};
+    for (final city in _cities) {
+      final entry = transitEntryCityIdFor(
+        city.id,
+        engName: city.engName,
+        index: _transitIndex,
+      );
+      if (entry != null) found.putIfAbsent(entry, () => city);
+    }
+    for (final entry in _transitIndex) {
+      if (normalizeTransitCountryId(entry.countryId) !=
+          normalizeTransitCountryId(_countryId)) {
+        continue;
+      }
+      if (found.containsKey(entry.cityId)) continue;
+      // Prefer a known city (real pin/names) over the bare index row.
+      final known = cityById(entry.cityId);
+      found[entry.cityId] =
+          known ??
+          TripCity(
+            id: entry.cityId,
+            mmName: entry.mmName,
+            engName: entry.engName,
+            latitude: 0,
+            longitude: 0,
+            countryId: entry.countryId,
+          );
+    }
+    final seeded = _seededTransitCity(_countryId);
+    if (seeded != null) found.putIfAbsent(seeded.id, () => seeded);
     return found.values.toList();
   }
 
@@ -500,7 +576,10 @@ class _ExplorePageState extends State<ExplorePage> {
         for (final transitCity in _transitCities)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: CityTransitCard(city: transitCity),
+            child: CityTransitCard(
+              city: transitCity,
+              transitIndex: _transitIndex,
+            ),
           ),
         // Sponsored/business listings for the selected city (the
         // selected country in the all-cities view) + the advertise

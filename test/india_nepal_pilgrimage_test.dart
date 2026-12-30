@@ -106,5 +106,58 @@ void main() {
       expect(recommendedCountryName('NP', isMy: false), 'Nepal');
       expect(recommendedCountryName('india', isMy: true), 'အိန္ဒိယ');
     });
+
+    test('featured countries pin to the top of the ISO country list', () {
+      // Backend /countries is ~249 alphabetical rows: India/Nepal
+      // buried ~100/~160 rows down read as "not showing" on the
+      // phone, so Myanmar/India/Nepal/Thailand/Czechia pin first
+      // and the rest keep server order, with no duplicates.
+      TravelCountry row(String id, String code) =>
+          TravelCountry(id: id, code: code, mmName: id, engName: id);
+      final merged = withPilgrimageCountries([
+        row('afghanistan', 'AF'),
+        row('czechia', 'CZ'),
+        row('india', 'IN'),
+        row('myanmar', 'MM'),
+        row('nepal', 'NP'),
+        row('thailand', 'TH'),
+        row('zimbabwe', 'ZW'),
+      ]);
+      expect(
+        [for (final country in merged) country.id],
+        [
+          'myanmar',
+          'india',
+          'nepal',
+          'thailand',
+          'czechia',
+          'afghanistan',
+          'zimbabwe',
+        ],
+      );
+      // Offline seed (Myanmar only) still offers India/Nepal up top.
+      final offline = withPilgrimageCountries(const [TravelCountry.myanmar]);
+      expect(
+        [for (final country in offline) country.id],
+        ['myanmar', 'india', 'nepal'],
+      );
+    });
+
+    test('bundled picker cities exist for India/Nepal only', () {
+      expect(
+        bundledPilgrimageTripCities('india').map((city) => city.id),
+        containsAll(['bodh-gaya', 'rajgir', 'varanasi', 'kushinagar']),
+      );
+      expect(
+        bundledPilgrimageTripCities('NP').map((city) => city.id),
+        containsAll(['lumbini', 'kapilavastu', 'kathmandu']),
+      );
+      expect(bundledPilgrimageTripCities('myanmar'), isEmpty);
+      for (final city in bundledPilgrimageTripCities('india')) {
+        expect(city.countryId, 'india');
+        expect(city.available, isTrue);
+        expect(city.latitude, isNonZero);
+      }
+    });
   });
 }

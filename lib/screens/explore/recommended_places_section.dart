@@ -510,11 +510,15 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
             ],
           ),
           const SizedBox(height: 10),
-          // India/Nepal: recommended pilgrimage route order
-          // (Lumbini -> Bodh Gaya -> Sarnath -> Kushinagar, with the
-          // other stops between), opening the ordered stop list.
-          if (normalizeRecommendedCountryId(_countryId) == 'india' ||
-              normalizeRecommendedCountryId(_countryId) == 'nepal') ...[
+          // India/Nepal pilgrimage route order card: ALWAYS shown,
+          // not only after India/Nepal is picked in the country
+          // select. Explore opens on the GPS/Myanmar country and the
+          // recommended list is country-scoped, so gating this card
+          // on the selected country meant nothing India/Nepal was
+          // visible on opening Explore ("not showing" on the phone).
+          // The route itself is bundled, so it also shows for guests
+          // above the login prompt; server places stay login-only.
+          ...[
             Card(
               clipBehavior: Clip.antiAlias,
               color: Brand.cream,

@@ -1116,6 +1116,24 @@ class ApiClient {
     return (decoded['shareCount'] as num?)?.toInt() ?? 0;
   }
 
+  /// Saved Trips bookmark: reference to the original post (a
+  /// friend's shared post or my own), never a copy.
+  Future<void> saveTrip(String tripId) async {
+    await _send('POST', '/trips/$tripId/save');
+  }
+
+  Future<void> unsaveTrip(String tripId) async {
+    await _send('DELETE', '/trips/$tripId/save');
+  }
+
+  /// My bookmarked trip posts, newest save first. The server
+  /// re-checks visibility, so a post made private afterwards (or
+  /// an unfriended/blocked author) drops out of the list.
+  Future<List<TravelPost>> savedTrips() async {
+    final items = await _sendList('GET', '/me/saved-trips');
+    return _parseFeedItems(items);
+  }
+
   Future<void> updatePost({
     required String tripId,
     String? title,

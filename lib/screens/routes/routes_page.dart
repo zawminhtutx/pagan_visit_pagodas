@@ -12,6 +12,7 @@ import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 import 'package:bagan_pilgrimage/widgets/start_trip_section.dart';
 import 'package:bagan_pilgrimage/screens/trips/start_trip_map_page.dart';
+import 'package:bagan_pilgrimage/screens/trips/saved_trips_page.dart';
 
 class RoutesPage extends StatefulWidget {
   const RoutesPage({super.key, required this.data});
@@ -168,6 +169,25 @@ class _RoutesPageState extends State<RoutesPage> {
             data: widget.data,
             onChanged: _refresh,
             hideStartCard: true,
+          ),
+          // Saved Trips: bookmarked posts (friends' shared trips
+          // and my own) in one dedicated screen.
+          Card(
+            margin: const EdgeInsets.only(bottom: 24),
+            child: ListTile(
+              leading: const Icon(Icons.bookmark_outline),
+              title: const Text('သိမ်းထားသော ခရီးစဉ်များ'),
+              subtitle: const Text(
+                'သူငယ်ချင်းမျှဝေတဲ့ ခရီးစဉ်နဲ့ ကိုယ့် post တွေထဲက '
+                'သိမ်းထားတာများ',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const SavedTripsPage(),
+                ),
+              ),
+            ),
           ),
           // Transit lines (Yangon YBS / Bangkok / Prague):
           // current-location city only, hidden when that city has

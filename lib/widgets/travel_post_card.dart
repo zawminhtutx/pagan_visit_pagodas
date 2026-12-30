@@ -14,6 +14,13 @@ import 'package:bagan_pilgrimage/widgets/post_route_map.dart';
 
 final _savingRoutes = <String>{};
 
+/// Bookmark state changed from a card, keyed by server trip id, so
+/// the icon flips immediately even though the card is stateless and
+/// parents only refresh on pull. Server `savedByMe` stays the truth
+/// on the next fetch; an override only bridges until then.
+final _savedOverrides = ValueNotifier<Map<String, bool>>({});
+final _savingBookmarks = <String>{};
+
 class TravelPostCard extends StatelessWidget {
   const TravelPostCard({
     super.key,
@@ -23,6 +30,7 @@ class TravelPostCard extends StatelessWidget {
     this.onLike,
     this.onComment,
     this.onReact,
+    this.onSavedChanged,
     this.compact = false,
   });
 
@@ -32,6 +40,10 @@ class TravelPostCard extends StatelessWidget {
   final VoidCallback? onLike;
   final VoidCallback? onComment;
   final ValueChanged<String>? onReact;
+
+  /// Called after a bookmark save/unsave succeeds (Saved screen
+  /// removes the card when this reports false).
+  final ValueChanged<bool>? onSavedChanged;
   final bool compact;
 
   static const reactions = ['👍', '❤️', '😆', '😮', '😢'];
@@ -362,6 +374,25 @@ class TravelPostCard extends StatelessWidget {
                         : null,
                   ),
                 ),
+                Expanded(
+                  child: ValueListenableBuilder<Map<String, bool>>(
+                    valueListenable: _savedOverrides,
+                    builder: (context, overrides, _) {
+                      final saved =
+                          overrides[post.engagementId] ?? post.savedByMe;
+                      return _Action(
+                        icon: saved
+                            ? Icons.bookmark
+                            : Icons.bookmark_border,
+                        label: saved ? 'သိမ်းပြီး' : 'သိမ်းမည်',
+                        color: saved ? likeColor : muted,
+                        onPressed: post.canSave
+                            ? () => _toggleSave(context, saved)
+                            : null,
+                      );
+                    },
+                  ),
+                ),
               ],
             ),
           ),
@@ -369,6 +400,53 @@ class TravelPostCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Bookmark / un-bookmark this post for the Saved Trips screen.
+  /// Works on a friend's shared post and on my own post alike; the
+  /// server stores only a reference to the original trip.
+  Future<void> _toggleSave(BuildContext context, bool saved) async {
+    if (!ApiClient.instance.isLoggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('သိမ်းရန် login ဝင်ပါ။')),
+      );
+      return;
+    }
+    final key = post.engagementId;
+    if (key.isEmpty || _savingBookmarks.contains(key)) return;
+    _savingBookmarks.add(key);
+    // Flip first so the tap feels instant; revert on failure.
+    _savedOverrides.value = {..._savedOverrides.value, key: !saved};
+    try {
+      if (saved) {
+        await ApiClient.instance.unsaveTrip(key);
+      } else {
+        await ApiClient.instance.saveTrip(key);
+      }
+      onSavedChanged?.call(!saved);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            saved
+                ? 'သိမ်းထားသည်မှ ဖြုတ်ပြီးပါပြီ။'
+                : 'သိမ်းထားသော ခရီးစဉ်များထဲ သိမ်းပြီးပါပြီ။',
+          ),
+        ),
+      );
+    } catch (error) {
+      _savedOverrides.value = {..._savedOverrides.value, key: saved};
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
+      );
+    } finally {
+      _savingBookmarks.remove(key);
+    }
   }
 
   void _openDetail(BuildContext context) {
@@ -665,6 +743,29 @@ class TravelPostCard extends StatelessWidget {
                 onTap: () {
                   Navigator.pop(context);
                   _saveRoute(host);
+                },
+              ),
+            if (post.canSave)
+              ListTile(
+                leading: Icon(
+                  (_savedOverrides.value[post.engagementId] ??
+                          post.savedByMe)
+                      ? Icons.bookmark
+                      : Icons.bookmark_border,
+                ),
+                title: Text(
+                  (_savedOverrides.value[post.engagementId] ??
+                          post.savedByMe)
+                      ? 'သိမ်းထားသည်မှ ဖြုတ်မည်'
+                      : 'သိမ်းထားသော ခရီးစဉ်များထဲ သိမ်းမည်',
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _toggleSave(
+                    host,
+                    _savedOverrides.value[post.engagementId] ??
+                        post.savedByMe,
+                  );
                 },
               ),
             if (post.canReshare)

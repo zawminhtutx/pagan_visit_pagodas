@@ -1559,7 +1559,10 @@ Start a trip and finish it to share your journey.';
   String get editProfileTitle => 'Edit profile';
 
   @override
-  String get savedTripsTitle => 'Saved trips';
+  String get savedTripsTitle => 'Saved Trips';
+
+  @override
+  String get myChoicesTripsTitle => 'My Choices Trips';
 
   @override
   String get ybsLinesTitle => 'YBS bus lines';

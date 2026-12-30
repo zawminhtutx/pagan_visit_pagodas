@@ -1091,6 +1091,69 @@ Start a trip and finish it to share your journey.';
   String get communityTargetYbsRoute => 'YBS route';
 
   @override
+  String get communityTargetTransitCorrection => 'Transit line/stop';
+
+  @override
+  String get transitReportWrongInfo => 'Report wrong info';
+
+  @override
+  String get transitReportLoginRequired => 'Log in to report wrong transit info. An admin reviews every report.';
+
+  @override
+  String get transitReportIssueType => 'What is wrong?';
+
+  @override
+  String get transitIssueWrongStopName => 'Wrong stop name';
+
+  @override
+  String get transitIssueStopMissing => 'Stop is missing';
+
+  @override
+  String get transitIssueStopRemoved => 'Stop no longer exists';
+
+  @override
+  String get transitIssueWrongLocation => 'Wrong location';
+
+  @override
+  String get transitIssueWrongRoute => 'Wrong route / stops';
+
+  @override
+  String get transitIssueLineNoLongerRuns => 'Line no longer runs';
+
+  @override
+  String get transitIssueOther => 'Other';
+
+  @override
+  String get transitReportStop => 'Stop (optional)';
+
+  @override
+  String get transitReportWholeLine => 'Whole line (no specific stop)';
+
+  @override
+  String get transitReportDescription => 'Describe what is wrong';
+
+  @override
+  String get transitReportSuggestedName => 'Suggested correct name (optional)';
+
+  @override
+  String get transitReportSuggestedLat => 'Suggested latitude (optional)';
+
+  @override
+  String get transitReportSuggestedLng => 'Suggested longitude (optional)';
+
+  @override
+  String get transitReportCurrentCoords => 'Current coordinates';
+
+  @override
+  String get transitReportNeedDescription => 'Please describe what is wrong first.';
+
+  @override
+  String get transitReportBadLocation => 'Enter both latitude and longitude as valid numbers, or leave both empty.';
+
+  @override
+  String get transitReportSent => 'Report sent. Thank you — it is pending admin review. See Settings → My correction suggestions for its status.';
+
+  @override
   String get communityDeleteCommentTitle => 'Delete this comment?';
 
   @override

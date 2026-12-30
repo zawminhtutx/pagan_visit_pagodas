@@ -3,6 +3,11 @@
 /// Backend contract (travel_note, prefix `/api/v1`, login required):
 /// - `POST /corrections` {targetType, targetId, changes, reason}
 /// - `GET /me/corrections`
+/// - `POST /transit-corrections` {city, lineId, lineName, stopId?,
+///   stopName?, issueType, description, suggestedName?, suggestedLat?,
+///   suggestedLng?} — wrong transit line/stop reports (YBS 2017 data
+///   may be outdated); admin approval applies the fix to the catalog.
+/// - `GET /transit-corrections/mine` — own reports with status.
 /// - `PUT /ratings` {targetType, targetId, stars}
 /// - `GET /ratings?targetType=&targetId=` -> {average, count, myStars}
 /// - `GET/POST /comments`, `DELETE /comments/:id`
@@ -16,6 +21,7 @@ abstract final class CommunityTarget {
   static const city = 'city';
   static const ybsRoute = 'ybs_route';
   static const transitRoute = 'transit_route';
+  static const transitCorrection = 'transit_correction';
 }
 
 String _str(Object? value) => value?.toString().trim() ?? '';
@@ -174,6 +180,35 @@ class CorrectionProposal {
     this.createdAt,
   });
 
+  /// Maps a `GET /transit-corrections/mine` item onto the same shape
+  /// the Settings "My correction suggestions" list already renders.
+  factory CorrectionProposal.fromTransitJson(Map<String, dynamic> json) {
+    final lineName = _str(json['lineName'] ?? json['lineId']);
+    final stopName = _str(json['stopName']);
+    final suggested = <String, dynamic>{
+      if (_str(json['issueType']).isNotEmpty)
+        'issueType': _str(json['issueType']),
+      if (_str(json['suggestedName']).isNotEmpty)
+        'suggestedName': _str(json['suggestedName']),
+      if (json['suggestedLat'] != null)
+        'suggestedLat': json['suggestedLat'],
+      if (json['suggestedLng'] != null)
+        'suggestedLng': json['suggestedLng'],
+    };
+    return CorrectionProposal(
+      id: _str(json['id']),
+      targetType: CommunityTarget.transitCorrection,
+      targetId: _str(json['lineId']),
+      targetTitle: stopName.isEmpty ? lineName : '$lineName · $stopName',
+      changes: suggested,
+      reason: _str(json['description'] ?? json['reason']),
+      status: _str(json['status']).toLowerCase().isEmpty
+          ? 'pending'
+          : _str(json['status']).toLowerCase(),
+      createdAt: _date(json['createdAt']),
+    );
+  }
+
   factory CorrectionProposal.fromJson(Map<String, dynamic> json) =>
       CorrectionProposal(
         id: _str(json['id']),
@@ -205,4 +240,44 @@ class CorrectionProposal {
           if (_str(entry.value).isNotEmpty)
             '${entry.key}: ${_str(entry.value)}',
       ].join('\n');
+}
+
+
+/// Issue types for a transit correction report (`issueType` in
+/// `POST /transit-corrections`).
+abstract final class TransitIssueType {
+  static const wrongStopName = 'wrong_stop_name';
+  static const stopMissing = 'stop_missing';
+  static const stopRemoved = 'stop_removed';
+  static const wrongLocation = 'wrong_location';
+  static const wrongRoute = 'wrong_route';
+  static const lineNoLongerRuns = 'line_no_longer_runs';
+  static const other = 'other';
+
+  static const all = [
+    wrongStopName,
+    stopMissing,
+    stopRemoved,
+    wrongLocation,
+    wrongRoute,
+    lineNoLongerRuns,
+    other,
+  ];
+}
+
+/// One stop of a transit line, as offered in the report form's stop
+/// picker. YBS stops have no server id, so [id] may be empty and the
+/// report then carries [name] only.
+class TransitCorrectionStop {
+  const TransitCorrectionStop({
+    this.id = '',
+    required this.name,
+    this.latitude,
+    this.longitude,
+  });
+
+  final String id;
+  final String name;
+  final double? latitude;
+  final double? longitude;
 }

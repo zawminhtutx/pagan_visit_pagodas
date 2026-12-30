@@ -1204,6 +1204,15 @@ class _TransitRouteDetailPageState extends State<TransitRouteDetailPage> {
               );
             }
             final route = snapshot.data!;
+            final reportStops = [
+              for (final stop in route.stops)
+                TransitCorrectionStop(
+                  id: stop.id,
+                  name: stop.displayName(isMy: isMy),
+                  latitude: stop.latitude,
+                  longitude: stop.longitude,
+                ),
+            ];
             return LayoutBuilder(
               builder: (context, constraints) {
                 final mapHeight = _mapFullscreen
@@ -1251,6 +1260,21 @@ class _TransitRouteDetailPageState extends State<TransitRouteDetailPage> {
                         padding: EdgeInsets.symmetric(horizontal: 24),
                         child: _ApproximateNote(),
                       ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: TransitReportButton(
+                            targetType: CommunityTarget.transitRoute,
+                            city: widget.cityId,
+                            lineId: route.id,
+                            lineName:
+                                '${transitModeLabel(route.mode)} '
+                                '${route.shortName}',
+                            stops: reportStops,
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 8),
                       Expanded(
                         child: ListView(
@@ -1286,15 +1310,30 @@ class _TransitRouteDetailPageState extends State<TransitRouteDetailPage> {
                                         ),
                                       )
                                     : null,
-                                trailing:
-                                    index == 0 ||
-                                        index == route.stops.length - 1
-                                    ? const Icon(
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (index == 0 ||
+                                        index == route.stops.length - 1)
+                                      const Icon(
                                         Icons.flag,
                                         color: Brand.terracotta,
                                         size: 18,
-                                      )
-                                    : null,
+                                      ),
+                                    TransitReportButton(
+                                      targetType:
+                                          CommunityTarget.transitRoute,
+                                      city: widget.cityId,
+                                      lineId: route.id,
+                                      lineName:
+                                          '${transitModeLabel(route.mode)} '
+                                          '${route.shortName}',
+                                      stops: reportStops,
+                                      initialStopIndex: index,
+                                      compact: true,
+                                    ),
+                                  ],
+                                ),
                               ),
                             Padding(
                               padding: const EdgeInsets.fromLTRB(
@@ -1316,6 +1355,12 @@ class _TransitRouteDetailPageState extends State<TransitRouteDetailPage> {
                                 initialName: route.displayName(isMy: isMy),
                                 initialFrom: route.from,
                                 initialTo: route.to,
+                                transitCity: widget.cityId,
+                                transitLineId: route.id,
+                                transitLineName:
+                                    '${transitModeLabel(route.mode)} '
+                                    '${route.shortName}',
+                                transitStops: reportStops,
                               ),
                             ),
                           ],

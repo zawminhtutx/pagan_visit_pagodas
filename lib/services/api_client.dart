@@ -1136,6 +1136,63 @@ class ApiClient {
     ];
   }
 
+  /// Report wrong transit line/stop info (အချက်အလက် မှားနေသည်),
+  /// e.g. outdated 2017 YBS data. Login required. An admin approves
+  /// on the backend; only then does the fix reach the catalog.
+  /// Contract: `POST /transit-corrections` {city, lineId, lineName,
+  /// stopId?, stopName?, issueType, description, suggestedName?,
+  /// suggestedLat?, suggestedLng?} (paths are /api/v1-relative).
+  Future<CorrectionProposal> proposeTransitCorrection({
+    required String city,
+    required String lineId,
+    required String lineName,
+    String? stopId,
+    String? stopName,
+    required String issueType,
+    required String description,
+    String? suggestedName,
+    double? suggestedLat,
+    double? suggestedLng,
+  }) async {
+    final decoded = await _send(
+      'POST',
+      '/transit-corrections',
+      body: {
+        'city': city,
+        'cityId': city,
+        'lineId': lineId,
+        'lineName': lineName,
+        if (stopId != null && stopId.isNotEmpty) 'stopId': stopId,
+        if (stopName != null && stopName.isNotEmpty) 'stopName': stopName,
+        'issueType': issueType,
+        'description': description,
+        if (suggestedName != null && suggestedName.isNotEmpty)
+          'suggestedName': suggestedName,
+        if (suggestedLat != null) 'suggestedLat': suggestedLat,
+        if (suggestedLng != null) 'suggestedLng': suggestedLng,
+      },
+    );
+    final body = decoded['correction'] is Map
+        ? Map<String, dynamic>.from(decoded['correction'] as Map)
+        : decoded['report'] is Map
+        ? Map<String, dynamic>.from(decoded['report'] as Map)
+        : decoded;
+    return CorrectionProposal.fromTransitJson(body);
+  }
+
+  /// Own transit correction reports with pending/approved/rejected
+  /// status: `GET /transit-corrections/mine`.
+  Future<List<CorrectionProposal>> myTransitCorrections() async {
+    final raw = await _request('GET', '/transit-corrections/mine');
+    return [
+      for (final item in communityListFrom(
+        raw,
+        const ['corrections', 'reports'],
+      ))
+        CorrectionProposal.fromTransitJson(item),
+    ];
+  }
+
   Future<List<TravelPost>> publicFeed() async {
     final items = await _sendList(
       'GET',

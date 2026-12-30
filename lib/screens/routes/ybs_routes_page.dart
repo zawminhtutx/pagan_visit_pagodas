@@ -1398,6 +1398,16 @@ class _YbsRouteDetailPageState extends State<YbsRouteDetailPage> {
               );
             }
             final route = snapshot.data!;
+            // YBS stops have no server id; reports carry the stop
+            // name (and line id) for the admin to match.
+            final reportStops = [
+              for (final stop in route.stops)
+                TransitCorrectionStop(
+                  name: stop.name,
+                  latitude: stop.latitude,
+                  longitude: stop.longitude,
+                ),
+            ];
             return LayoutBuilder(
               builder: (context, constraints) {
                 final mapHeight = _mapFullscreen
@@ -1425,6 +1435,19 @@ class _YbsRouteDetailPageState extends State<YbsRouteDetailPage> {
                           ],
                         ),
                       ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: TransitReportButton(
+                            targetType: CommunityTarget.ybsRoute,
+                            city: 'yangon',
+                            lineId: '${route.id}',
+                            lineName: 'YBS ${route.id}',
+                            stops: reportStops,
+                          ),
+                        ),
+                      ),
                       Expanded(
                         child: ListView(
                           children: [
@@ -1438,15 +1461,27 @@ class _YbsRouteDetailPageState extends State<YbsRouteDetailPage> {
                                   child: Text('${index + 1}'),
                                 ),
                                 title: Text(route.stops[index].name),
-                                trailing:
-                                    index == 0 ||
-                                        index == route.stops.length - 1
-                                    ? const Icon(
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (index == 0 ||
+                                        index == route.stops.length - 1)
+                                      const Icon(
                                         Icons.flag,
                                         color: Brand.terracotta,
                                         size: 18,
-                                      )
-                                    : null,
+                                      ),
+                                    TransitReportButton(
+                                      targetType: CommunityTarget.ybsRoute,
+                                      city: 'yangon',
+                                      lineId: '${route.id}',
+                                      lineName: 'YBS ${route.id}',
+                                      stops: reportStops,
+                                      initialStopIndex: index,
+                                      compact: true,
+                                    ),
+                                  ],
+                                ),
                               ),
                             Padding(
                               padding: const EdgeInsets.fromLTRB(
@@ -1463,6 +1498,10 @@ class _YbsRouteDetailPageState extends State<YbsRouteDetailPage> {
                                 initialName: '${route.from} → ${route.to}',
                                 initialFrom: route.from,
                                 initialTo: route.to,
+                                transitCity: 'yangon',
+                                transitLineId: '${route.id}',
+                                transitLineName: 'YBS ${route.id}',
+                                transitStops: reportStops,
                               ),
                             ),
                           ],

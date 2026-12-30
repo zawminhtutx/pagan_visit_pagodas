@@ -8,7 +8,7 @@ import 'package:bagan_pilgrimage/services/business_places.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 
 /// UI for sponsored business listings: gold map pin, Explore
-/// section + advertise banner, and the shared detail sheet.
+/// section, Settings advertise banner, and the shared detail sheet.
 /// Terracotta/cream/gold to match the rest of the app; sponsored
 /// content is always labelled so it never reads as an organic
 /// recommended place.
@@ -260,10 +260,10 @@ class AdvertiseBusinessBanner extends StatelessWidget {
 }
 
 /// Explore's sponsored/business section for the selected city (or
-/// the selected country in the all-cities view). The advertise
-/// banner always shows; the cards row appears only when the city
-/// actually has listings, so an empty city adds no empty-section
-/// noise and never disturbs the lists below.
+/// the selected country in the all-cities view). The cards row
+/// appears only when the city actually has listings, so an empty
+/// city adds no empty-section noise and never disturbs the lists
+/// below. (The advertise banner lives in Settings, not here.)
 class BusinessPlacesSection extends StatefulWidget {
   const BusinessPlacesSection({
     super.key,
@@ -311,14 +311,13 @@ class _BusinessPlacesSectionState extends State<BusinessPlacesSection> {
 
   @override
   Widget build(BuildContext context) {
+    if (_places.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const AdvertiseBusinessBanner(),
           if (_places.isNotEmpty) ...[
-            const SizedBox(height: 12),
             Row(
               children: [
                 const Icon(

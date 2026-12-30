@@ -600,9 +600,9 @@ class _ExplorePageState extends State<ExplorePage> {
             ),
           ),
         // Sponsored/business listings for the selected city (the
-        // selected country in the all-cities view) + the advertise
-        // banner. Empty city = banner only; the recommended list
-        // below is untouched either way.
+        // selected country in the all-cities view). Empty city =
+        // nothing shown; the recommended list below is untouched
+        // either way. Advertise banner is in Settings.
         BusinessPlacesSection(
           key: ValueKey('business-$_cityId-$_countryId'),
           cityKeys: _cityId.isEmpty

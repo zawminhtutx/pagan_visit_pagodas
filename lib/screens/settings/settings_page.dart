@@ -12,6 +12,7 @@ import 'package:bagan_pilgrimage/screens/settings/premium_page.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/screens/settings/profile_page.dart';
 import 'package:bagan_pilgrimage/widgets/account_switcher.dart';
+import 'package:bagan_pilgrimage/widgets/business_places.dart';
 import 'package:bagan_pilgrimage/widgets/google_logo.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -130,6 +131,9 @@ class _SettingsPageState extends State<SettingsPage> {
               if (mounted) setState(() {});
             },
           ),
+          const SizedBox(height: 8),
+          const AdvertiseBusinessBanner(),
+          const SizedBox(height: 8),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.manage_accounts_outlined),

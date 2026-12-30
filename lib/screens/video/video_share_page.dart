@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:photo_manager/photo_manager.dart' hide LatLng;
+import 'package:share_plus/share_plus.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
@@ -27,9 +28,12 @@ import 'package:bagan_pilgrimage/widgets/trip_video_job_card.dart';
 /// is ready; before that it explains to create the video first.
 /// Saving the preview card as a PNG stays as a secondary action.
 class VideoSharePage extends StatefulWidget {
-  const VideoSharePage({super.key, required this.source});
+  const VideoSharePage({super.key, required this.source, this.autoCreate = false});
 
   final TripVideoSource source;
+
+  /// Begin rendering on open and show progress on this portrait screen.
+  final bool autoCreate;
 
   @override
   State<VideoSharePage> createState() => _VideoSharePageState();
@@ -138,6 +142,40 @@ class _VideoSharePageState extends State<VideoSharePage> {
     }
   }
 
+  /// Share the rendered MP4 file itself to other social apps.
+  Future<void> _shareVideo() async {
+    if (_saving) return;
+    final url = _readyVideoUrl;
+    if (url.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.videoJobSaveFirst)),
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final file = await BlogVideoShare.download(
+        url: url,
+        title: source.title,
+        jobId: _job?.id ?? '',
+      );
+      if (!mounted) return;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'video/mp4')],
+          text: source.title,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.shareCardFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   /// Secondary: save the preview card as a PNG into the gallery.
   Future<void> _savePreviewImage() async {
     if (_saving) return;
@@ -189,8 +227,18 @@ class _VideoSharePageState extends State<VideoSharePage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
-            RepaintBoundary(
-              key: _previewKey,
+            if (_readyVideoUrl.isNotEmpty)
+              AttachedTripVideoCard(
+                url: _readyVideoUrl,
+                title: source.title,
+                tripDate: source.when,
+                distanceMeters: source.distanceMeters,
+                duration: Duration(seconds: source.durationSec),
+                path: path,
+              )
+            else
+              RepaintBoundary(
+                key: _previewKey,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(20),
                 child: AspectRatio(
@@ -272,7 +320,7 @@ class _VideoSharePageState extends State<VideoSharePage> {
                   ),
                 ),
               ),
-            ),
+              ),
             const SizedBox(height: 28),
             Text(
               l10n.videoJobHeading,
@@ -315,6 +363,26 @@ class _VideoSharePageState extends State<VideoSharePage> {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: OutlinedButton.icon(
+                onPressed: _saving ? null : _shareVideo,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white54),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                icon: const Icon(Icons.share_rounded),
+                label: const Text(
+                  'ဗီဒီယို file မျှဝေမည်',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
             const SizedBox(height: 20),
             if (log != null)
               TripVideoJobCard(
@@ -326,6 +394,7 @@ class _VideoSharePageState extends State<VideoSharePage> {
                 duration: Duration(seconds: source.durationSec),
                 path: path,
                 initialVideoUrl: source.post?.blogVideoUrl ?? '',
+                autoCreate: widget.autoCreate,
                 onJobChanged: (job) {
                   if (mounted && job != null) {
                     setState(() => _job = job);

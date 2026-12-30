@@ -77,6 +77,7 @@ class TripVideoJobCard extends StatefulWidget {
     this.path = const [],
     this.stops = const [],
     this.initialVideoUrl = '',
+    this.autoCreate = false,
     this.onJobChanged,
   });
 
@@ -95,6 +96,10 @@ class TripVideoJobCard extends StatefulWidget {
   /// Ready video already attached to the post/trip payload, so the
   /// preview can play before (or without) the owner job list loads.
   final String initialVideoUrl;
+
+  /// Start rendering as soon as the card opens (portrait Create
+  /// Video screen) so creation progress shows there immediately.
+  final bool autoCreate;
 
   /// Lets the portrait share screen know the ready job, so its big
   /// Save button can store the actual MP4 in the gallery.
@@ -157,6 +162,11 @@ class _TripVideoJobCardState extends State<TripVideoJobCard> {
     // reconnect/resume sync.
     if (_pending != null && NetworkStatus.instance.online) {
       unawaited(_retryPending(silent: true));
+    } else if (widget.autoCreate &&
+        _pending == null &&
+        _readyVideoUrl.isEmpty &&
+        (_job == null || _job!.isFailed)) {
+      unawaited(_create());
     }
   }
 

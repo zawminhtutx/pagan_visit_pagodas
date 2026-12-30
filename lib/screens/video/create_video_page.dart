@@ -235,7 +235,9 @@ class _CreateVideoPageState extends State<CreateVideoPage> {
       return;
     }
     final posted = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => VideoSharePage(source: current)),
+      MaterialPageRoute(
+        builder: (_) => VideoSharePage(source: current, autoCreate: true),
+      ),
     );
     if (posted == true && mounted) Navigator.pop(context, true);
   }

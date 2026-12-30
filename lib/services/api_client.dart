@@ -18,6 +18,7 @@ import 'package:bagan_pilgrimage/models/recommended_place.dart';
 import 'package:bagan_pilgrimage/models/community.dart';
 import 'package:bagan_pilgrimage/models/feedback.dart';
 import 'package:bagan_pilgrimage/models/place_duplicate.dart';
+import 'package:bagan_pilgrimage/models/place_submission.dart';
 import 'package:bagan_pilgrimage/models/place_review.dart';
 import 'package:bagan_pilgrimage/models/place_state.dart';
 import 'package:bagan_pilgrimage/models/personal_transit.dart';
@@ -496,6 +497,78 @@ class ApiClient {
           'detail': detail.trim(),
       },
     );
+  }
+
+  // Add Location submissions (နေရာအသစ် တင်သွင်းမှု). Login required.
+  // PRIVATE/FRIENDS publish immediately to that audience; PUBLIC is
+  // PENDING until an admin approves it. Paths are relative to the
+  // /api/v1 base, i.e. POST /api/v1/place-submissions etc.
+  Future<PlaceSubmission> submitPlaceSubmission(
+    Map<String, dynamic> body,
+  ) async {
+    final raw = await _request('POST', '/place-submissions', body: body);
+    if (raw is Map) {
+      return PlaceSubmission.fromJson(Map<String, dynamic>.from(raw));
+    }
+    throw ApiException('Server တုံ့ပြန်ချက် ပုံစံမမှန်ပါ။');
+  }
+
+  Future<List<PlaceSubmission>> myPlaceSubmissions() async {
+    final raw = await _request('GET', '/place-submissions/mine');
+    return _resolvedSubmissions(raw);
+  }
+
+  /// Submissions visible to me (audience-filtered by the server:
+  /// my PRIVATE, friends' FRIENDS, approved PUBLIC).
+  Future<List<PlaceSubmission>> approvedPlaceSubmissions({
+    String cityId = '',
+  }) async {
+    final suffix = cityId.isEmpty
+        ? '/place-submissions/approved'
+        : '/place-submissions/approved?cityId=${Uri.encodeQueryComponent(cityId)}';
+    final raw = await _request('GET', suffix);
+    return _resolvedSubmissions(raw);
+  }
+
+  List<PlaceSubmission> _resolvedSubmissions(dynamic raw) => [
+    for (final item in PlaceSubmission.listFrom(raw))
+      PlaceSubmission(
+        id: item.id,
+        name: item.name,
+        engName: item.engName,
+        kind: item.kind,
+        cityId: item.cityId,
+        cityName: item.cityName,
+        countryId: item.countryId,
+        latitude: item.latitude,
+        longitude: item.longitude,
+        description: item.description,
+        address: item.address,
+        phone: item.phone,
+        openingHours: item.openingHours,
+        photoUrls: [for (final url in item.photoUrls) resolveMediaUrl(url)],
+        videoUrls: [for (final url in item.videoUrls) resolveMediaUrl(url)],
+        visibility: item.visibility,
+        status: item.status,
+        adminNote: item.adminNote,
+        authorId: item.authorId,
+        authorName: item.authorName,
+      ),
+  ];
+
+  /// Upload one Add Location photo/video and return its public URL.
+  /// Reuses the existing media upload (the story-media multipart
+  /// endpoint is the app's generic file->URL upload; there is no
+  /// presigned flow), so place media lands in the same R2 storage.
+  Future<String> uploadPlaceMedia({
+    required String filePath,
+    required bool isVideo,
+  }) async {
+    final uploaded = await uploadStoryMedia(
+      filePath: filePath,
+      isVideo: isVideo,
+    );
+    return resolveMediaUrl(uploaded.mediaUrl);
   }
 
   /// In-app notifications, newest first (သူငယ်ချင်း နေရာမျှဝေမှု အပါအဝင်).

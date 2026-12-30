@@ -746,6 +746,26 @@ class _PlaceCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (place.images.isNotEmpty) ...[
+                    const SizedBox(width: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.network(
+                        place.images.first,
+                        width: 64,
+                        height: 64,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox(
+                          width: 64,
+                          height: 64,
+                          child: Icon(
+                            Icons.image_not_supported_outlined,
+                            color: Brand.terracotta,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(width: 8),
                   const Icon(
                     Icons.chevron_right,

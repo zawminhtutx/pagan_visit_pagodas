@@ -143,19 +143,33 @@ class _MapPageState extends State<MapPage> {
   }
 
   Future<void> _loadCommunity() async {
+    final cityId = TripSession.hasCity ? widget.city.id : '';
+    var places = const <Pagoda>[];
     try {
-      final rows = await ApiClient.instance.sharedPlaces(
-        cityId: TripSession.hasCity ? widget.city.id : '',
-      );
-      if (!mounted) return;
-      setState(() {
-        _community = [
-          for (final row in rows)
-            if (!Pagoda.fromSharedJson(row).isTripPoint)
-              Pagoda.fromSharedJson(row),
-        ];
-      });
+      final rows = await ApiClient.instance.sharedPlaces(cityId: cityId);
+      places = [
+        for (final row in rows)
+          if (!Pagoda.fromSharedJson(row).isTripPoint)
+            Pagoda.fromSharedJson(row),
+      ];
     } catch (_) {}
+    // Approved Add Location submissions (audience-filtered by the
+    // server; login required, so guest/offline simply adds none).
+    // Merged as pins, deduped by their submission-<id> id.
+    if (AppSettings.instance.isLoggedIn) {
+      try {
+        final approved = await ApiClient.instance.approvedPlaceSubmissions(
+          cityId: cityId,
+        );
+        places = Pagoda.mergeUnique([
+          ...places,
+          for (final item in approved)
+            item.toPagoda(cityFallback: cityId),
+        ]);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() => _community = places);
   }
 
   /// Sponsored pins for the selected city. Graceful by design:
@@ -212,6 +226,18 @@ class _MapPageState extends State<MapPage> {
       ),
     );
     if (result == null) return;
+    // Add Location submission already went to the server: PRIVATE/
+    // FRIENDS are published to that audience, PUBLIC is pending
+    // admin approval — never save a local copy that would show a
+    // pending place instantly or duplicate the approved pin.
+    if (result['placeSubmission'] == true) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${result['submissionMessage'] ?? ''}')),
+      );
+      await _loadCommunity();
+      return;
+    }
     await _store.addCustomPlace(const UserJourney.empty(), result);
     try {
       await ApiClient.instance.publishSharedPlaceIfVisible(result);

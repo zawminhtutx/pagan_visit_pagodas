@@ -367,8 +367,6 @@ Start a trip and finish it to share your journey.';
   @override
   String get orEmail => 'or email';
 
-  @override
-  String get emailLabel => 'Email';
 
   @override
   String get passwordLabel => 'Password (at least 8 characters)';
@@ -610,8 +608,6 @@ Start a trip and finish it to share your journey.';
   @override
   String get visibilityLabel => 'Visibility';
 
-  @override
-  String get visibilityPrivate => 'Private';
 
   @override
   String get tripSyncPending => 'Not synced yet';
@@ -1682,4 +1678,94 @@ Start a trip and finish it to share your journey.';
 
   @override
   String get businessPhoneCopied => 'Phone number copied.';
+
+  @override
+  String get addLocationPhotos => 'Photos (up to 6)';
+
+  @override
+  String get addLocationVideos => 'Videos (up to 2)';
+
+  @override
+  String get addLocationAddPhotos => 'Add photos';
+
+  @override
+  String get addLocationAddVideo => 'Add video';
+
+  @override
+  String get addLocationAddress => 'Address';
+
+  @override
+  String get addLocationAddressHint => 'Type the address — the pin moves to it';
+
+  @override
+  String get addLocationPhone => 'Phone (optional)';
+
+  @override
+  String get addLocationOpeningHours => 'Opening hours (e.g. 9:00 AM – 9:00 PM)';
+
+  @override
+  String get addLocationCity => 'City';
+
+  @override
+  String get addLocationSubmit => 'Submit place';
+
+  @override
+  String get addLocationSubmitting => 'Uploading & submitting…';
+
+  @override
+  String get addLocationLoginRequired => 'Please log in to add a place.';
+
+  @override
+  String get addLocationPending => 'Submitted for admin approval. It will appear for everyone once approved (pending).';
+
+  @override
+  String get addLocationPublishedPrivate => 'Published — only you can see this place.';
+
+  @override
+  String get addLocationPublishedFriends => 'Published — your friends can now see this place.';
+
+  @override
+  String get addLocationFailed => 'Could not submit. Check your connection and try again.';
+
+  @override
+  String get addLocationChecklistTitle => 'Before publishing to everyone';
+
+  @override
+  String get addLocationCheckPin => 'Pin location verified on the map';
+
+  @override
+  String get addLocationCheckCategory => 'Category selected';
+
+  @override
+  String get addLocationCheckPhoto => 'At least 1 photo added';
+
+  @override
+  String get addLocationCheckHours => 'Opening hours filled in';
+
+  @override
+  String get addLocationVerifyPinHint => 'Tap the map, use GPS, or tap this row to confirm the pin.';
+
+  @override
+  String get addLocationAddressNotFound => 'Address not found — pin kept where it is. You can move it on the map.';
+
+  @override
+  String get addLocationAddressMoved => 'Pin moved to the address.';
+
+  @override
+  String get myPlaceSubmissions => 'My submitted places';
+
+  @override
+  String get myPlaceSubmissionsEmpty => 'No submitted places yet.';
+
+  @override
+  String get placeStatusPending => 'Pending approval';
+
+  @override
+  String get placeStatusApproved => 'Approved';
+
+  @override
+  String get placeStatusRejected => 'Rejected';
+
+  @override
+  String get placeAdminNote => 'Admin note';
 }

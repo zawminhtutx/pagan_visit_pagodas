@@ -755,11 +755,6 @@ Share places around the city — pagodas, restaurants, viewpoints, playgrounds a
   /// **'or email'**
   String get orEmail;
 
-  /// No description provided for @{emailLabel}.
-  ///
-  /// In en, this message translates to:
-  /// **'Email'**
-  String get emailLabel;
 
   /// No description provided for @{passwordLabel}.
   ///
@@ -1206,11 +1201,6 @@ Use “Add a city” below to add one yourself.'**
   /// **'Visibility'**
   String get visibilityLabel;
 
-  /// No description provided for @{visibilityPrivate}.
-  ///
-  /// In en, this message translates to:
-  /// **'Private'**
-  String get visibilityPrivate;
 
   /// No description provided for @{tripSyncPending}.
   ///
@@ -2577,6 +2567,186 @@ Use “Add a city” below to add one yourself.'**
   String get businessCopyPhone;
 
   String get businessPhoneCopied;
+
+  /// No description provided for @{addLocationPhotos}.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos (up to 6)'**
+  String get addLocationPhotos;
+
+  /// No description provided for @{addLocationVideos}.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos (up to 2)'**
+  String get addLocationVideos;
+
+  /// No description provided for @{addLocationAddPhotos}.
+  ///
+  /// In en, this message translates to:
+  /// **'Add photos'**
+  String get addLocationAddPhotos;
+
+  /// No description provided for @{addLocationAddVideo}.
+  ///
+  /// In en, this message translates to:
+  /// **'Add video'**
+  String get addLocationAddVideo;
+
+  /// No description provided for @{addLocationAddress}.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get addLocationAddress;
+
+  /// No description provided for @{addLocationAddressHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the address — the pin moves to it'**
+  String get addLocationAddressHint;
+
+  /// No description provided for @{addLocationPhone}.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone (optional)'**
+  String get addLocationPhone;
+
+  /// No description provided for @{addLocationOpeningHours}.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening hours (e.g. 9:00 AM – 9:00 PM)'**
+  String get addLocationOpeningHours;
+
+  /// No description provided for @{addLocationCity}.
+  ///
+  /// In en, this message translates to:
+  /// **'City'**
+  String get addLocationCity;
+
+  /// No description provided for @{addLocationSubmit}.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit place'**
+  String get addLocationSubmit;
+
+  /// No description provided for @{addLocationSubmitting}.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading & submitting…'**
+  String get addLocationSubmitting;
+
+  /// No description provided for @{addLocationLoginRequired}.
+  ///
+  /// In en, this message translates to:
+  /// **'Please log in to add a place.'**
+  String get addLocationLoginRequired;
+
+  /// No description provided for @{addLocationPending}.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitted for admin approval. It will appear for everyone once approved (pending).'**
+  String get addLocationPending;
+
+  /// No description provided for @{addLocationPublishedPrivate}.
+  ///
+  /// In en, this message translates to:
+  /// **'Published — only you can see this place.'**
+  String get addLocationPublishedPrivate;
+
+  /// No description provided for @{addLocationPublishedFriends}.
+  ///
+  /// In en, this message translates to:
+  /// **'Published — your friends can now see this place.'**
+  String get addLocationPublishedFriends;
+
+  /// No description provided for @{addLocationFailed}.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not submit. Check your connection and try again.'**
+  String get addLocationFailed;
+
+  /// No description provided for @{addLocationChecklistTitle}.
+  ///
+  /// In en, this message translates to:
+  /// **'Before publishing to everyone'**
+  String get addLocationChecklistTitle;
+
+  /// No description provided for @{addLocationCheckPin}.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin location verified on the map'**
+  String get addLocationCheckPin;
+
+  /// No description provided for @{addLocationCheckCategory}.
+  ///
+  /// In en, this message translates to:
+  /// **'Category selected'**
+  String get addLocationCheckCategory;
+
+  /// No description provided for @{addLocationCheckPhoto}.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 1 photo added'**
+  String get addLocationCheckPhoto;
+
+  /// No description provided for @{addLocationCheckHours}.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening hours filled in'**
+  String get addLocationCheckHours;
+
+  /// No description provided for @{addLocationVerifyPinHint}.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the map, use GPS, or tap this row to confirm the pin.'**
+  String get addLocationVerifyPinHint;
+
+  /// No description provided for @{addLocationAddressNotFound}.
+  ///
+  /// In en, this message translates to:
+  /// **'Address not found — pin kept where it is. You can move it on the map.'**
+  String get addLocationAddressNotFound;
+
+  /// No description provided for @{addLocationAddressMoved}.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin moved to the address.'**
+  String get addLocationAddressMoved;
+
+  /// No description provided for @{myPlaceSubmissions}.
+  ///
+  /// In en, this message translates to:
+  /// **'My submitted places'**
+  String get myPlaceSubmissions;
+
+  /// No description provided for @{myPlaceSubmissionsEmpty}.
+  ///
+  /// In en, this message translates to:
+  /// **'No submitted places yet.'**
+  String get myPlaceSubmissionsEmpty;
+
+  /// No description provided for @{placeStatusPending}.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending approval'**
+  String get placeStatusPending;
+
+  /// No description provided for @{placeStatusApproved}.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get placeStatusApproved;
+
+  /// No description provided for @{placeStatusRejected}.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get placeStatusRejected;
+
+  /// No description provided for @{placeAdminNote}.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin note'**
+  String get placeAdminNote;
 }
 
 

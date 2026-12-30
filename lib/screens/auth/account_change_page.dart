@@ -134,13 +134,13 @@ class _AccountChangePageState extends State<AccountChangePage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          Text(
-            others.isEmpty
-                ? context.l10n.noOtherAccount
-                : context.l10n.tapSavedAccount,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 16),
+          if (others.isEmpty) ...[
+            Text(
+              context.l10n.noOtherAccount,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 16),
+          ],
           if (loggedIn)
             _accountTile(
               name: _settings.authName.isNotEmpty

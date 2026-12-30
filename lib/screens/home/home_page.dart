@@ -273,13 +273,14 @@ class _BaganHomePageState extends State<BaganHomePage> {
       final pages = [
         WelcomeHomePage(data: snapshot.data!),
         locationMap(),
-        TripSession.hasCity
-            ? ExplorePage(
-                data: data,
-                query: _query,
-                onQueryChanged: (value) => setState(() => _query = value),
-              )
-            : locationMap(),
+        // Explore is always the recommended-places list, never a
+        // second copy of the Map tab. With no city selected yet it
+        // defaults from GPS / stored country inside ExplorePage.
+        ExplorePage(
+          data: data,
+          query: _query,
+          onQueryChanged: (value) => setState(() => _query = value),
+        ),
         RoutesPage(data: data),
       ];
       final live = LiveTripTracker.instance.log;

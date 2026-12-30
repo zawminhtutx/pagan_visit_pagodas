@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -15,6 +16,7 @@ import 'package:bagan_pilgrimage/services/transit_cache.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
+import 'package:bagan_pilgrimage/widgets/map/transit_stop_search.dart';
 
 /// Whether a stop's name label is shown on the YBS route map at [zoom].
 ///
@@ -453,6 +455,9 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
   double _zoom = 11;
   int? _selectedRouteId;
   LatLng? _current;
+  final _stopSearchController = TextEditingController();
+  String _stopQuery = '';
+  Timer? _stopSearchFitTimer;
 
   @override
   void initState() {
@@ -462,8 +467,59 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
 
   @override
   void dispose() {
+    _stopSearchFitTimer?.cancel();
+    _stopSearchController.dispose();
     _mapController.dispose();
     super.dispose();
+  }
+
+  /// Every stop on every loaded line, for the map stop search.
+  List<TransitStopHit> get _stopHits => transitStopSearchHits(
+    [
+      for (final route in _routes.values)
+        for (final stop in route.stops)
+          TransitStopHit(
+            name: stop.name,
+            point: stop.point,
+            routeLabels: ['YBS ${route.id}'],
+          ),
+    ],
+    _stopQuery,
+  );
+
+  void _onStopSearchChanged(String value) {
+    setState(() => _stopQuery = value);
+    // Frame the highlights shortly after typing pauses, so same-name
+    // stops are all on screen without the map jumping per keystroke.
+    _stopSearchFitTimer?.cancel();
+    _stopSearchFitTimer = Timer(
+      const Duration(milliseconds: 650),
+      _fitStopHits,
+    );
+  }
+
+  void _fitStopHits() {
+    if (!_mapReady || !mounted) return;
+    final hits = _stopHits;
+    if (hits.isEmpty) return;
+    if (hits.length == 1) {
+      _mapController.move(hits.single.point, 16);
+      return;
+    }
+    _mapController.fitCamera(
+      CameraFit.coordinates(
+        coordinates: [for (final hit in hits) hit.point],
+        padding: const EdgeInsets.fromLTRB(48, 120, 48, 120),
+        maxZoom: 16,
+      ),
+    );
+  }
+
+  void _clearStopSearch() {
+    _stopSearchFitTimer?.cancel();
+    _stopSearchController.clear();
+    setState(() => _stopQuery = '');
+    FocusScope.of(context).unfocus();
   }
 
   Future<void> _load() async {
@@ -569,6 +625,9 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
       );
     }
     final selectedRoute = _routes[_selectedRouteId];
+    final stopHits = _stopQuery.trim().isEmpty
+        ? const <TransitStopHit>[]
+        : _stopHits;
     return PopScope(
       canPop: !_mapFullscreen,
       onPopInvokedWithResult: (didPop, _) {
@@ -746,6 +805,22 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
                           ),
                     ],
                   ),
+                // Stop-search highlights: every matching stop,
+                // same-name stops included, on top of the lines.
+                if (_stopQuery.trim().isNotEmpty)
+                  MarkerLayer(
+                    markers: [
+                      for (final hit in stopHits)
+                        Marker(
+                          point: hit.point,
+                          width: 170,
+                          height: 66,
+                          alignment: Alignment.bottomCenter,
+                          rotate: true,
+                          child: TransitStopHighlightMarker(hit: hit),
+                        ),
+                    ],
+                  ),
                 if (_current != null)
                   MarkerLayer(
                     markers: [
@@ -833,9 +908,42 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
                       ),
                     ),
                     Positioned(
+                      left: 64,
+                      right: 64,
+                      top: 8,
+                      child: TransitStopSearchBar(
+                        controller: _stopSearchController,
+                        hintText: 'မှတ်တိုင် ရှာရန်',
+                        onChanged: _onStopSearchChanged,
+                        onSubmitted: (_) => _fitStopHits(),
+                        onClear: _clearStopSearch,
+                      ),
+                    ),
+                    if (_stopQuery.trim().isNotEmpty)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 68,
+                        child: Center(
+                          child: Card(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
+                              child: Text(
+                                stopHits.isEmpty
+                                    ? 'မှတ်တိုင် မတွေ့ပါ။'
+                                    : 'မှတ်တိုင် ${stopHits.length} ခု တွေ့သည်',
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned(
                       left: 0,
                       right: 0,
-                      top: 10,
+                      top: _stopQuery.trim().isEmpty ? 68 : 112,
                       child: Center(
                         child: _loading || _error != null
                             ? Card(

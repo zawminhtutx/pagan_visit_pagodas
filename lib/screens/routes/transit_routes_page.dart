@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ import 'package:bagan_pilgrimage/services/transit_cache.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
+import 'package:bagan_pilgrimage/widgets/map/transit_stop_search.dart';
 
 /// Stop-label thinning on the transit map — same rule as Yangon YBS
 /// (terminals always labelled, intermediate stops appear with zoom).
@@ -334,6 +336,9 @@ class _TransitRoutesPageState extends State<TransitRoutesPage> {
   String? _selectedRouteId;
   LatLng? _current;
   bool _centeredOnLines = false;
+  final _stopSearchController = TextEditingController();
+  String _stopQuery = '';
+  Timer? _stopSearchFitTimer;
 
   @override
   void initState() {
@@ -343,8 +348,62 @@ class _TransitRoutesPageState extends State<TransitRoutesPage> {
 
   @override
   void dispose() {
+    _stopSearchFitTimer?.cancel();
+    _stopSearchController.dispose();
     _mapController.dispose();
     super.dispose();
+  }
+
+  /// Every stop on every loaded line, for the map stop search.
+  /// Both Burmese and English names are searchable.
+  List<TransitStopHit> _stopHitsFor(bool isMy) =>
+      transitStopSearchHits(
+        [
+          for (final route in _routes.values)
+            for (final stop in route.stops)
+              TransitStopHit(
+                name: stop.displayName(isMy: isMy),
+                names: [stop.nameMy, stop.nameEn],
+                point: stop.point,
+                routeLabels: [route.shortName],
+              ),
+        ],
+        _stopQuery,
+      );
+
+  void _onStopSearchChanged(String value) {
+    setState(() => _stopQuery = value);
+    // Frame the highlights shortly after typing pauses, so same-name
+    // stops are all on screen without the map jumping per keystroke.
+    _stopSearchFitTimer?.cancel();
+    _stopSearchFitTimer = Timer(
+      const Duration(milliseconds: 650),
+      _fitStopHits,
+    );
+  }
+
+  void _fitStopHits() {
+    if (!_mapReady || !mounted) return;
+    final hits = _stopHitsFor(_isMy(context));
+    if (hits.isEmpty) return;
+    if (hits.length == 1) {
+      _mapController.move(hits.single.point, 16);
+      return;
+    }
+    _mapController.fitCamera(
+      CameraFit.coordinates(
+        coordinates: [for (final hit in hits) hit.point],
+        padding: const EdgeInsets.fromLTRB(48, 120, 48, 120),
+        maxZoom: 16,
+      ),
+    );
+  }
+
+  void _clearStopSearch() {
+    _stopSearchFitTimer?.cancel();
+    _stopSearchController.clear();
+    setState(() => _stopQuery = '');
+    FocusScope.of(context).unfocus();
   }
 
   String _title(BuildContext context) => _isMy(context)
@@ -463,6 +522,9 @@ class _TransitRoutesPageState extends State<TransitRoutesPage> {
       );
     }
     final selected = _routes[_selectedRouteId];
+    final stopHits = _stopQuery.trim().isEmpty
+        ? const <TransitStopHit>[]
+        : _stopHitsFor(isMy);
     return PopScope(
       canPop: !_mapFullscreen,
       onPopInvokedWithResult: (didPop, _) {
@@ -579,6 +641,18 @@ class _TransitRoutesPageState extends State<TransitRoutesPage> {
                         )),
                       ),
                 ]),
+              // Stop-search highlights: every matching stop,
+              // same-name stops included, on top of the lines.
+              if (stopHits.isNotEmpty)
+                MarkerLayer(markers: [
+                  for (final hit in stopHits)
+                    Marker(
+                      point: hit.point,
+                      width: 170, height: 66,
+                      alignment: Alignment.bottomCenter, rotate: true,
+                      child: TransitStopHighlightMarker(hit: hit),
+                    ),
+                ]),
               if (_current != null)
                 MarkerLayer(markers: [
                   Marker(point: _current!, width: 28, height: 28,
@@ -616,7 +690,27 @@ class _TransitRoutesPageState extends State<TransitRoutesPage> {
                     : const Icon(Icons.my_location),
               ),
             ])),
-            Positioned(left: 0, right: 0, top: 10, child: Center(
+            Positioned(left: 64, right: 64, top: 8,
+              child: TransitStopSearchBar(
+                controller: _stopSearchController,
+                hintText: isMy ? 'မှတ်တိုင် ရှာရန်' : 'Search stop',
+                onChanged: _onStopSearchChanged,
+                onSubmitted: (_) => _fitStopHits(),
+                onClear: _clearStopSearch,
+              )),
+            if (_stopQuery.trim().isNotEmpty)
+              Positioned(left: 0, right: 0, top: 68, child: Center(
+                child: Card(child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: Text(stopHits.isEmpty
+                      ? (isMy ? 'မှတ်တိုင် မတွေ့ပါ။' : 'No stop found.')
+                      : (isMy
+                          ? 'မှတ်တိုင် ${stopHits.length} ခု တွေ့သည်'
+                          : '${stopHits.length} stops found')),
+                )),
+              )),
+            Positioned(left: 0, right: 0,
+                top: _stopQuery.trim().isEmpty ? 68 : 112, child: Center(
               child: Card(child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 child: _error != null

@@ -50,6 +50,14 @@ class TripCity {
 
   LatLng get point => LatLng(latitude, longitude);
 
+  /// City name in the app language, falling back to whichever name
+  /// the catalog actually has (some cities only carry one).
+  String displayName(String localeCode) {
+    if (localeCode == 'en' && engName.trim().isNotEmpty) return engName;
+    if (mmName.trim().isNotEmpty) return mmName;
+    return engName;
+  }
+
   bool get hasCatalog => CatalogRegistry.has(id);
 
   bool get isCustom {
@@ -167,6 +175,32 @@ class TripSession {
   /// city nearby — never under the selected browsing city.
   static String authoritativeCityId(LatLng? point) =>
       point == null ? hereId : (nearestKnownCity(point)?.id ?? hereId);
+
+  /// City the Map screen AppBar should name. [displayed] is the city
+  /// the map itself last reported showing (the user panned there, or
+  /// tapped my-location and landed there) and wins while it lasts;
+  /// otherwise the selected browsing city, or — with no selection —
+  /// the nearest known city to the current GPS fix. Null means no
+  /// city can be named yet, so the title stays generic
+  /// ("လက်ရှိနေရာ" / "Current place").
+  static TripCity? mapTitleCity({
+    TripCity? displayed,
+    bool displayedKnown = false,
+    TripCity? selected,
+    LatLng? here,
+  }) {
+    if (displayedKnown) {
+      // The map reported what it shows; a null / "here" report
+      // means no known city there, so no fallback to the selection.
+      return (displayed == null || displayed.id == hereId)
+          ? null
+          : displayed;
+    }
+    if (selected != null) return selected;
+    if (here == null) return null;
+    final nearest = nearestKnownCity(here);
+    return nearest;
+  }
 
   /// Display city for a GPS [point]: nearest known city, else a
   /// "here" city centred on the point itself.

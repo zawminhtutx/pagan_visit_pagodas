@@ -22,6 +22,7 @@ class MapPage extends StatefulWidget {
     required this.city,
     this.followUser = false,
     this.onPickCity,
+    this.onDisplayedCityChanged,
   });
   final BaganData data;
   final TripCity city;
@@ -31,6 +32,13 @@ class MapPage extends StatefulWidget {
   /// screen (not the AppBar); the home shell owns the selected city,
   /// so picking goes through this callback. Null hides the button.
   final VoidCallback? onPickCity;
+
+  /// Reports the city the map is currently showing — after the user
+  /// pans to another city or taps my-location — so the home shell
+  /// can name it in the AppBar title. Null means the map centre is
+  /// not near any known city. Picking a city does not come through
+  /// here; the shell already knows that selection.
+  final ValueChanged<TripCity?>? onDisplayedCityChanged;
 
   @override
   State<MapPage> createState() => _MapPageState();
@@ -46,6 +54,14 @@ class _MapPageState extends State<MapPage> {
   bool _locating = false;
   bool _satellite = false;
   List<Pagoda> _community = const [];
+
+  /// Last city reported via [MapPage.onDisplayedCityChanged], so the
+  /// shell is only rebuilt when the named city actually changes.
+  /// [_reportedCityKnown] separates "nothing reported yet" from a
+  /// reported null (map centre near no known city).
+  TripCity? _reportedCity;
+  bool _reportedCityKnown = false;
+  Timer? _panReportTimer;
 
   /// Long-press direction selection: points the user long-pressed,
   /// in selection order. Display/route order is nearest-first from
@@ -76,7 +92,48 @@ class _MapPageState extends State<MapPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.city.id != widget.city.id) {
       _loadCommunity();
+      // A new selected city recentres the map on it; any city the
+      // user had panned to no longer describes what is showing.
+      // The shell titles the selection itself, so just forget the
+      // last report instead of sending a new one from here (this
+      // runs during the shell's build).
+      _reportedCity = null;
+      _reportedCityKnown = false;
+      _panReportTimer?.cancel();
     }
+  }
+
+  @override
+  void dispose() {
+    _panReportTimer?.cancel();
+    super.dispose();
+  }
+
+  void _reportDisplayedCity(TripCity? city) {
+    if (_reportedCityKnown && _reportedCity?.id == city?.id) return;
+    _reportedCity = city;
+    _reportedCityKnown = true;
+    widget.onDisplayedCityChanged?.call(city);
+  }
+
+  /// The map moved: once it settles, name the nearest known city to
+  /// its centre (null when there is none within range). Debounced
+  /// so a long pan across several cities only retitles at the end.
+  void _schedulePanReport(LatLng center) {
+    _panReportTimer?.cancel();
+    _panReportTimer = Timer(const Duration(milliseconds: 500), () {
+      if (!mounted) return;
+      // Still centred on the selected city (a zoom/rotate, or a
+      // picked city the registry does not know): keep its name
+      // instead of snapping to some other nearby registry city.
+      final onSelectedCity = !widget.followUser &&
+          LocationService.metersBetween(center, widget.city.point) < 1000;
+      _reportDisplayedCity(
+        onSelectedCity
+            ? widget.city
+            : TripSession.nearestKnownCity(center),
+      );
+    });
   }
 
   Future<void> _loadCommunity() async {
@@ -107,6 +164,10 @@ class _MapPageState extends State<MapPage> {
         _locating = false;
       });
       _mapController.move(current, 15);
+      // The map now shows where the user actually is, which may be
+      // a different city from the selected browsing city: retitle.
+      _panReportTimer?.cancel();
+      _reportDisplayedCity(TripSession.authoritativeCity(current));
     } catch (error) {
       if (!mounted) return;
       setState(() => _locating = false);
@@ -294,6 +355,7 @@ class _MapPageState extends State<MapPage> {
                 if ((next - _rotation).abs() > 0.2) {
                   setState(() => _rotation = next);
                 }
+                _schedulePanReport(event.camera.center);
               },
             ),
             children: [

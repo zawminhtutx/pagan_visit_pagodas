@@ -31,6 +31,14 @@ class _BaganHomePageState extends State<BaganHomePage> {
   String _query = '';
   TripCity _city = TripSession.city;
 
+  /// City the Map tab is currently showing, as reported by the map
+  /// itself when the user pans or jumps to their location. Null
+  /// until the map reports, and [_mapCityKnown] separates that from
+  /// a reported null (map centre near no known city). Only the Map
+  /// AppBar title reads this; browsing selection stays [_city].
+  TripCity? _mapCity;
+  bool _mapCityKnown = false;
+
   @override
   void initState() {
     super.initState();
@@ -58,6 +66,23 @@ class _BaganHomePageState extends State<BaganHomePage> {
     if (mounted) setState(() {});
   }
 
+  /// The map is about to recentre on the selection / current
+  /// location (city picked, auto-detected, tab re-entered), so a
+  /// city reported from an earlier pan no longer applies.
+  void _forgetMapCity() {
+    _mapCity = null;
+    _mapCityKnown = false;
+  }
+
+  void _onMapCityChanged(TripCity? city) {
+    if (!mounted) return;
+    if (_mapCityKnown && _mapCity?.id == city?.id) return;
+    setState(() {
+      _mapCity = city;
+      _mapCityKnown = true;
+    });
+  }
+
   Future<void> _loadInitialCity() async {
     try {
       final app = await JourneyStore.loadApp();
@@ -66,11 +91,17 @@ class _BaganHomePageState extends State<BaganHomePage> {
         final city = cityById(app.activeCityId);
         if (city != null) {
           TripSession.city = city;
-          setState(() => _city = city);
+          setState(() {
+            _city = city;
+            _forgetMapCity();
+          });
         }
       } else {
         TripSession.clearCity();
-        setState(() => _city = TripSession.city);
+        setState(() {
+          _city = TripSession.city;
+          _forgetMapCity();
+        });
       }
     } catch (_) {
       // Keep the default city; auto-detect below may still select one.
@@ -91,7 +122,10 @@ class _BaganHomePageState extends State<BaganHomePage> {
         final city = result.city;
         if (city == null) return;
         final changed = !hadCity || city.id != previousCityId;
-        setState(() => _city = city);
+        setState(() {
+          _city = city;
+          _forgetMapCity();
+        });
         if (changed) {
           final name = AppSettings.instance.localeCode == 'en' &&
                   city.engName.isNotEmpty
@@ -178,6 +212,7 @@ class _BaganHomePageState extends State<BaganHomePage> {
       setState(() {
         _city = city;
         _query = '';
+        _forgetMapCity();
       });
     }
   }
@@ -217,7 +252,24 @@ class _BaganHomePageState extends State<BaganHomePage> {
         city: TripSession.hasCity ? _city : TripSession.hereCity,
         followUser: !TripSession.hasCity,
         onPickCity: _pickCity,
+        onDisplayedCityChanged: _onMapCityChanged,
       );
+      // Map AppBar title follows the location the map is showing:
+      // a city the user panned / jumped to wins, then the selected
+      // city, then the nearest city to the current GPS fix.
+      final mapTitleCity = TripSession.mapTitleCity(
+        displayed: _mapCity,
+        displayedKnown: _mapCityKnown,
+        selected: TripSession.hasCity ? _city : null,
+        here: TripSession.here,
+      );
+      final mapTitle = mapTitleCity == null
+          ? context.l10n.currentPlace
+          : context.l10n.cityMapTitle(
+              mapTitleCity.displayName(
+                Localizations.localeOf(context).languageCode,
+              ),
+            );
       final pages = [
         WelcomeHomePage(data: snapshot.data!),
         locationMap(),
@@ -252,9 +304,7 @@ class _BaganHomePageState extends State<BaganHomePage> {
               : Text(
                   [
                     context.l10n.appTitle,
-                    TripSession.hasCity
-                        ? context.l10n.cityMapTitle(_city.mmName)
-                        : context.l10n.currentPlace,
+                    mapTitle,
                     // Explore title is always just 'လေ့လာရန်',
                     // never the selected city name.
                     context.l10n.navExplore,
@@ -318,6 +368,7 @@ class _BaganHomePageState extends State<BaganHomePage> {
           onDestinationSelected: (value) => setState(() {
             _selectedTab = value;
             _city = TripSession.city;
+            _forgetMapCity();
           }),
           destinations: [
             NavigationDestination(

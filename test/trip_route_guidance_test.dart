@@ -32,6 +32,32 @@ void main() {
     );
   });
 
+  test('connector joins current position to nearest route point', () {
+    // ~220 m north of the middle of the route.
+    const here = LatLng(16.8429, 96.1835);
+    final connector = TripRouteGuidance.connectorRoute(here, route);
+    expect(connector.length, 2);
+    expect(connector.first, here);
+    // Nearest point is the projection onto the route, near b.
+    expect(connector.last.latitude, closeTo(b.latitude, 0.0001));
+    expect(connector.last.longitude, closeTo(b.longitude, 0.0001));
+    // As the traveller moves toward the route, the connector
+    // shrinks, and on the route it disappears.
+    const closer = LatLng(16.8414, 96.1835);
+    final shorter = TripRouteGuidance.connectorRoute(closer, route);
+    expect(shorter.length, 2);
+    expect(
+      TripRouteGuidance.distanceToRouteMeters(closer, route),
+      lessThan(TripRouteGuidance.distanceToRouteMeters(here, route)),
+    );
+    expect(TripRouteGuidance.connectorRoute(b, route), isEmpty);
+    expect(TripRouteGuidance.connectorRoute(here, const []), isEmpty);
+    expect(
+      TripRouteGuidance.nearestPointOnRoute(here, const []),
+      isNull,
+    );
+  });
+
   test('remaining stops drop reached stops but keep the final one', () {
     expect(TripRouteGuidance.remainingStops(route, a), [b, c]);
     expect(TripRouteGuidance.remainingStops(route, c), [c]);

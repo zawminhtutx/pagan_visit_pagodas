@@ -53,6 +53,46 @@ abstract final class TripRouteGuidance {
       route.length > 1 &&
       distanceToRouteMeters(point, route) > thresholdMeters;
 
+  /// Closest point on [route] to [point] (projected onto the nearest
+  /// segment, not just the nearest vertex). Null for an empty route.
+  static LatLng? nearestPointOnRoute(LatLng point, List<LatLng> route) {
+    if (route.isEmpty) return null;
+    if (route.length == 1) return route.first;
+    LatLng? best;
+    var bestMeters = double.infinity;
+    for (var i = 1; i < route.length; i++) {
+      final candidate = _closestPointOnSegment(point, route[i - 1], route[i]);
+      final meters = MapDirection.metersBetween(point, candidate);
+      if (meters < bestMeters) {
+        bestMeters = meters;
+        best = candidate;
+      }
+    }
+    return best;
+  }
+
+  /// Connector from the traveller current position to the planned
+  /// route: `[current, nearestRoutePoint]`, so the live map always
+  /// shows how to get from here onto the route (the route itself
+  /// starts at the first stop, which may be streets away). Empty
+  /// when already on the route (within [minMeters], GPS drift) or
+  /// there is no route to connect to. Recomputed on every GPS
+  /// update, so it follows the traveller and shrinks as they join
+  /// the route; after a re-route the new geometry starts at the
+  /// current position and the connector disappears on its own.
+  static List<LatLng> connectorRoute(
+    LatLng current,
+    List<LatLng> route, {
+    double minMeters = 25,
+  }) {
+    final nearest = nearestPointOnRoute(current, route);
+    if (nearest == null) return const [];
+    if (MapDirection.metersBetween(current, nearest) <= minMeters) {
+      return const [];
+    }
+    return [current, nearest];
+  }
+
   /// The stops still ahead: leading stops already reached (within
   /// [stopReachedMeters] of [current]) are dropped. At least the
   /// final stop is always kept, so the route always has a target.
@@ -86,6 +126,11 @@ abstract final class TripRouteGuidance {
   }
 
   static double _distanceToSegmentMeters(LatLng point, LatLng a, LatLng b) {
+    final closest = _closestPointOnSegment(point, a, b);
+    return MapDirection.metersBetween(point, closest);
+  }
+
+  static LatLng _closestPointOnSegment(LatLng point, LatLng a, LatLng b) {
     // Local flat projection around [point]: accurate enough at the
     // scale of one route segment.
     const metersPerDegreeLat = 111320.0;
@@ -96,10 +141,12 @@ abstract final class TripRouteGuidance {
     final ax = x(a), ay = y(a), bx = x(b), by = y(b);
     final dx = bx - ax, dy = by - ay;
     final lengthSquared = dx * dx + dy * dy;
-    var t = lengthSquared == 0
+    final t = lengthSquared == 0
         ? 0.0
         : (-(ax * dx + ay * dy) / lengthSquared).clamp(0.0, 1.0);
-    final px = ax + t * dx, py = ay + t * dy;
-    return math.sqrt(px * px + py * py);
+    return LatLng(
+      a.latitude + t * (b.latitude - a.latitude),
+      a.longitude + t * (b.longitude - a.longitude),
+    );
   }
 }

@@ -56,6 +56,14 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
   /// until then / offline). The travelled track stays terracotta.
   List<LatLng> _plannedRoute = const [];
   bool _rerouting = false;
+
+  /// A GPS fix arrived while a route fetch was already in flight
+  /// (that fetch started from the first stop, before the current
+  /// position was known), so the route must be fetched again from
+  /// here once it lands — otherwise the blue route stays
+  /// disconnected from the traveller's marker.
+  bool _pendingRouteConnect = false;
+  bool _startConnectDone = false;
   int _offRouteStreak = 0;
   DateTime? _lastRerouteAt;
   bool _announcedStart = false;
@@ -103,6 +111,21 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
 
   void _onTracker() {
     if (mounted) setState(() {});
+    // Once tracking starts, connect the road route from the first
+    // real GPS point if it still starts at the first stop instead
+    // of here. One-shot; later wrong turns are the off-route
+    // re-route's job, and the drawn connector bridges any gap.
+    final log = _tracker.log;
+    final here = log?.lastPoint;
+    if (!_startConnectDone &&
+        log != null &&
+        log.hasStarted &&
+        here != null &&
+        _plannedRoute.length > 1 &&
+        TripRouteGuidance.isOffRoute(here, _plannedRoute)) {
+      _startConnectDone = true;
+      _requestRouteConnect();
+    }
     _checkOffRoute();
   }
 
@@ -155,7 +178,23 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     } finally {
       _rerouting = false;
       if (mounted) setState(() {});
+      if (_pendingRouteConnect) {
+        _pendingRouteConnect = false;
+        unawaited(_loadPlannedRoute());
+      }
     }
+  }
+
+  /// Connect the planned route to where the traveller actually is:
+  /// fetch the road route from the current GPS position through the
+  /// remaining stops. Queued when a fetch is already in flight.
+  void _requestRouteConnect() {
+    if (_stops.isEmpty) return;
+    if (_rerouting) {
+      _pendingRouteConnect = true;
+      return;
+    }
+    unawaited(_loadPlannedRoute());
   }
 
   /// Wrong turn: once the traveller is clearly off the planned
@@ -203,6 +242,12 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
         _locating = false;
       });
       _moveToCurrent();
+      // The first route fetch ran before this GPS fix existed, so
+      // it started at the first stop. Re-fetch from here so the
+      // blue route connects to the current-location marker; until
+      // it lands (or offline) the straight connector drawn in
+      // build bridges the gap.
+      _requestRouteConnect();
     } catch (error) {
       if (!mounted) return;
       setState(() => _locating = false);
@@ -862,6 +907,13 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
     final mapped = widget.places.where((place) => place.hasLocation).toList();
     final track = [for (final point in log.track) point.point];
     final here = log.lastPoint ?? _current;
+    // Connector from the current GPS position onto the planned
+    // route (nearest route point). Recomputed every build, so it
+    // follows the traveller as they move and vanishes once they
+    // are on the route or a re-route starts from here.
+    final connector = here == null
+        ? const <LatLng>[]
+        : TripRouteGuidance.connectorRoute(here, _plannedRoute);
     final center =
         here ?? mapped.firstOrNull?.point ?? TripSession.city.point;
     final paused = log.isPaused;
@@ -1050,6 +1102,27 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
                   ),
                   children: [
                     MapBasemap.layer(satellite: _satellite),
+                    // Connector from the current GPS position to
+                    // the nearest point on the planned route, in
+                    // the same blue so it reads as one route to
+                    // follow from here. Slightly thinner than the
+                    // route itself; drawn first so the route joins
+                    // over it.
+                    if (connector.length > 1)
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: connector,
+                            strokeWidth: 8,
+                            color: Colors.white,
+                          ),
+                          Polyline(
+                            points: connector,
+                            strokeWidth: 5,
+                            color: const Color(0xFF1A73E8),
+                          ),
+                        ],
+                      ),
                     // Planned route to follow: blue with a white
                     // casing, drawn from the start. Travelled track
                     // on top in terracotta, so the two never merge
@@ -1128,7 +1201,7 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
                     ),
                   ],
                 ),
-                if (_plannedRoute.length > 1)
+                if (_plannedRoute.length > 1 || connector.length > 1)
                   Positioned(
                     left: 12,
                     top: 12,

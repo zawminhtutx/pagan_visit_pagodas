@@ -17,7 +17,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 # versionName+versionCode — bump the +number each release so Android updates in place.
-version: 1.6.94+102
+version: 1.6.95+103
 
 environment:
   sdk: ^3.12.0-295.0.dev
@@ -52,6 +52,8 @@ dependencies:
   permission_handler: ^11.4.0
   video_player: ^2.11.1
   shared_preferences: ^2.5.6
+  # Auth/refresh tokens in platform secure storage (Keystore).
+  flutter_secure_storage: ^9.2.4
   # On-device SQLite local DB (per-account offline cache, personal
   # transit lines, search history, trip drafts). See
   # lib/services/local_db.dart.

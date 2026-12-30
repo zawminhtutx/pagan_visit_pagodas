@@ -159,5 +159,51 @@ void main() {
         expect(city.latitude, isNonZero);
       }
     });
+
+    test('route card only shows for India/Nepal selections', () {
+      // Mandalay / Myanmar and other countries: never.
+      expect(
+        showPilgrimageRouteCard(countryId: 'myanmar', cityId: 'mandalay'),
+        isFalse,
+      );
+      expect(
+        showPilgrimageRouteCard(countryId: 'myanmar', cityId: ''),
+        isFalse,
+      );
+      expect(
+        showPilgrimageRouteCard(countryId: 'thailand', cityId: ''),
+        isFalse,
+      );
+      expect(showPilgrimageRouteCard(countryId: '', cityId: ''), isFalse);
+      // India/Nepal all-cities and pilgrimage cities: yes.
+      expect(
+        showPilgrimageRouteCard(countryId: 'india', cityId: ''),
+        isTrue,
+      );
+      expect(
+        showPilgrimageRouteCard(countryId: 'nepal', cityId: ''),
+        isTrue,
+      );
+      expect(
+        showPilgrimageRouteCard(
+          countryId: 'india',
+          cityId: 'city-bodh-gaya',
+        ),
+        isTrue,
+      );
+      expect(
+        showPilgrimageRouteCard(countryId: 'nepal', cityId: 'lumbini'),
+        isTrue,
+      );
+      // A non-pilgrimage city, or a city of the other country: no.
+      expect(
+        showPilgrimageRouteCard(countryId: 'india', cityId: 'city-delhi'),
+        isFalse,
+      );
+      expect(
+        showPilgrimageRouteCard(countryId: 'india', cityId: 'city-lumbini'),
+        isFalse,
+      );
+    });
   });
 }

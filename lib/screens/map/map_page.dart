@@ -657,24 +657,32 @@ class _MapPageState extends State<MapPage> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
-                      TextButton.icon(
-                        onPressed: _going ? null : _clearSelected,
-                        icon: const Icon(Icons.clear, size: 18),
-                        label: Text(_isMy ? 'ရှင်းမည်' : 'Clear'),
-                      ),
-                      const SizedBox(width: 4),
-                      FilledButton.icon(
-                        onPressed: _going ? null : () => unawaited(_goTrip()),
-                        icon: _going
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.directions, size: 18),
-                        label: const Text('Go'),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          FilledButton.icon(
+                            onPressed: _going
+                                ? null
+                                : () => unawaited(_goTrip()),
+                            icon: _going
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.directions, size: 18),
+                            label: const Text('Go'),
+                          ),
+                          const SizedBox(height: 4),
+                          TextButton.icon(
+                            onPressed: _going ? null : _clearSelected,
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            label: const Text('Delete'),
+                          ),
+                        ],
                       ),
                     ],
                   ),

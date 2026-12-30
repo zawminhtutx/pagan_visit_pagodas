@@ -1154,14 +1154,19 @@ class _TripTrackingPageState extends State<TripTrackingPage> {
                       ),
                     MarkerLayer(
                       markers: [
-                        for (final place in mapped)
+                        for (final (index, place) in mapped.indexed)
                           Marker(
                             point: place.point!,
-                            width: 112,
+                            width: 128,
                             height: 24,
                             alignment: Alignment.center,
                             rotate: true,
                             child: PagodaMapPin(
+                              // Priority number: 1 is the first
+                              // planned stop (nearest-first order).
+                              // Guidance only — the traveller may
+                              // visit in any order they like.
+                              order: index + 1,
                               name: place.mmName,
                               icon: place.kind.icon,
                               color: place.kind.color,

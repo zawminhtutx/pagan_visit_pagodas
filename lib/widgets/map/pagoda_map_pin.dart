@@ -7,11 +7,17 @@ class PagodaMapPin extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.onTap,
+    this.order,
   });
   final String name;
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
+
+  /// Priority/order number on a planned route (1 = go first).
+  /// Shown as a badge so the traveller can see the suggested
+  /// sequence; following it is still their choice.
+  final int? order;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +39,27 @@ class PagodaMapPin extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(4, 2, 6, 2),
           child: Row(
             children: [
+              if (order != null) ...[
+                Container(
+                  width: 15,
+                  height: 15,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF1A73E8),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    '$order',
+                    style: const TextStyle(
+                      fontSize: 9,
+                      height: 1,
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 3),
+              ],
               Icon(icon, size: 12, color: color),
               const SizedBox(width: 3),
               Expanded(

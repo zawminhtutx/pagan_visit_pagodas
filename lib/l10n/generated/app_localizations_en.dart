@@ -1768,4 +1768,23 @@ Start a trip and finish it to share your journey.';
 
   @override
   String get placeAdminNote => 'Admin note';
+  @override
+  String get placePhotos => "Photos";
+  @override
+  String get noPlacePhotos => "No photos yet";
+  @override
+  String get viewDetails => "Details";
+  @override
+  String get directionsAction => "Directions";
+  @override
+  String get satelliteMap => "Satellite map";
+  @override
+  String get streetMap => "Street map";
+  @override
+  String get compassNorth => "Compass — tap for north";
+  @override
+  String get addToTrip => "Add to trip";
+  @override
+  String get removeFromTrip => "Remove from trip";
+
 }

@@ -7,10 +7,12 @@ import 'package:bagan_pilgrimage/screens/explore/pilgrimage_route_page.dart';
 import 'package:bagan_pilgrimage/screens/explore/place_filter.dart';
 import 'package:bagan_pilgrimage/screens/explore/recommended_place_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
+import 'package:bagan_pilgrimage/screens/routes/navigation_route_page.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
 import 'package:bagan_pilgrimage/services/journey_store.dart';
 import 'package:bagan_pilgrimage/services/recommended_places.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
+import 'package:bagan_pilgrimage/widgets/place_gallery_sheet.dart';
 
 /// Explore's place cards: server recommended places merged with the
 /// local catalog / custom / community places ([localPlaces]) into one
@@ -638,12 +640,41 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
           onTap: () async {
             final recommended = item.recommended;
             if (recommended != null && item.place.id.startsWith('recommended-')) {
+              // Card tap opens the photo drawer first (gallery,
+              // name/city, Directions); Details goes to the full
+              // recommended place page.
+              final city = _data?.citiesById[recommended.cityId];
+              final action = await showPlaceGallerySheet(
+                context,
+                title: recommended.displayName(isMy: _isMy),
+                subtitle: [
+                  if (city != null) city.displayName(isMy: _isMy),
+                  if (!recommended.isMyanmar)
+                    recommended.countryName(isMy: _isMy),
+                  item.place.kind.label,
+                ].where((text) => text.isNotEmpty).join('  •  '),
+                snippet: recommended.snippetText(isMy: _isMy),
+                photos: recommended.galleryPhotos,
+                primaryLabel: recommended.hasLocation
+                    ? context.l10n.directionsAction
+                    : null,
+                secondaryLabel: context.l10n.viewDetails,
+              );
+              if (!mounted || action == null) {
+                await _loadJourneys();
+                widget.onPlaceReturned?.call();
+                return;
+              }
               await Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => RecommendedPlaceDetailPage(
-                    place: recommended,
-                    city: _data?.citiesById[recommended.cityId],
-                  ),
+                  builder: (_) => action == PlaceGalleryAction.primary
+                      ? NavigationRoutePage(
+                          destination: recommended.toPagoda(isMy: _isMy),
+                        )
+                      : RecommendedPlaceDetailPage(
+                          place: recommended,
+                          city: city,
+                        ),
                 ),
               );
             } else {

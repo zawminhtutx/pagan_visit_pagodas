@@ -25,6 +25,7 @@ class _NavigationRoutePageState extends State<NavigationRoutePage> {
   String? _error;
   double? _distanceKm;
   bool _satellite = false;
+  double _rotation = 0;
 
   @override
   void initState() {
@@ -122,6 +123,12 @@ class _NavigationRoutePageState extends State<NavigationRoutePage> {
                     initialCenter: _current ?? destination,
                     initialZoom: 13,
                     maxZoom: MapBasemap.maxZoomFor(_satellite),
+                    onMapEvent: (event) {
+                      final next = event.camera.rotation;
+                      if ((next - _rotation).abs() > 0.2) {
+                        setState(() => _rotation = next);
+                      }
+                    },
                   ),
                   children: [
                     MapBasemap.layer(satellite: _satellite),
@@ -176,13 +183,24 @@ class _NavigationRoutePageState extends State<NavigationRoutePage> {
                 Positioned(
                   right: 12,
                   bottom: 40,
-                  child: SatelliteToggleButton(
+                  child: MapControlsColumn(
                     satellite: _satellite,
-                    heroTag: 'nav-satellite',
-                    onPressed: () {
+                    heroPrefix: 'nav',
+                    rotation: _rotation,
+                    onSatelliteToggle: () {
                       final next = !_satellite;
                       setState(() => _satellite = next);
                       MapBasemap.clampZoom(_mapController, satellite: next);
+                    },
+                    onCompass: () {
+                      _mapController.rotate(0);
+                      setState(() => _rotation = 0);
+                    },
+                    onMyLocation: () {
+                      final current = _current;
+                      if (current != null) {
+                        _mapController.move(current, 15);
+                      }
                     },
                   ),
                 ),

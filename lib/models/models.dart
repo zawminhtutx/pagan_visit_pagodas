@@ -6,6 +6,7 @@ export 'city_catalog.dart';
 export 'country_catalog.dart';
 export 'osrm_route.dart';
 export 'pagoda.dart';
+export 'place_photo.dart';
 export 'place_kind.dart';
 export 'social.dart';
 export 'transport_mode.dart';

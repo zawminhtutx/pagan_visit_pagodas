@@ -2747,6 +2747,61 @@ Use “Add a city” below to add one yourself.'**
   /// In en, this message translates to:
   /// **'Admin note'**
   String get placeAdminNote;
+
+  /// No description provided for @{placePhotos}.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get placePhotos;
+
+  /// No description provided for @{noPlacePhotos}.
+  ///
+  /// In en, this message translates to:
+  /// **'No photos yet'**
+  String get noPlacePhotos;
+
+  /// No description provided for @{viewDetails}.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get viewDetails;
+
+  /// No description provided for @{directionsAction}.
+  ///
+  /// In en, this message translates to:
+  /// **'Directions'**
+  String get directionsAction;
+
+  /// No description provided for @{satelliteMap}.
+  ///
+  /// In en, this message translates to:
+  /// **'Satellite map'**
+  String get satelliteMap;
+
+  /// No description provided for @{streetMap}.
+  ///
+  /// In en, this message translates to:
+  /// **'Street map'**
+  String get streetMap;
+
+  /// No description provided for @{compassNorth}.
+  ///
+  /// In en, this message translates to:
+  /// **'Compass — tap for north'**
+  String get compassNorth;
+
+  /// No description provided for @{addToTrip}.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to trip'**
+  String get addToTrip;
+
+  /// No description provided for @{removeFromTrip}.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from trip'**
+  String get removeFromTrip;
+
 }
 
 
@@ -2910,4 +2965,5 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   String get videoJobWatermark;
 
   String get videoJobNoWatermark;
+
 }

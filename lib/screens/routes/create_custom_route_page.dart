@@ -9,7 +9,9 @@ import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
+import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 import 'package:bagan_pilgrimage/widgets/map/pagoda_map_pin.dart';
+import 'package:bagan_pilgrimage/widgets/place_gallery_sheet.dart';
 import 'package:bagan_pilgrimage/widgets/searchable_select_box.dart';
 
 /// Trip name auto-built from the checked locations, in check order:
@@ -506,6 +508,27 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
     });
   }
 
+  /// Long-press a place row: photo drawer (tap/checkbox still
+  /// selects). The drawer's action adds/removes it from the trip.
+  Future<void> _showPlaceDrawer(Pagoda place) async {
+    final selected = _selected.contains(place.id);
+    final action = await showPlaceGallerySheet(
+      context,
+      title: _placeName(place),
+      subtitle: place.kind.label,
+      snippet: place.description ?? '',
+      photos: place.galleryPhotos,
+      primaryLabel: selected
+          ? context.l10n.removeFromTrip
+          : context.l10n.addToTrip,
+      primaryIcon: selected
+          ? Icons.remove_circle_outline
+          : Icons.add_circle_outline,
+    );
+    if (!mounted || action != PlaceGalleryAction.primary) return;
+    _togglePlace(place.id, !selected);
+  }
+
   /// Map icon beside place search: opens a map showing every
   /// recommended location in the whole country plus the user's own
   /// added locations, each with its name label; tapping a label/pin
@@ -748,7 +771,9 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
               itemCount: places.length,
               itemBuilder: (context, index) {
                 final place = places[index];
-                return CheckboxListTile(
+                return GestureDetector(
+                  onLongPress: () => _showPlaceDrawer(place),
+                  child: CheckboxListTile(
                   value: _selected.contains(place.id),
                   secondary: Icon(place.kind.icon, color: place.kind.color),
                   title: Text(place.mmName),
@@ -759,8 +784,9 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
                       if (place.engName.isNotEmpty) place.engName,
                     ].join('  •  '),
                   ),
-                  onChanged: (checked) =>
-                      _togglePlace(place.id, checked == true),
+                    onChanged: (checked) =>
+                        _togglePlace(place.id, checked == true),
+                  ),
                 );
               },
             ),
@@ -811,6 +837,10 @@ class _TripPlaceMapPickerPage extends StatefulWidget {
 }
 
 class _TripPlaceMapPickerPageState extends State<_TripPlaceMapPickerPage> {
+  final _mapController = MapController();
+  bool _satellite = false;
+  double _rotation = 0;
+  bool _locating = false;
   late final _selected = {...widget.selected};
   LatLng? _current = TripSession.here;
   List<LatLng> _routePoints = const [];
@@ -845,6 +875,42 @@ class _TripPlaceMapPickerPageState extends State<_TripPlaceMapPickerPage> {
   void initState() {
     super.initState();
     unawaited(_refreshRoute());
+  }
+
+  Future<void> _goToMyLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      final current = await const LocationService().current();
+      if (!mounted) return;
+      setState(() => _current = current);
+      _mapController.move(current, 13);
+      unawaited(_refreshRoute());
+    } catch (_) {
+      // GPS denied/off: stay on the country view.
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  /// Long-press a pin: photo drawer (tap still selects/deselects).
+  Future<void> _showPlaceDrawer(Pagoda place) async {
+    final selected = _selected.contains(place.id);
+    final action = await showPlaceGallerySheet(
+      context,
+      title: widget.nameOf(place),
+      subtitle: place.kind.label,
+      snippet: place.description ?? '',
+      photos: place.galleryPhotos,
+      primaryLabel: selected
+          ? context.l10n.removeFromTrip
+          : context.l10n.addToTrip,
+      primaryIcon: selected
+          ? Icons.remove_circle_outline
+          : Icons.add_circle_outline,
+    );
+    if (!mounted || action != PlaceGalleryAction.primary) return;
+    _toggle(place);
   }
 
   void _toggle(Pagoda place) {
@@ -922,15 +988,22 @@ class _TripPlaceMapPickerPageState extends State<_TripPlaceMapPickerPage> {
       body: Stack(
         children: [
           FlutterMap(
+            mapController: _mapController,
             options: MapOptions(
               initialCenter: _current ?? widget.center,
               // Whole-country view: every recommended/own label is
               // on the map; zoom in to tap crowded labels.
               initialZoom: 7,
-              maxZoom: MapBasemap.maxZoomFor(false),
+              maxZoom: MapBasemap.maxZoomFor(_satellite),
+              onMapEvent: (event) {
+                final next = event.camera.rotation;
+                if ((next - _rotation).abs() > 0.2) {
+                  setState(() => _rotation = next);
+                }
+              },
             ),
             children: [
-              MapBasemap.layer(satellite: false),
+              MapBasemap.layer(satellite: _satellite),
               if (_routePoints.length >= 2)
                 PolylineLayer(
                   polylines: [
@@ -968,6 +1041,7 @@ class _TripPlaceMapPickerPageState extends State<_TripPlaceMapPickerPage> {
                             ? scheme.primary
                             : place.kind.color,
                         onTap: () => _toggle(place),
+                        onLongPress: () => _showPlaceDrawer(place),
                       ),
                     ),
                   // Visit-order numbers, nearest to current first.
@@ -1012,15 +1086,35 @@ class _TripPlaceMapPickerPageState extends State<_TripPlaceMapPickerPage> {
               ),
             ],
           ),
-          const Positioned(
+          Positioned(
             right: 8,
             bottom: 8,
-            child: MapAttribution(satellite: false),
+            child: MapAttribution(satellite: _satellite),
+          ),
+          Positioned(
+            right: 12,
+            top: 12,
+            child: MapControlsColumn(
+              satellite: _satellite,
+              heroPrefix: 'custom-trip-picker',
+              rotation: _rotation,
+              locating: _locating,
+              onSatelliteToggle: () {
+                final next = !_satellite;
+                setState(() => _satellite = next);
+                MapBasemap.clampZoom(_mapController, satellite: next);
+              },
+              onCompass: () {
+                _mapController.rotate(0);
+                setState(() => _rotation = 0);
+              },
+              onMyLocation: _goToMyLocation,
+            ),
           ),
           if (_selected.isNotEmpty)
             Positioned(
               left: 12,
-              right: 12,
+              right: 64,
               bottom: 12,
               child: Card(
                 child: Padding(

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/recommended_place.dart';
 import 'package:bagan_pilgrimage/screens/explore/recommended_place_detail_page.dart';
+import 'package:bagan_pilgrimage/screens/routes/navigation_route_page.dart';
 import 'package:bagan_pilgrimage/services/bundled_pilgrimage.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
+import 'package:bagan_pilgrimage/widgets/place_gallery_sheet.dart';
 
 /// Recommended India + Nepal Buddhist pilgrimage route: the stops in
 /// visiting order (bundled order; server places/photos win when the
@@ -145,12 +148,34 @@ class _StopTile extends StatelessWidget {
                 child: InkWell(
                   onTap: place == null
                       ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                RecommendedPlaceDetailPage(place: place!),
-                          ),
-                        ),
+                      : () async {
+                          final action = await showPlaceGallerySheet(
+                            context,
+                            title: place!.displayName(isMy: isMy),
+                            subtitle: stop.note(isMy: isMy),
+                            snippet: place!.snippetText(isMy: isMy),
+                            photos: place!.galleryPhotos,
+                            primaryLabel: place!.hasLocation
+                                ? context.l10n.directionsAction
+                                : null,
+                            secondaryLabel: context.l10n.viewDetails,
+                          );
+                          if (!context.mounted || action == null) return;
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  action == PlaceGalleryAction.primary
+                                  ? NavigationRoutePage(
+                                      destination: place!.toPagoda(
+                                        isMy: isMy,
+                                      ),
+                                    )
+                                  : RecommendedPlaceDetailPage(
+                                      place: place!,
+                                    ),
+                            ),
+                          );
+                        },
                   child: Row(
                     children: [
                       if (photoUrl.isNotEmpty)

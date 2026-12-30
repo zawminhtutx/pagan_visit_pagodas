@@ -6,6 +6,7 @@ import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
+import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 
 class AddCustomCityPage extends StatefulWidget {
   const AddCustomCityPage({
@@ -34,6 +35,8 @@ class _AddCustomCityPageState extends State<AddCustomCityPage> {
   late LatLng _point;
   bool _mapReady = false;
   bool _locating = false;
+  bool _satellite = false;
+  double _rotation = 0;
   String? _locationError;
 
   @override
@@ -208,34 +211,72 @@ class _AddCustomCityPageState extends State<AddCustomCityPage> {
             height: 240,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: FlutterMap(
-                mapController: _mapController,
-                options: MapOptions(
-                  initialCenter: _point,
-                  initialZoom: 6.5,
-                  maxZoom: MapBasemap.streetMaxZoom,
-                  onMapReady: () {
-                    _mapReady = true;
-                    _moveMap(_point);
-                  },
-                  onTap: (_, point) =>
-                      _applyPoint(point, fillFields: true, moveMap: true),
-                ),
+              child: Stack(
                 children: [
-                  MapBasemap.layer(satellite: false),
-                  MarkerLayer(
-                    markers: [
-                      Marker(
-                        point: _point,
-                        width: 40,
-                        height: 40,
-                        child: Icon(
-                          Icons.location_city,
-                          color: Theme.of(context).colorScheme.primary,
-                          size: 36,
-                        ),
+                  FlutterMap(
+                    mapController: _mapController,
+                    options: MapOptions(
+                      initialCenter: _point,
+                      initialZoom: 6.5,
+                      maxZoom: MapBasemap.maxZoomFor(_satellite),
+                      onMapEvent: (event) {
+                        final next = event.camera.rotation;
+                        if ((next - _rotation).abs() > 0.2) {
+                          setState(() => _rotation = next);
+                        }
+                      },
+                      onMapReady: () {
+                        _mapReady = true;
+                        _moveMap(_point);
+                      },
+                      onTap: (_, point) =>
+                          _applyPoint(point, fillFields: true, moveMap: true),
+                    ),
+                    children: [
+                      MapBasemap.layer(satellite: _satellite),
+                      MarkerLayer(
+                        markers: [
+                          Marker(
+                            point: _point,
+                            width: 40,
+                            height: 40,
+                            child: Icon(
+                              Icons.location_city,
+                              color: Theme.of(context).colorScheme.primary,
+                              size: 36,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
+                  ),
+                  Positioned(
+                    right: 10,
+                    top: 10,
+                    child: MapControlsColumn(
+                      satellite: _satellite,
+                      heroPrefix: 'add-city',
+                      rotation: _rotation,
+                      locating: _locating,
+                      onSatelliteToggle: () {
+                        final next = !_satellite;
+                        setState(() => _satellite = next);
+                        MapBasemap.clampZoom(
+                          _mapController,
+                          satellite: next,
+                        );
+                      },
+                      onCompass: () {
+                        _mapController.rotate(0);
+                        setState(() => _rotation = 0);
+                      },
+                      onMyLocation: _fillFromGps,
+                    ),
+                  ),
+                  Positioned(
+                    right: 6,
+                    bottom: 6,
+                    child: MapAttribution(satellite: _satellite),
                   ),
                 ],
               ),

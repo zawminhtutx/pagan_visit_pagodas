@@ -1,6 +1,7 @@
 import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/models/place_kind.dart';
+import 'package:bagan_pilgrimage/models/place_photo.dart';
 
 class Pagoda {
   const Pagoda({
@@ -13,6 +14,7 @@ class Pagoda {
     this.kind = PlaceKind.pagoda,
     this.cityId = 'bagan',
     this.images = const [],
+    this.photos = const [],
     this.videos = const [],
     this.address = '',
     this.phone = '',
@@ -32,9 +34,9 @@ class Pagoda {
     kind: PlaceKind.fromId(json['kind'] as String?),
     cityId: json['cityId'] as String? ?? 'bagan',
     images: [
-      for (final item in json['images'] as List? ?? json['photoUrls'] as List? ?? const [])
-        item.toString(),
+      for (final photo in PlacePhoto.listFromJson(json)) photo.url,
     ],
+    photos: PlacePhoto.listFromJson(json),
     videos: [
       for (final item in json['videos'] as List? ?? json['videoUrls'] as List? ?? const [])
         item.toString(),
@@ -62,9 +64,9 @@ class Pagoda {
       kind: PlaceKind.fromId(json['kind'] as String?),
       cityId: json['cityId']?.toString() ?? cityId,
       images: [
-        for (final item in json['images'] as List? ?? json['photoUrls'] as List? ?? const [])
-          item.toString(),
+        for (final photo in PlacePhoto.listFromJson(json)) photo.url,
       ],
+      photos: PlacePhoto.listFromJson(json),
       videos: [
         for (final item in json['videos'] as List? ?? json['videoUrls'] as List? ?? const [])
           item.toString(),
@@ -89,9 +91,9 @@ class Pagoda {
     kind: PlaceKind.fromId(json['kind'] as String?),
     cityId: json['cityId']?.toString() ?? 'bagan',
     images: [
-      for (final item in json['images'] as List? ?? json['photoUrls'] as List? ?? const [])
-        item.toString(),
+      for (final photo in PlacePhoto.listFromJson(json)) photo.url,
     ],
+    photos: PlacePhoto.listFromJson(json),
     videos: [
       for (final item in json['videos'] as List? ?? json['videoUrls'] as List? ?? const [])
         item.toString(),
@@ -123,6 +125,16 @@ class Pagoda {
   final PlaceKind kind;
   final String cityId;
   final List<String> images;
+
+  /// Credited photos (recommended places carry Wikimedia
+  /// attribution here); empty for plain catalog/custom rows.
+  final List<PlacePhoto> photos;
+
+  /// Gallery photos with credits, deriving bare entries from
+  /// [images] when no credited list was stored.
+  List<PlacePhoto> get galleryPhotos => photos.isNotEmpty
+      ? photos
+      : [for (final url in images) PlacePhoto(url: url)];
   final List<String> videos;
   final String address;
   final String phone;
@@ -178,6 +190,7 @@ class Pagoda {
     'description': description,
     'cityId': cityId,
     'images': images,
+    'photos': [for (final photo in galleryPhotos) photo.toJson()],
     'videos': videos,
     'address': address,
     'phone': phone,

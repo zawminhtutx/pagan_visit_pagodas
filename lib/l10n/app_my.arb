@@ -577,5 +577,14 @@
   "placeStatusPending": "အတည်ပြုရန် စောင့်နေသည်",
   "placeStatusApproved": "အတည်ပြုပြီး",
   "placeStatusRejected": "ငြင်းပယ်ထားသည်",
-  "placeAdminNote": "Admin မှတ်ချက်"
+  "placeAdminNote": "Admin မှတ်ချက်",
+  "placePhotos": "ဓာတ်ပုံများ",
+  "noPlacePhotos": "ဓာတ်ပုံ မရှိသေးပါ",
+  "viewDetails": "အသေးစိတ်",
+  "directionsAction": "လမ်းညွှန်",
+  "satelliteMap": "ဂြိုဟ်တုမြေပုံ",
+  "streetMap": "လမ်းမြေပုံ",
+  "compassNorth": "သံလိုက်အိမ်မြှောင် — မြောက်အရပ်သို့ ပြန်ရန် နှိပ်ပါ",
+  "addToTrip": "ခရီးစဉ်ထဲ ထည့်မည်",
+  "removeFromTrip": "ခရီးစဉ်မှ ဖယ်မည်"
 }

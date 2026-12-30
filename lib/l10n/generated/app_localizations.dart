@@ -2563,6 +2563,20 @@ Use “Add a city” below to add one yourself.'**
 
   /// **'This moment could not upload: the free per-trip limit is reached. Go Premium for unlimited photos and videos.'**
   String get premiumRequiredNotice;
+
+  String get businessSponsored;
+
+  String get businessSectionTitle;
+
+  String get businessAdvertiseTitle;
+
+  String get businessAdvertiseBody;
+
+  String get businessCall;
+
+  String get businessCopyPhone;
+
+  String get businessPhoneCopied;
 }
 
 

@@ -675,5 +675,12 @@
   "videoJobPremiumRequired": "The Premium style needs Premium.",
   "videoJobCancelPending": "Cancel pending",
   "videoJobWatermark": "watermark",
-  "videoJobNoWatermark": "no watermark"
+  "videoJobNoWatermark": "no watermark",
+  "businessSponsored": "Sponsored",
+  "businessSectionTitle": "Sponsored businesses",
+  "businessAdvertiseTitle": "Advertise your business here",
+  "businessAdvertiseBody": "Shops, resorts, KTV, restaurants, hotels and cafés can appear on the map and in Explore. Contact the admin to advertise (KPay/WavePay).",
+  "businessCall": "Call",
+  "businessCopyPhone": "Copy phone number",
+  "businessPhoneCopied": "Phone number copied."
 }

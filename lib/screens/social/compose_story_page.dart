@@ -256,7 +256,7 @@ class _ComposeStoryPageState extends State<ComposeStoryPage>
       appBar: AppBar(
         backgroundColor: const Color(0xFF18191A),
         foregroundColor: Colors.white,
-        title: const Text('Story ဖန်တီးမည်'),
+        title: Text(context.l10n.createStoryTitle),
       ),
       body: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

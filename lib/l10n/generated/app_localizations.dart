@@ -2652,4 +2652,30 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   String premiumPlanLimitPhotoBody(int count);
 
   String premiumPlanLimitVideoBody(int count);
+
+  String get postSettingsTitle;
+
+  String get postSettingsSubtitle;
+
+  String get editProfileTitle;
+
+  String get savedTripsTitle;
+
+  String get ybsLinesTitle;
+
+  String get ybsChooseLineTitle;
+
+  String get pickPlaceOnMapTitle;
+
+  String get selectedTripsTitle;
+
+  String get savedPlacesTitle;
+
+  String get createStoryTitle;
+
+  String get liveRouteTitle;
+
+  String get tripReplayTitle;
+
+  String directionsToTitle(String name);
 }

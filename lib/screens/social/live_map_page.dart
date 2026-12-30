@@ -199,7 +199,7 @@ class _LiveMapPageState extends State<LiveMapPage> {
     final center = _current ?? TripSession.city.point;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Live လမ်းကြောင်း'),
+        title: Text(context.l10n.liveRouteTitle),
         actions: [
           IconButton(
             tooltip: _friendsOnly ? 'လူထု Live' : 'သူငယ်ချင်း Live',

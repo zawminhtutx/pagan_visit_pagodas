@@ -365,7 +365,7 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('သိမ်းမည်'),
+            child: Text(context.l10n.save),
           ),
         ],
       ),
@@ -512,17 +512,17 @@ class _ProfilePageState extends State<ProfilePage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 4, 16, 2),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
                   child: Text(
-                    'ပို့စ် ဆက်တင်',
+                    context.l10n.postSettingsTitle,
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Text(
-                    'Timeline မှာ ပြမည့် ပို့စ်အမျိုးအစား ရွေးပါ။',
+                    context.l10n.postSettingsSubtitle,
                     style: TextStyle(color: _muted),
                   ),
                 ),
@@ -920,7 +920,7 @@ class _ProfilePageState extends State<ProfilePage> {
               OutlinedButton.icon(
                 onPressed: _openPostSettings,
                 icon: const Icon(Icons.tune, size: 18),
-                label: const Text('ပို့စ် ဆက်တင်'),
+                label: Text(context.l10n.postSettingsTitle),
               ),
             ],
           ),
@@ -943,7 +943,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     TextButton.icon(
                       onPressed: _openPostSettings,
                       icon: const Icon(Icons.tune, size: 18),
-                      label: const Text('ပို့စ် ဆက်တင်'),
+                      label: Text(context.l10n.postSettingsTitle),
                     ),
                   ],
                 ],
@@ -1028,7 +1028,7 @@ class _ProfilePageState extends State<ProfilePage> {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => Scaffold(
-          appBar: AppBar(title: const Text('သူငယ်ချင်းများ')),
+          appBar: AppBar(title: Text(context.l10n.friends)),
           body: _friendsTab(),
         ),
       ),
@@ -1552,7 +1552,7 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             ListTile(
               leading: const Icon(Icons.edit_outlined),
-              title: const Text('ပရိုဖိုင် ပြင်မည်'),
+              title: Text(context.l10n.editProfileTitle),
               onTap: () {
                 Navigator.pop(context);
                 _editProfile();
@@ -1894,11 +1894,11 @@ class _EditProfilePageState extends State<_EditProfilePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ပရိုဖိုင် ပြင်မည်'),
+        title: Text(context.l10n.editProfileTitle),
         actions: [
           TextButton(
             onPressed: _busy ? null : _save,
-            child: const Text('သိမ်းမည်'),
+            child: Text(context.l10n.save),
           ),
         ],
       ),

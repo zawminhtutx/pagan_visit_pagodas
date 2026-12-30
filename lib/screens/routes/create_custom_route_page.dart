@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/pagoda_map_pin.dart';
@@ -911,7 +912,7 @@ class _TripPlaceMapPickerPageState extends State<_TripPlaceMapPickerPage> {
       for (final (index, place) in ordered.indexed) place.id: index + 1,
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('မြေပုံပေါ်မှာ နေရာရွေးရန်')),
+      appBar: AppBar(title: Text(context.l10n.pickPlaceOnMapTitle)),
       body: Stack(
         children: [
           FlutterMap(

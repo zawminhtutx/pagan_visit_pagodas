@@ -135,7 +135,7 @@ class _AccountSwitcherSheetState extends State<_AccountSwitcherSheet> {
             const Divider(),
             ListTile(
               leading: const Icon(Icons.settings_outlined),
-              title: const Text('ဆက်တင်'),
+              title: Text(context.l10n.settings),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _openSettings(context),
             ),

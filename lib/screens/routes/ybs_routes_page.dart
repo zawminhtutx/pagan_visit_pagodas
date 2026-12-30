@@ -556,7 +556,7 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
   Widget build(BuildContext context) {
     if (!ApiClient.instance.isLoggedIn) {
       return Scaffold(
-        appBar: AppBar(title: const Text('YBS ယာဉ်လိုင်းများ')),
+        appBar: AppBar(title: Text(context.l10n.ybsLinesTitle)),
         body: const Center(
           child: Padding(
             padding: EdgeInsets.all(24),
@@ -580,7 +580,7 @@ class _YbsRoutesPageState extends State<YbsRoutesPage> {
         appBar: _mapFullscreen
             ? null
             : AppBar(
-                title: const Text('YBS ယာဉ်လိုင်းများ'),
+                title: Text(context.l10n.ybsLinesTitle),
                 actions: [
                   IconButton(
                     tooltip: 'ကိုယ်ပိုင် ယဉ်လိုင်းများ',
@@ -1003,7 +1003,7 @@ class _YbsRouteListPageState extends State<_YbsRouteListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('YBS လိုင်းရွေးရန်')),
+      appBar: AppBar(title: Text(context.l10n.ybsChooseLineTitle)),
       body: Column(
         children: [
           Padding(

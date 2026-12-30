@@ -100,7 +100,7 @@ class _SavedTripsPageState extends State<SavedTripsPage> {
   Widget build(BuildContext context) {
     final loggedIn = ApiClient.instance.isLoggedIn;
     return Scaffold(
-      appBar: AppBar(title: const Text('သိမ်းထားသော ခရီးစဉ်များ')),
+      appBar: AppBar(title: Text(context.l10n.savedTripsTitle)),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(

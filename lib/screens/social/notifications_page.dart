@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
+import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/social/friends_page.dart';
 import 'package:bagan_pilgrimage/screens/social/post_detail_page.dart';
@@ -262,7 +263,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final hasUnread = _items.any((item) => !item.isRead);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('အသိပေးချက်များ'),
+        title: Text(context.l10n.notificationsSectionTitle),
         actions: [
           if (hasUnread)
             TextButton(

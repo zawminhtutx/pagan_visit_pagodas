@@ -657,32 +657,53 @@ class _MapPageState extends State<MapPage> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          FilledButton.icon(
-                            onPressed: _going
-                                ? null
-                                : () => unawaited(_goTrip()),
-                            icon: _going
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.directions, size: 18),
-                            label: const Text('Go'),
-                          ),
-                          const SizedBox(height: 4),
-                          TextButton.icon(
-                            onPressed: _going ? null : _clearSelected,
-                            icon: const Icon(Icons.delete_outline, size: 18),
-                            label: const Text('Delete'),
-                          ),
-                        ],
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 104,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 36),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              onPressed: _going
+                                  ? null
+                                  : () => unawaited(_goTrip()),
+                              icon: _going
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.directions, size: 18),
+                              label: const Text('Go'),
+                            ),
+                            const SizedBox(height: 4),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 32),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              onPressed: _going ? null : _clearSelected,
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                size: 18,
+                              ),
+                              label: const Text('Delete'),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

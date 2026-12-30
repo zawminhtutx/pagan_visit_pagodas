@@ -11,6 +11,7 @@ import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/route_detail_page.dart';
+import 'package:bagan_pilgrimage/screens/trips/trip_tracking_page.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 import 'package:bagan_pilgrimage/widgets/map/pagoda_map_pin.dart';
@@ -72,6 +73,7 @@ class _MapPageState extends State<MapPage> {
   bool _routing = false;
   bool _routeIsRoad = false;
   int _routeSeq = 0;
+  bool _going = false;
 
   bool get _isMy => Localizations.localeOf(context).languageCode == 'my';
 
@@ -239,6 +241,114 @@ class _MapPageState extends State<MapPage> {
       _routing = false;
       _routeIsRoad = false;
     });
+  }
+
+
+  /// Go: turn the long-press direction selection into a trip.
+  /// The stops (nearest-first) become a custom route, a ready
+  /// (not yet started) trip is prepared for it, and the Start
+  /// Trip ready map opens — tracking begins only when Start is
+  /// tapped there, exactly like a route trip.
+  Future<void> _goTrip() async {
+    if (_going || _selected.isEmpty) return;
+    setState(() => _going = true);
+    try {
+      // Only one ongoing trip at a time, across all cities.
+      final ongoing = (await JourneyStore.loadApp()).openTripRef;
+      if (!mounted) return;
+      final existing = ongoing?.log;
+      if (existing != null) {
+        // A prepared (ready) trip has not started: it cannot be
+        // finished, only discarded. A running trip is finished.
+        final ready = existing.isReady;
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(
+              ready ? 'စတင်ရန် ပြင်ထားသော ခရီးစဉ်' : 'ခရီးစဉ် တစ်ခု လုပ်နေသည်',
+            ),
+            content: Text(
+              ready
+                  ? '${existing.routeName} ကို မစတင်ရသေးပါ။ ဖျက်ပြီး ဒီလမ်းကြောင်းကို ပြင်မလား။'
+                  : '${existing.routeName} ကို အရင် ပြီးအောင်လုပ်မလား။',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('မလုပ်တော့ပါ'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(ready ? 'ဖျက်မည်' : 'ပြီးမည်'),
+              ),
+            ],
+          ),
+        );
+        if (proceed != true) return;
+        if (ready) {
+          await FreeTripService.cancelHere(
+            log: existing,
+            store: JourneyStore(ongoing!.cityId),
+          );
+        } else {
+          await FreeTripService.finishHere(
+            log: existing,
+            store: JourneyStore(ongoing!.cityId),
+          );
+        }
+        if (!mounted) return;
+      }
+      final ordered = _orderedSelected;
+      // The trip is filed under the city the traveller is actually
+      // in (GPS authoritative), falling back to the first stop.
+      final cityId = TripSession.authoritativeCityId(
+        _current ?? ordered.first,
+      );
+      final store = JourneyStore(cityId);
+      final routeJson = MapDirection.tripRouteJson(
+        orderedStops: ordered,
+        cityId: cityId,
+        stamp: DateTime.now().microsecondsSinceEpoch,
+        myanmar: _isMy,
+      );
+      final journey = await store.addCustomRoute(
+        const UserJourney.empty(),
+        routeJson,
+      );
+      final route = TravelRoute.fromLocalJson(
+        journey.customRoutes.lastWhere(
+          (raw) => raw['id'] == routeJson['id'],
+          orElse: () => routeJson,
+        ),
+      );
+      final log = await store.startTrip(
+        routeId: route.id,
+        routeName: route.name,
+        mode: AppSettings.instance.lastMode,
+      );
+      await LiveTripTracker.instance.prepare(log, cityId: cityId);
+      if (!mounted) return;
+      _clearSelected();
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) =>
+              TripTrackingPage(route: route, places: route.waypoints),
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        _journey = _store.load();
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _going = false);
+    }
   }
 
   /// Recompute the direction route for the current selection.
@@ -548,9 +658,23 @@ class _MapPageState extends State<MapPage> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
                       TextButton.icon(
-                        onPressed: _clearSelected,
+                        onPressed: _going ? null : _clearSelected,
                         icon: const Icon(Icons.clear, size: 18),
                         label: Text(_isMy ? 'ရှင်းမည်' : 'Clear'),
+                      ),
+                      const SizedBox(width: 4),
+                      FilledButton.icon(
+                        onPressed: _going ? null : () => unawaited(_goTrip()),
+                        icon: _going
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.directions, size: 18),
+                        label: const Text('Go'),
                       ),
                     ],
                   ),

@@ -302,6 +302,7 @@ class TravelPost {
     this.clipTripVisibility,
     this.shareCount = 0,
     this.sharedByMe = false,
+    this.savedByMe = false,
     this.reshareId = '',
     this.sharedById = '',
     this.sharedByName = '',
@@ -365,6 +366,7 @@ class TravelPost {
         : PostVisibilityUi.fromRaw(json['clipTripVisibility'].toString()),
     shareCount: (json['shareCount'] as num?)?.toInt() ?? 0,
     sharedByMe: json['sharedByMe'] == true,
+    savedByMe: json['savedByMe'] == true,
     reshareId: json['reshareId']?.toString() ?? '',
     sharedById: json['sharedById']?.toString() ?? '',
     sharedByName: json['sharedByName']?.toString() ?? '',
@@ -462,6 +464,7 @@ class TravelPost {
       clipTripVisibility: _clipTripVisibilityFrom(json),
       shareCount: (json['shareCount'] as num?)?.toInt() ?? 0,
       sharedByMe: json['sharedByMe'] == true,
+      savedByMe: json['savedByMe'] == true,
       reshareId: json['reshareId']?.toString() ?? '',
       sharedById: sharedBy['id']?.toString() ?? '',
       sharedByName:
@@ -772,6 +775,10 @@ class TravelPost {
   /// original author's, which caps any further reshare.
   final int shareCount;
   final bool sharedByMe;
+
+  /// Bookmarked by me for the Saved Trips screen (server state;
+  /// the bookmark references this post, it is never a copy).
+  final bool savedByMe;
   final String reshareId;
   final String sharedById;
   final String sharedByName;
@@ -809,6 +816,13 @@ class TravelPost {
       !isPlaceReview &&
       (serverTripId?.isNotEmpty ?? false) &&
       allowedShareVisibilities.isNotEmpty;
+
+  /// Any finished server trip post can be bookmarked — a friend's
+  /// shared post and my own post alike, private own posts included.
+  bool get canSave =>
+      fromServer &&
+      !isPlaceReview &&
+      (serverTripId?.isNotEmpty ?? false);
   bool get isTripReplayClip =>
       clipKind == 'trip_replay' || feedType == 'clip';
 
@@ -884,6 +898,7 @@ class TravelPost {
     'clipTripVisibility': clipTripVisibility?.name,
     'shareCount': shareCount,
     'sharedByMe': sharedByMe,
+    'savedByMe': savedByMe,
     'reshareId': reshareId,
     'sharedById': sharedById,
     'sharedByName': sharedByName,
@@ -930,6 +945,7 @@ class TravelPost {
     String? feedType,
     int? shareCount,
     bool? sharedByMe,
+    bool? savedByMe,
   }) => TravelPost(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -969,6 +985,7 @@ class TravelPost {
     clipTripVisibility: clipTripVisibility,
     shareCount: shareCount ?? this.shareCount,
     sharedByMe: sharedByMe ?? this.sharedByMe,
+    savedByMe: savedByMe ?? this.savedByMe,
     reshareId: reshareId,
     sharedById: sharedById,
     sharedByName: sharedByName,

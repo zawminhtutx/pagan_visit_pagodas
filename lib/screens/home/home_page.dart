@@ -255,7 +255,9 @@ class _BaganHomePageState extends State<BaganHomePage> {
                     TripSession.hasCity
                         ? context.l10n.cityMapTitle(_city.mmName)
                         : context.l10n.currentPlace,
-                    TripSession.hasCity ? _city.mmName : context.l10n.currentPlace,
+                    // Explore title is always just 'လေ့လာရန်',
+                    // never the selected city name.
+                    context.l10n.navExplore,
                     // Trips screen is about the user's current
                     // location, whichever city is selected for
                     // browsing — never title it with that city.

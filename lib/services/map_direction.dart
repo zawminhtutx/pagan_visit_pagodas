@@ -51,6 +51,41 @@ abstract final class MapDirection {
     return meters / 1000;
   }
 
+  /// Custom-route JSON for a trip created from the long-press
+  /// direction selection (the panel's Go button): the stops in
+  /// visit order become embedded waypoint snapshots of one trip
+  /// unit, never standalone places. [stamp] makes the route/place
+  /// ids unique per Go tap.
+  static Map<String, dynamic> tripRouteJson({
+    required List<LatLng> orderedStops,
+    required String cityId,
+    required int stamp,
+    required bool myanmar,
+  }) {
+    final places = <Map<String, dynamic>>[
+      for (var i = 0; i < orderedStops.length; i++)
+        {
+          'id': 'local-from-mapgo-$stamp-$i',
+          'kind': 'other',
+          'mmName': 'နေရာ ${i + 1}',
+          'engName': 'Place ${i + 1}',
+          'latitude': orderedStops[i].latitude,
+          'longitude': orderedStops[i].longitude,
+          'cityId': cityId,
+        },
+    ];
+    return {
+      'id': 'local-route-$stamp',
+      'name': myanmar ? 'မြေပုံလမ်းကြောင်း' : 'Map route',
+      'description': myanmar
+          ? 'မြေပုံပေါ် ကြာကြာနှိပ်၍ ရွေးထားသော လမ်းကြောင်း'
+          : 'Route picked by long-pressing the map',
+      'placeIds': [for (final place in places) place['id']],
+      'cityId': cityId,
+      'places': places,
+    };
+  }
+
   /// OSRM driving route through every waypoint in order (the same
   /// public router the single-destination navigation page uses).
   static Uri osrmUri(List<LatLng> waypoints) {

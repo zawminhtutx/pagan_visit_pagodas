@@ -43,6 +43,22 @@ void main() {
     );
   });
 
+  test('go trip route embeds stops as waypoints in visit order', () {
+    final json = MapDirection.tripRouteJson(
+      orderedStops: [near, far],
+      cityId: 'mandalay',
+      stamp: 42,
+      myanmar: true,
+    );
+    expect(json['id'], 'local-route-42');
+    expect(json['placeIds'], ['local-from-mapgo-42-0', 'local-from-mapgo-42-1']);
+    final places = json['places'] as List;
+    expect(places.length, 2);
+    expect((places.first as Map)['latitude'], near.latitude);
+    expect((places.last as Map)['longitude'], far.longitude);
+    expect((places.first as Map)['cityId'], 'mandalay');
+  });
+
   test('osrm uri lists every waypoint lng,lat in order', () {
     final uri = MapDirection.osrmUri([current, near, far]);
     expect(

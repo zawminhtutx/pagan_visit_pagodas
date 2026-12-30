@@ -137,8 +137,14 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  String get apiBaseUrl =>
-      _prefs?.getString(_apiUrlKey) ?? defaultApiBaseUrl;
+  String get apiBaseUrl {
+    final stored = _prefs?.getString(_apiUrlKey) ?? defaultApiBaseUrl;
+    // HTTPS only: a stored http:// base would send the auth token
+    // in cleartext, so fall back to the default.
+    return stored.toLowerCase().startsWith('https://')
+        ? stored
+        : defaultApiBaseUrl;
+  }
 
   String get authToken => _prefs?.getString(_tokenKey) ?? '';
 
@@ -326,7 +332,9 @@ class AppSettings extends ChangeNotifier {
   }
 
   Future<void> setApiBaseUrl(String value) async {
-    await _prefs?.setString(_apiUrlKey, value.trim());
+    final trimmed = value.trim();
+    if (!trimmed.toLowerCase().startsWith('https://')) return;
+    await _prefs?.setString(_apiUrlKey, trimmed);
     notifyListeners();
   }
 

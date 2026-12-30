@@ -12,7 +12,7 @@ class LiveShare extends ChangeNotifier {
   final _api = ApiClient.instance;
   String? sessionId;
   String? tripId;
-  PostVisibility visibility = PostVisibility.public;
+  PostVisibility visibility = PostVisibility.friends;
   DateTime? _lastPush;
 
   bool get isSharing => sessionId != null && sessionId!.isNotEmpty;
@@ -23,12 +23,15 @@ class LiveShare extends ChangeNotifier {
     required PostVisibility visibility,
     LatLng? here,
   }) async {
+    // PRIVATE is never silently widened to PUBLIC: private means
+    // no live broadcast at all.
+    if (visibility == PostVisibility.private) {
+      throw ApiException('Private ဖြစ်လို့ live မမျှဝေပါ။');
+    }
     if (!AppSettings.instance.isLoggedIn) {
       throw ApiException('Live မျှဝေရန် အကောင့်ဝင်ပါ။');
     }
-    this.visibility = visibility == PostVisibility.private
-        ? PostVisibility.public
-        : visibility;
+    this.visibility = visibility;
     tripId = await _api.createTrip(title: title, mode: mode);
     try {
       await _api.startTrip(tripId!);

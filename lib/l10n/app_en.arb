@@ -96,7 +96,7 @@
   },
   "exploreHint": "Open a place to share it. Search for places you have not visited yet.",
   "exploreNoPlaces": "No places in this city yet. Add a great place to visit and share it with other users or friends.",
-  "mapProgress": "Progress {label}",
+  "mapProgress": "Arrived {label}",
   "@mapProgress": {
     "placeholders": {
       "label": {

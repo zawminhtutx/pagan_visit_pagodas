@@ -36,6 +36,7 @@ export 'local_db.dart';
 export 'transit_cache.dart';
 export 'trip_voice_guidance.dart';
 export 'premium_service.dart';
+export 'business_places.dart';
 export 'trip_blog_style.dart';
 export 'video_job_service.dart';
 export 'map_direction.dart';

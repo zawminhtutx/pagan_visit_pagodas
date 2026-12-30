@@ -9,6 +9,7 @@ import 'package:bagan_pilgrimage/screens/explore/recommended_places_section.dart
 import 'package:bagan_pilgrimage/screens/routes/create_custom_route_page.dart'
     show customTripCitiesForCountry, customTripDefaultCountryCity;
 import 'package:bagan_pilgrimage/theme/brand.dart';
+import 'package:bagan_pilgrimage/widgets/business_places.dart';
 import 'package:bagan_pilgrimage/widgets/city_transit_card.dart';
 import 'package:bagan_pilgrimage/widgets/searchable_select_box.dart';
 
@@ -501,6 +502,23 @@ class _ExplorePageState extends State<ExplorePage> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: CityTransitCard(city: transitCity),
           ),
+        // Sponsored/business listings for the selected city (the
+        // selected country in the all-cities view) + the advertise
+        // banner. Empty city = banner only; the recommended list
+        // below is untouched either way.
+        BusinessPlacesSection(
+          key: ValueKey('business-$_cityId-$_countryId'),
+          cityKeys: _cityId.isEmpty
+              ? const []
+              : [
+                  if ((_cityObject?.engName ?? '').isNotEmpty)
+                    _cityObject!.engName,
+                  _cityId,
+                  if ((_cityObject?.mmName ?? '').isNotEmpty)
+                    _cityObject!.mmName,
+                ],
+          countryKey: _countryId,
+        ),
         const SizedBox(height: 6),
         Expanded(
           child: RecommendedPlacesSection(

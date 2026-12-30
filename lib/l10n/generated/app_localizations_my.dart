@@ -1662,4 +1662,24 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get videoJobNoWatermark => 'watermark မပါ';
 
+  @override
+  String get businessSponsored => 'ကြော်ငြာ';
+
+  @override
+  String get businessSectionTitle => 'ကြော်ငြာ လုပ်ငန်းများ';
+
+  @override
+  String get businessAdvertiseTitle => 'သင့်လုပ်ငန်းကို ဒီမှာ ကြော်ငြာပါ';
+
+  @override
+  String get businessAdvertiseBody => 'ဆိုင်၊ အပန်းဖြေစခန်း၊ KTV၊ စားသောက်ဆိုင်၊ ဟိုတယ်နှင့် ကော်ဖီဆိုင်များ မြေပုံနှင့် Explore တွင် ပေါ်နိုင်ပါသည်။ ကြော်ငြာရန် admin ကို ဆက်သွယ်ပါ (KPay/WavePay)။';
+
+  @override
+  String get businessCall => 'ဖုန်းဆက်မည်';
+
+  @override
+  String get businessCopyPhone => 'ဖုန်းနံပါတ် ကူးယူမည်';
+
+  @override
+  String get businessPhoneCopied => 'ဖုန်းနံပါတ် ကူးယူပြီးပါပြီ။';
 }

@@ -12,6 +12,7 @@ import 'package:bagan_pilgrimage/screens/places/add_custom_place_page.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/routes/route_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/trips/trip_tracking_page.dart';
+import 'package:bagan_pilgrimage/widgets/business_places.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_basemap.dart';
 import 'package:bagan_pilgrimage/widgets/map/map_controls.dart';
 import 'package:bagan_pilgrimage/widgets/map/pagoda_map_pin.dart';
@@ -55,6 +56,7 @@ class _MapPageState extends State<MapPage> {
   bool _locating = false;
   bool _satellite = false;
   List<Pagoda> _community = const [];
+  List<BusinessPlace> _businessPlaces = const [];
 
   /// Last city reported via [MapPage.onDisplayedCityChanged], so the
   /// shell is only rebuilt when the named city actually changes.
@@ -87,6 +89,7 @@ class _MapPageState extends State<MapPage> {
       _current = TripSession.here;
     }
     _loadCommunity();
+    _loadBusinessPlaces();
   }
 
   @override
@@ -94,6 +97,7 @@ class _MapPageState extends State<MapPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.city.id != widget.city.id) {
       _loadCommunity();
+      _loadBusinessPlaces();
       // A new selected city recentres the map on it; any city the
       // user had panned to no longer describes what is showing.
       // The shell titles the selection itself, so just forget the
@@ -152,6 +156,19 @@ class _MapPageState extends State<MapPage> {
         ];
       });
     } catch (_) {}
+  }
+
+  /// Sponsored pins for the selected city. Graceful by design:
+  /// guest/offline/old backend = no pins, never an error on the map.
+  Future<void> _loadBusinessPlaces() async {
+    final city = widget.city;
+    final places = await BusinessPlacesService.forCity([
+      if (city.engName.isNotEmpty) city.engName,
+      city.id,
+      if (city.mmName.isNotEmpty) city.mmName,
+    ]);
+    if (!mounted || widget.city.id != city.id) return;
+    setState(() => _businessPlaces = places);
   }
 
   Future<void> _goToMyLocation({bool silent = false}) async {
@@ -506,6 +523,22 @@ class _MapPageState extends State<MapPage> {
                         ),
                       ),
                     ),
+                  // Sponsored business pins (gold, labelled) above
+                  // the organic place pins.
+                  for (final place in _businessPlaces)
+                    if (place.hasLocation)
+                      Marker(
+                        point: LatLng(place.latitude!, place.longitude!),
+                        width: 150,
+                        height: 58,
+                        alignment: Alignment.center,
+                        rotate: true,
+                        child: BusinessMapPin(
+                          place: place,
+                          onTap: () =>
+                              showBusinessPlaceSheet(context, place),
+                        ),
+                      ),
                   // Numbered direction stops in visit order
                   // (nearest to current GPS first); tap to deselect.
                   for (final (index, point) in _orderedSelected.indexed)

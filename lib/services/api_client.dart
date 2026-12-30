@@ -6,6 +6,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/account_settings.dart';
 import 'package:bagan_pilgrimage/models/premium.dart';
+import 'package:bagan_pilgrimage/models/business_place.dart';
 import 'package:bagan_pilgrimage/models/app_notification.dart';
 import 'package:bagan_pilgrimage/models/pagoda.dart';
 import 'package:bagan_pilgrimage/models/city_catalog.dart';
@@ -654,6 +655,37 @@ class ApiClient {
   Future<PremiumStatus> myPremium() async {
     final decoded = await _send('GET', '/me/premium');
     return PremiumStatus.fromJson(decoded);
+  }
+
+  /// Sponsored business listings (`GET /business-places?city=`):
+  /// active, unexpired paid listings only, login-required. Callers
+  /// go through BusinessPlacesService, which turns guest/offline/
+  /// old-backend failures into an empty list.
+  Future<List<BusinessPlace>> businessPlaces({String city = ''}) async {
+    final query = city.trim().isEmpty
+        ? ''
+        : '?${Uri(queryParameters: {'city': city.trim()}).query}';
+    final decoded = await _send('GET', '/business-places$query');
+    return BusinessPlace.parseList(decoded)
+        .map(
+          (place) => place.hasPhoto
+              ? BusinessPlace(
+                  id: place.id,
+                  name: place.name,
+                  category: place.category,
+                  latitude: place.latitude,
+                  longitude: place.longitude,
+                  city: place.city,
+                  country: place.country,
+                  phone: place.phone,
+                  photoUrl: resolveMediaUrl(place.photoUrl),
+                  description: place.description,
+                  paidUntil: place.paidUntil,
+                  active: place.active,
+                )
+              : place,
+        )
+        .toList();
   }
 
   /// Redeem an admin-issued Premium package code (1/2/3 months).

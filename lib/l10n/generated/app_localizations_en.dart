@@ -1662,4 +1662,24 @@ Start a trip and finish it to share your journey.';
   @override
   String get videoJobNoWatermark => 'no watermark';
 
+  @override
+  String get businessSponsored => 'Sponsored';
+
+  @override
+  String get businessSectionTitle => 'Sponsored businesses';
+
+  @override
+  String get businessAdvertiseTitle => 'Advertise your business here';
+
+  @override
+  String get businessAdvertiseBody => 'Shops, resorts, KTV, restaurants, hotels and cafés can appear on the map and in Explore. Contact the admin to advertise (KPay/WavePay).';
+
+  @override
+  String get businessCall => 'Call';
+
+  @override
+  String get businessCopyPhone => 'Copy phone number';
+
+  @override
+  String get businessPhoneCopied => 'Phone number copied.';
 }

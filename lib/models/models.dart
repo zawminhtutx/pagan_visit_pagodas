@@ -30,4 +30,5 @@ export 'community.dart';
 export 'push_payload.dart';
 export 'account_settings.dart';
 export 'premium.dart';
+export 'business_place.dart';
 export 'year_recap.dart';

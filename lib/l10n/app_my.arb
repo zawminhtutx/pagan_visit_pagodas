@@ -542,5 +542,12 @@
   "videoJobPremiumRequired": "Premium style အတွက် Premium လိုအပ်ပါသည်။",
   "videoJobCancelPending": "Pending ဖျက်မည်",
   "videoJobWatermark": "watermark ပါ",
-  "videoJobNoWatermark": "watermark မပါ"
+  "videoJobNoWatermark": "watermark မပါ",
+  "businessSponsored": "ကြော်ငြာ",
+  "businessSectionTitle": "ကြော်ငြာ လုပ်ငန်းများ",
+  "businessAdvertiseTitle": "သင့်လုပ်ငန်းကို ဒီမှာ ကြော်ငြာပါ",
+  "businessAdvertiseBody": "ဆိုင်၊ အပန်းဖြေစခန်း၊ KTV၊ စားသောက်ဆိုင်၊ ဟိုတယ်နှင့် ကော်ဖီဆိုင်များ မြေပုံနှင့် Explore တွင် ပေါ်နိုင်ပါသည်။ ကြော်ငြာရန် admin ကို ဆက်သွယ်ပါ (KPay/WavePay)။",
+  "businessCall": "ဖုန်းဆက်မည်",
+  "businessCopyPhone": "ဖုန်းနံပါတ် ကူးယူမည်",
+  "businessPhoneCopied": "ဖုန်းနံပါတ် ကူးယူပြီးပါပြီ။"
 }

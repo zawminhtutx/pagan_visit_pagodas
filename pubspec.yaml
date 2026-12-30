@@ -17,7 +17,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
 # versionName+versionCode — bump the +number each release so Android updates in place.
-version: 1.6.105+113
+version: 1.6.106+114
 
 environment:
   sdk: ^3.12.0-295.0.dev
@@ -79,6 +79,8 @@ dependencies:
   # phone's installed Burmese/English voice speaks. See
   # lib/services/trip_voice_guidance.dart.
   flutter_tts: ^4.2.0
+  # Tap-to-call for sponsored business listings / advertise banner.
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:

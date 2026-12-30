@@ -132,6 +132,17 @@ class _FriendSearchSectionState extends State<FriendSearchSection> {
 
   @override
   Widget build(BuildContext context) {
+    // Listen to the session directly: this card is mounted once on
+    // the home tab and must swap sign-in prompt <-> search field
+    // when the user signs in/out or switches account, even if an
+    // ancestor rebuild skips this subtree (it was a const child).
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) => _buildCard(context),
+    );
+  }
+
+  Widget _buildCard(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final loggedIn = AppSettings.instance.isLoggedIn;

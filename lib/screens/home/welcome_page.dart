@@ -34,11 +34,19 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
   bool _wasOnline = JourneySync.online;
   String? _shownPublishMessage;
 
+  /// Account the current feed was loaded for ('' = guest). The home
+  /// tab stays mounted across sign-in / account switch / session
+  /// expiry, so without watching this the feed kept the guest (or
+  /// previous account's) posts — empty after a dead token was
+  /// cleared, even once the user signed back in.
+  String _accountKey = AppSettings.instance.accountKey;
+
   @override
   void initState() {
     super.initState();
     JourneySync.instance.addListener(_onSync);
     StoryPublishQueue.instance.addListener(_onPublish);
+    AppSettings.instance.addListener(_onAccountChanged);
     _loadProfile();
     _loadStories();
     _loadPosts();
@@ -48,7 +56,24 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
   void dispose() {
     JourneySync.instance.removeListener(_onSync);
     StoryPublishQueue.instance.removeListener(_onPublish);
+    AppSettings.instance.removeListener(_onAccountChanged);
     super.dispose();
+  }
+
+  void _onAccountChanged() {
+    if (!mounted) return;
+    final key = AppSettings.instance.accountKey;
+    if (key == _accountKey) return;
+    _accountKey = key;
+    // Drop the previous account's feed/stories at once, then load
+    // this account's. Token refresh keeps the same key, so it
+    // never triggers a reload.
+    setState(() {
+      _posts = const [];
+      _stories = const [];
+      _loading = true;
+    });
+    _refresh();
   }
 
   void _onSync() {
@@ -106,8 +131,11 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
   }
 
   Future<void> _loadPosts() async {
+    final key = AppSettings.instance.accountKey;
     final posts = await SocialService.instance.allPosts();
-    if (!mounted) return;
+    // Account changed while loading: this feed belongs to the
+    // previous account; _onAccountChanged already queued a reload.
+    if (!mounted || AppSettings.instance.accountKey != key) return;
     setState(() {
       _posts = posts;
       _loading = false;
@@ -252,7 +280,10 @@ class _WelcomeHomePageState extends State<WelcomeHomePage> {
                       onChanged: _loadStories,
                     ),
                   ),
-                  const SliverToBoxAdapter(child: FriendSearchSection()),
+                  // Not const: a const child is never rebuilt, so
+                  // the card kept its first-build sign-in prompt
+                  // after the user signed in.
+                  SliverToBoxAdapter(child: FriendSearchSection()),
                   SliverToBoxAdapter(child: _createBar()),
                   if (_posts.isEmpty)
                     SliverFillRemaining(

@@ -27,6 +27,23 @@ class TravelCountry {
     engName: 'Myanmar',
   );
 
+  /// Bundled pilgrimage countries: always offered in country selects
+  /// (see withPilgrimageCountries), even before the backend country
+  /// list carries them.
+  static const india = TravelCountry(
+    id: 'india',
+    code: 'IN',
+    mmName: 'အိန္ဒိယ',
+    engName: 'India',
+  );
+
+  static const nepal = TravelCountry(
+    id: 'nepal',
+    code: 'NP',
+    mmName: 'နီပေါ',
+    engName: 'Nepal',
+  );
+
   String get displayName => mmName.isNotEmpty ? mmName : engName;
 
   factory TravelCountry.fromJson(Map<String, dynamic> json) => TravelCountry(

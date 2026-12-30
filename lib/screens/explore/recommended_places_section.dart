@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/screens/auth/signup_page.dart';
+import 'package:bagan_pilgrimage/screens/explore/pilgrimage_route_page.dart';
 import 'package:bagan_pilgrimage/screens/explore/place_filter.dart';
 import 'package:bagan_pilgrimage/screens/explore/recommended_place_detail_page.dart';
 import 'package:bagan_pilgrimage/screens/places/place_detail_page.dart';
@@ -509,6 +510,50 @@ class _RecommendedPlacesSectionState extends State<RecommendedPlacesSection> {
             ],
           ),
           const SizedBox(height: 10),
+          // India/Nepal: recommended pilgrimage route order
+          // (Lumbini -> Bodh Gaya -> Sarnath -> Kushinagar, with the
+          // other stops between), opening the ordered stop list.
+          if (normalizeRecommendedCountryId(_countryId) == 'india' ||
+              normalizeRecommendedCountryId(_countryId) == 'nepal') ...[
+            Card(
+              clipBehavior: Clip.antiAlias,
+              color: Brand.cream,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(
+                  color: Brand.terracotta.withValues(alpha: 0.35),
+                ),
+              ),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Brand.terracotta,
+                  child: Icon(Icons.route_outlined, color: Brand.gold),
+                ),
+                title: Text(
+                  _isMy
+                      ? 'အိန္ဒိယ + နီပေါ ဘုရားဖူးခရီးစဉ် အစီအစဉ်'
+                      : 'India + Nepal pilgrimage route order',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  _isMy
+                      ? 'လုမ္ဗိနီ → ဗောဓိဂယာ → မိဂဒါဝုန် → ကုသိနာရုံ'
+                      : 'Lumbini → Bodh Gaya → Sarnath → Kushinagar',
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right,
+                  color: Brand.terracotta,
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        PilgrimageRoutePage(places: _data?.places ?? const []),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           if (_showLogin) ...[
             _LoginPrompt(onLogIn: _logIn),
             const SizedBox(height: 10),
@@ -746,12 +791,15 @@ class _PlaceCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (place.images.isNotEmpty) ...[
+                  if (place.images.isNotEmpty ||
+                      (recommended?.photoUrl.isNotEmpty ?? false)) ...[
                     const SizedBox(width: 10),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: Image.network(
-                        place.images.first,
+                        place.images.isNotEmpty
+                            ? place.images.first
+                            : recommended!.photoUrl,
                         width: 64,
                         height: 64,
                         fit: BoxFit.cover,

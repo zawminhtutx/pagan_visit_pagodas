@@ -79,7 +79,9 @@ class _RecommendedPlaceDetailPageState
     try {
       final fresh = await ApiClient.instance.recommendedPlace(_place.id);
       if (mounted && fresh.id == _place.id) {
-        setState(() => _place = fresh);
+        // Keep the bundled/cached photo if this backend has no
+        // photoUrls yet.
+        setState(() => _place = fresh.withPhotoFallback(_place));
       }
     } catch (_) {
       // Offline or old backend: the list/cache copy stays on screen.
@@ -156,6 +158,19 @@ class _RecommendedPlaceDetailPageState
               ],
             ),
           ),
+          if (place.photoUrl.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.network(
+                place.photoUrl,
+                height: 220,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           // သွားချင်သည် / ရောက်ပြီး — same toggles (and server
           // place-state sync) as catalog place detail.

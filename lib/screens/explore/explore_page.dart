@@ -579,26 +579,27 @@ class _ExplorePageState extends State<ExplorePage> {
           ),
         ),
         const SizedBox(height: 10),
+        // Kind select box with icon-only transit button(s) beside
+        // it (same height/radius as the select box): one per
+        // transit city — the selected city, or every transit city
+        // of the country in the all-cities view. No transit city =
+        // the select box keeps the full width.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _kindSelectBox(context),
-        ),
-        // Selected city's transit lines (Yangon YBS / Bangkok /
-        // Prague), right in Explore — selecting the city must
-        // surface its lines here, wherever the user physically is.
-        // Selected city, or — in the all-cities view (e.g. right
-        // after picking Thailand/Czechia, where no single city is
-        // chosen yet) — every transit city of the selected country,
-        // so Bangkok/Prague lines show without first having to
-        // pick that exact city.
-        for (final transitCity in _transitCities)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: CityTransitCard(
-              city: transitCity,
-              transitIndex: _transitIndex,
-            ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _kindSelectBox(context)),
+              for (final transitCity in _transitCities) ...[
+                const SizedBox(width: 10),
+                CityTransitIconButton(
+                  city: transitCity,
+                  transitIndex: _transitIndex,
+                ),
+              ],
+            ],
           ),
+        ),
         // Sponsored/business listings for the selected city (the
         // selected country in the all-cities view). Empty city =
         // nothing shown; the recommended list below is untouched

@@ -176,3 +176,81 @@ class CityTransitCard extends StatelessWidget {
     return label.toUpperCase();
   }
 }
+
+
+/// Icon-only transit entry, sized to sit beside a select box
+/// (56x56, same 14px radius / cream fill / terracotta border as
+/// the Explore kind dropdown). Tooltip carries the city name;
+/// tapping opens the same transit page as [CityTransitCard].
+class CityTransitIconButton extends StatelessWidget {
+  const CityTransitIconButton({
+    super.key,
+    required this.city,
+    this.transitIndex = const [],
+  });
+
+  final TripCity city;
+  final List<TransitCityIndexEntry> transitIndex;
+
+  @override
+  Widget build(BuildContext context) {
+    final entryId = transitEntryCityIdFor(
+      city.id,
+      engName: city.engName,
+      index: transitIndex,
+    );
+    if (entryId == null) return const SizedBox.shrink();
+    final indexEntry = transitIndexEntryFor(
+      city.id,
+      engName: city.engName,
+      index: transitIndex,
+    );
+    final mmName = city.mmName.isNotEmpty
+        ? city.mmName
+        : (indexEntry?.mmName ?? '');
+    final engName = city.engName.isNotEmpty
+        ? city.engName
+        : (indexEntry?.engName ?? '');
+    final displayName = mmName.isNotEmpty ? mmName : engName;
+    final icon = entryId == 'prague'
+        ? Icons.tram_outlined
+        : entryId == 'bangkok'
+        ? Icons.subway_outlined
+        : Icons.directions_bus_outlined;
+    return Tooltip(
+      message: entryId == 'yangon'
+          ? 'YBS ယာဉ်လိုင်းများ'
+          : '$displayName ယာဉ်လိုင်းများ',
+      child: Material(
+        color: Brand.cream,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => entryId == 'yangon'
+                  ? const YbsRoutesPage()
+                  : TransitRoutesPage(
+                      cityId: entryId,
+                      cityNameMy: mmName.isNotEmpty ? mmName : engName,
+                      cityNameEn: engName.isNotEmpty ? engName : mmName,
+                      center: city.point,
+                    ),
+            ),
+          ),
+          child: Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: Brand.terracotta.withValues(alpha: 0.45),
+              ),
+            ),
+            child: Icon(icon, size: 26, color: Brand.terracotta),
+          ),
+        ),
+      ),
+    );
+  }
+}

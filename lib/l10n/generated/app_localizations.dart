@@ -2661,6 +2661,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
 
   String get savedTripsTitle;
 
+  String get myChoicesTripsTitle;
+
   String get ybsLinesTitle;
 
   String get ybsChooseLineTitle;

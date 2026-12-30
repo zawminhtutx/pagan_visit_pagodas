@@ -5,7 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'package:bagan_pilgrimage/models/models.dart';
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
-import 'package:bagan_pilgrimage/screens/video/trip_video_page.dart';
+import 'package:bagan_pilgrimage/screens/video/video_share_page.dart';
 import 'package:bagan_pilgrimage/services/services.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/trip_video_job_card.dart';
@@ -26,7 +26,6 @@ class _CreateVideoPageState extends State<CreateVideoPage> {
   static const _accent = Brand.terracotta;
   final picker = ImagePicker();
   TripVideoSource? source;
-  String orientation = 'Horizontal';
   bool includeSpeed = true;
   bool _loading = true;
   List<TripLog> _logs = const [];
@@ -128,29 +127,6 @@ class _CreateVideoPageState extends State<CreateVideoPage> {
     setState(() => source = next);
   }
 
-  Future<void> _pickOrientation() async {
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final option in ['Vertical', 'Horizontal'])
-              ListTile(
-                title: Text(option == 'Vertical' ? 'ဒေါင်လိုက်' : 'အလျားလိုက်'),
-                trailing: orientation == option
-                    ? const Icon(Icons.check, color: _accent)
-                    : null,
-                onTap: () => Navigator.pop(context, option),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (selected != null) setState(() => orientation = selected);
-  }
-
   Future<void> _tagPeople() async {
     if (!AppSettings.instance.isLoggedIn) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -246,6 +222,10 @@ class _CreateVideoPageState extends State<CreateVideoPage> {
     }
   }
 
+  /// Opens the portrait share screen directly: rounded satellite
+  /// preview card, big heading, prominent Save, and the server
+  /// create / watch / share-file card. No black landscape replay
+  /// step in between (Zaw, 2026-12-30).
   Future<void> _create() async {
     final current = source;
     if (current == null || !current.canPlay) {
@@ -255,12 +235,7 @@ class _CreateVideoPageState extends State<CreateVideoPage> {
       return;
     }
     final posted = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => TripVideoPage(
-          source: current,
-          landscape: orientation != 'Vertical',
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => VideoSharePage(source: current)),
     );
     if (posted == true && mounted) Navigator.pop(context, true);
   }
@@ -341,6 +316,18 @@ class _CreateVideoPageState extends State<CreateVideoPage> {
                             serverTripId: trip.log!.serverTripId,
                             localTripId: trip.log!.id,
                             title: trip.title,
+                            tripDate: trip.when,
+                            distanceMeters: trip.distanceMeters,
+                            duration: Duration(seconds: trip.durationSec),
+                            path: [
+                              for (final point in trip.points)
+                                PostPathPoint(
+                                  latitude: point.latitude,
+                                  longitude: point.longitude,
+                                ),
+                            ],
+                            initialVideoUrl:
+                                trip.post?.blogVideoUrl ?? '',
                           ),
                         ),
                       const Divider(height: 1),
@@ -353,13 +340,6 @@ class _CreateVideoPageState extends State<CreateVideoPage> {
                         title: 'ခရီးစဉ်',
                         value: trip.title,
                         onTap: _pickTrip,
-                      ),
-                      _SettingRow(
-                        title: 'ဗီဒီယို အနေအထား',
-                        value: orientation == 'Vertical'
-                            ? 'ဒေါင်လိုက်'
-                            : 'အလျားလိုက်',
-                        onTap: _pickOrientation,
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),

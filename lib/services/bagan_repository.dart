@@ -11,12 +11,15 @@ import 'package:bagan_pilgrimage/services/recommended_places.dart';
 
 /// Place/route data for explore, map and places.
 ///
-/// Bagan's 53 pagodas live only in the recommended dataset now
-/// (Recommended Bagan, `city-bagan`): the old bundled `BaganMap.json`
-/// asset and the `/catalog/bagan-map` catalog were removed on
-/// 2026-12-29, after the 53 places were merged into recommended
-/// (deduplicating the 4 that existed in both). So the Bagan base here
-/// is converted from the recommended places: [loadLocal] reads the
+/// Recommended places live only in the recommended dataset now
+/// (Bagan's 53 pagodas included, `city-bagan`): the old bundled
+/// `BaganMap.json` asset and the `/catalog/bagan-map` catalog were
+/// removed on 2026-12-29, after the 53 places were merged into
+/// recommended (deduplicating the 4 that existed in both). So the
+/// base here is converted from ALL recommended places — every city,
+/// not just Bagan — otherwise the Map screen (which pins
+/// [BaganData.places] for the selected city) shows no recommended
+/// pins outside Bagan. [loadLocal] reads the
 /// cached recommended dataset (empty until the first logged-in
 /// download), and [refreshRemote] downloads it in the background
 /// alongside the city catalogs, which still overlay other cities'
@@ -63,7 +66,7 @@ class BaganRepository {
     // just keeps whatever cache exists.
     try {
       final data = await RecommendedPlacesLoader().load();
-      _base = baganBaseFromRecommended(data.places);
+      _base = baseFromRecommended(data.places);
       refreshed = true;
     } catch (_) {
       // Keep the cached base.
@@ -93,11 +96,19 @@ class BaganRepository {
     return data;
   }
 
-  /// Bagan base places from the recommended dataset. The recommended
-  /// id is kept as the place id (the 49 merged BaganMap pagodas kept
-  /// their original UUID ids in the dataset), so saved marks/routes
-  /// referencing those places still resolve.
-  static BaganData baganBaseFromRecommended(List<RecommendedPlace> places) {
+  /// Base places from the recommended dataset: every recommended
+  /// place, converted to a [Pagoda] keyed by its catalog city id, so
+  /// `BaganData.forCity` hands the Map screen that city's recommended
+  /// pins (Mandalay, Yangon, Bangkok, …) and Explore merges the local
+  /// copy into the recommended card instead of duplicating it.
+  ///
+  /// Bagan keeps its special identity: the recommended id is kept as
+  /// the place id (the 49 merged BaganMap pagodas kept their original
+  /// UUID ids in the dataset), so saved marks/routes referencing
+  /// those places still resolve. Other cities go through
+  /// [RecommendedPlace.toPagoda], whose `recommended-<id>` identity
+  /// matches the Explore card for the same place.
+  static BaganData baseFromRecommended(List<RecommendedPlace> places) {
     return BaganData(
       places: [
         for (final place in places)
@@ -119,11 +130,19 @@ class BaganRepository {
               ),
               cityId: 'bagan',
               clientId: place.id,
-            ),
+            )
+          else
+            place.toPagoda(),
       ],
       routes: const [],
     );
   }
+
+  /// Back-compat alias: the base used to be Bagan-only, which is
+  /// exactly why recommended pins vanished from the Map in every
+  /// other city.
+  static BaganData baganBaseFromRecommended(List<RecommendedPlace> places) =>
+      baseFromRecommended(places);
 
   /// Cached recommended dataset if present, else no Bagan base yet.
   /// The result is kept in memory; a successful background refresh
@@ -133,6 +152,6 @@ class BaganRepository {
     final cached = await RecommendedPlacesStore.load();
     return _base = cached == null
         ? BaganData(places: const [], routes: const [])
-        : baganBaseFromRecommended(cached.places);
+        : baseFromRecommended(cached.places);
   }
 }

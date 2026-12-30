@@ -23,6 +23,7 @@ export 'user_profile.dart';
 export 'place_review.dart';
 export 'place_state.dart';
 export 'place_duplicate.dart';
+export 'place_submission.dart';
 export 'ybs.dart';
 export 'transit.dart';
 export 'recommended_place.dart';

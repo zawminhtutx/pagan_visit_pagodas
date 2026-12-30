@@ -1682,4 +1682,94 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get businessPhoneCopied => 'ဖုန်းနံပါတ် ကူးယူပြီးပါပြီ။';
+
+  @override
+  String get addLocationPhotos => 'ဓာတ်ပုံများ (၆ ပုံအထိ)';
+
+  @override
+  String get addLocationVideos => 'ဗီဒီယိုများ (၂ ခုအထိ)';
+
+  @override
+  String get addLocationAddPhotos => 'ဓာတ်ပုံ ထည့်မည်';
+
+  @override
+  String get addLocationAddVideo => 'ဗီဒီယို ထည့်မည်';
+
+  @override
+  String get addLocationAddress => 'လိပ်စာ';
+
+  @override
+  String get addLocationAddressHint => 'လိပ်စာ ရိုက်ပါ — pin က အဲဒီနေရာသို့ ရွှေ့မည်';
+
+  @override
+  String get addLocationPhone => 'ဖုန်းနံပါတ် (မထည့်လည်းရ)';
+
+  @override
+  String get addLocationOpeningHours => 'ဖွင့်ချိန် (ဥပမာ မနက် ၉:၀၀ – ည ၉:၀၀)';
+
+  @override
+  String get addLocationCity => 'မြို့';
+
+  @override
+  String get addLocationSubmit => 'နေရာ တင်သွင်းမည်';
+
+  @override
+  String get addLocationSubmitting => 'တင်နေပါသည်…';
+
+  @override
+  String get addLocationLoginRequired => 'နေရာ ထည့်ရန် login ဝင်ပေးပါ။';
+
+  @override
+  String get addLocationPending => 'Admin အတည်ပြုရန် တင်သွင်းပြီးပါပြီ။ အတည်ပြုပြီးမှ အားလုံး မြင်ရမည် (pending)။';
+
+  @override
+  String get addLocationPublishedPrivate => 'တင်ပြီးပါပြီ — ဤနေရာကို ကိုယ်တိုင်သာ မြင်ရမည်။';
+
+  @override
+  String get addLocationPublishedFriends => 'တင်ပြီးပါပြီ — သူငယ်ချင်းများ ယခု မြင်ရမည်။';
+
+  @override
+  String get addLocationFailed => 'တင်သွင်းမရပါ။ ကွန်ရက် စစ်ပြီး ထပ်ကြိုးစားပါ။';
+
+  @override
+  String get addLocationChecklistTitle => 'အားလုံးအတွက် မတင်မီ စစ်ဆေးရန်';
+
+  @override
+  String get addLocationCheckPin => 'မြေပုံပေါ် pin တည်နေရာ စစ်ပြီးပြီ';
+
+  @override
+  String get addLocationCheckCategory => 'အမျိုးအစား ရွေးပြီးပြီ';
+
+  @override
+  String get addLocationCheckPhoto => 'ဓာတ်ပုံ အနည်းဆုံး ၁ ပုံ ထည့်ပြီးပြီ';
+
+  @override
+  String get addLocationCheckHours => 'ဖွင့်ချိန် ဖြည့်ပြီးပြီ';
+
+  @override
+  String get addLocationVerifyPinHint => 'မြေပုံကို နှိပ်ပါ၊ GPS သုံးပါ၊ သို့မဟုတ် pin အတည်ပြုရန် ဤအတန်းကို နှိပ်ပါ။';
+
+  @override
+  String get addLocationAddressNotFound => 'လိပ်စာ ရှာမတွေ့ပါ — pin ကို မူလနေရာတွင် ထားပါသည်။ မြေပုံပေါ် ရွှေ့နိုင်ပါသည်။';
+
+  @override
+  String get addLocationAddressMoved => 'Pin ကို လိပ်စာနေရာသို့ ရွှေ့ပြီးပါပြီ။';
+
+  @override
+  String get myPlaceSubmissions => 'ကျွန်ုပ် တင်သွင်းထားသော နေရာများ';
+
+  @override
+  String get myPlaceSubmissionsEmpty => 'တင်သွင်းထားသော နေရာ မရှိသေးပါ။';
+
+  @override
+  String get placeStatusPending => 'အတည်ပြုရန် စောင့်နေသည်';
+
+  @override
+  String get placeStatusApproved => 'အတည်ပြုပြီး';
+
+  @override
+  String get placeStatusRejected => 'ငြင်းပယ်ထားသည်';
+
+  @override
+  String get placeAdminNote => 'Admin မှတ်ချက်';
 }

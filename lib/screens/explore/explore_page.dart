@@ -85,6 +85,7 @@ class _ExplorePageState extends State<ExplorePage> {
   // Three visit-state tabs; မရောက်ဖူး is the opening tab.
   PlaceStateFilter _stateFilter = PlaceStateFilter.notVisited;
   List<Pagoda> _community = const [];
+  List<Pagoda> _approvedSubmissions = const [];
   int _refreshSeq = 0;
 
   /// Country/city select boxes above the place search. The default
@@ -414,10 +415,25 @@ class _ExplorePageState extends State<ExplorePage> {
       );
       community = [for (final row in rows) Pagoda.fromSharedJson(row)];
     } catch (_) {}
+    // Approved Add Location submissions as Explore cards
+    // (audience-filtered by the server; login required, so
+    // guest/offline simply adds none).
+    var approved = const <Pagoda>[];
+    if (AppSettings.instance.isLoggedIn) {
+      try {
+        final items = await ApiClient.instance.approvedPlaceSubmissions(
+          cityId: _cityId,
+        );
+        approved = [
+          for (final item in items) item.toPagoda(cityFallback: _cityId),
+        ];
+      } catch (_) {}
+    }
     if (mounted && seq == _refreshSeq) {
       setState(() {
         _journey = journey;
         _community = community;
+        _approvedSubmissions = approved;
       });
     }
   }
@@ -471,6 +487,8 @@ class _ExplorePageState extends State<ExplorePage> {
       ...widget.data.places,
       ...extras.where(isExploreCardPlace),
       ..._community.where(isExploreCardPlace),
+      // Deduped by submission-<id> in mergeUnique.
+      ..._approvedSubmissions.where(isExploreCardPlace),
     ]);
   }
 

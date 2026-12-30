@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 import 'package:bagan_pilgrimage/l10n/l10n.dart';
 import 'package:bagan_pilgrimage/models/models.dart';
@@ -8,6 +9,7 @@ import 'package:bagan_pilgrimage/screens/places/place_report_sheet.dart';
 import 'package:bagan_pilgrimage/screens/places/place_reviews_section.dart';
 import 'package:bagan_pilgrimage/screens/community/community_section.dart';
 import 'package:bagan_pilgrimage/screens/routes/navigation_route_page.dart';
+import 'package:bagan_pilgrimage/theme/brand.dart';
 
 class PlaceDetailPage extends StatefulWidget {
   const PlaceDetailPage({super.key, required this.place});
@@ -78,6 +80,29 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     );
   }
 
+  Widget _infoRow(IconData icon, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 19, color: Brand.terracotta),
+          const SizedBox(width: 10),
+          Expanded(child: Text(value)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _playVideo(String url) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _SubmissionVideoDialog(
+        url: ApiClient.instance.resolveMediaUrl(url),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final place = _place;
@@ -85,13 +110,15 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
       appBar: AppBar(
         title: Text(place.mmName),
         actions: [
-          if (place.ownedBy(AppSettings.instance.authUserId))
+          if (!place.isSubmission &&
+              place.ownedBy(AppSettings.instance.authUserId))
             IconButton(
               tooltip: context.l10n.edit,
               onPressed: _edit,
               icon: const Icon(Icons.edit_outlined),
             ),
-          if (place.isShared &&
+          if (!place.isSubmission &&
+              place.isShared &&
               place.authorId != AppSettings.instance.authUserId)
             IconButton(
               tooltip: _isMy ? 'နေရာ တိုင်ကြားရန်' : 'Report place',
@@ -117,6 +144,95 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
+          if (place.address.isNotEmpty ||
+              place.phone.isNotEmpty ||
+              place.openingHours.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Card(
+              color: Brand.cream,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(
+                  color: Brand.terracotta.withValues(alpha: 0.28),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  children: [
+                    if (place.address.isNotEmpty)
+                      _infoRow(Icons.place_outlined, place.address),
+                    if (place.openingHours.isNotEmpty)
+                      _infoRow(
+                        Icons.schedule_outlined,
+                        place.openingHours,
+                      ),
+                    if (place.phone.isNotEmpty)
+                      _infoRow(Icons.phone_outlined, place.phone),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (place.images.isNotEmpty || place.videos.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              context.l10n.photosSection,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 120,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final url in place.images)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Image.network(
+                          ApiClient.instance.resolveMediaUrl(url),
+                          width: 160,
+                          height: 120,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            width: 160,
+                            height: 120,
+                            color: Brand.cream,
+                            child: const Icon(
+                              Icons.image_not_supported_outlined,
+                              color: Brand.terracotta,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  for (final url in place.videos)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: InkWell(
+                        onTap: () => _playVideo(url),
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          width: 160,
+                          height: 120,
+                          decoration: BoxDecoration(
+                            color: Brand.terracotta.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Icon(
+                            Icons.play_circle_fill,
+                            size: 44,
+                            color: Brand.terracotta,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
           LocationCard(place: place),
           const SizedBox(height: 12),
@@ -127,7 +243,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
           ),
           const SizedBox(height: 24),
           PersonalContent(place: place),
-          if (!place.isCustom) ...[
+          if (!place.isCustom && !place.isSubmission) ...[
             const SizedBox(height: 24),
             CommunitySection(
               key: ValueKey('community-${place.id}'),
@@ -462,6 +578,73 @@ class _FriendPlaceStatesState extends State<FriendPlaceStates> {
         ),
         _row(context, context.l10n.wantToGoPeople, Icons.favorite_border, wantToGo),
         _row(context, context.l10n.visitedPeople, Icons.check_circle_outline, visited),
+      ],
+    );
+  }
+}
+
+
+class _SubmissionVideoDialog extends StatefulWidget {
+  const _SubmissionVideoDialog({required this.url});
+  final String url;
+
+  @override
+  State<_SubmissionVideoDialog> createState() =>
+      _SubmissionVideoDialogState();
+}
+
+class _SubmissionVideoDialogState extends State<_SubmissionVideoDialog> {
+  late final VideoPlayerController _controller =
+      VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.initialize().then((_) {
+      if (!mounted) return;
+      setState(() => _ready = true);
+      _controller.play();
+    }).catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      contentPadding: const EdgeInsets.all(12),
+      content: _ready
+          ? AspectRatio(
+              aspectRatio: _controller.value.aspectRatio == 0
+                  ? 16 / 9
+                  : _controller.value.aspectRatio,
+              child: VideoPlayer(_controller),
+            )
+          : const SizedBox(
+              height: 160,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+      actions: [
+        if (_ready)
+          IconButton(
+            icon: Icon(
+              _controller.value.isPlaying ? Icons.pause : Icons.play_arrow,
+            ),
+            onPressed: () => setState(() {
+              _controller.value.isPlaying
+                  ? _controller.pause()
+                  : _controller.play();
+            }),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.l10n.cancel),
+        ),
       ],
     );
   }

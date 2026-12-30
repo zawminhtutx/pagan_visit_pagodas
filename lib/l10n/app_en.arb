@@ -290,16 +290,43 @@
   "currentLocationLabel": "Current location",
   "tripTitleLabel": "Trip title",
   "tripStartedFrom": "Started from {place}",
-  "@tripStartedFrom": {"placeholders": {"place": {"type": "String"}}},
+  "@tripStartedFrom": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
   "tripNoGpsHint": "No GPS fix. You can still start; the trip will have no start coordinates.",
   "defaultFreeTripTitle": "{place} trip • {date}",
-  "@defaultFreeTripTitle": {"placeholders": {"place": {"type": "String"}, "date": {"type": "String"}}},
+  "@defaultFreeTripTitle": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "defaultFreeTripTitleNoPlace": "Trip • {date}",
-  "@defaultFreeTripTitleNoPlace": {"placeholders": {"date": {"type": "String"}}},
+  "@defaultFreeTripTitleNoPlace": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "ongoingTrip": "Ongoing trip",
   "elapsedTime": "Elapsed",
   "tripStartedAt": "Started {time}",
-  "@tripStartedAt": {"placeholders": {"time": {"type": "String"}}},
+  "@tripStartedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "finishTrip": "Finish",
   "finishTripConfirmTitle": "Finish this trip?",
   "finishTripConfirmMessage": "The end time and place will be saved and the trip added to your history.",
@@ -314,21 +341,33 @@
   "tripLogsTitle": "Trip history",
   "routeTripLogsTitle": "Trips on this route",
   "visibilityLabel": "Visibility",
-  "visibilityPrivate": "Private",
+  "visibilityPrivate": "Only me",
   "tripSyncPending": "Not synced yet",
   "locating": "Finding your location…",
   "tripAlreadyOngoing": "A trip is already ongoing. Finish or cancel it first.",
   "continueTrip": "Continue",
   "deleteTripConfirmTitle": "Delete this trip record?",
   "deleteTripConfirmMessage": "{name} and its photos/videos will be deleted.",
-  "@deleteTripConfirmMessage": {"placeholders": {"name": {"type": "String"}}},
+  "@deleteTripConfirmMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "replayTitle": "Route replay",
   "replayHint": "Watch the route again; your photos and videos appear where you took them.",
   "replayNoMedia": "No photos or videos on this trip yet. The route will replay on its own.",
   "replayNoRoute": "No route track for this trip. Your photos and videos will play in order.",
   "replayEmpty": "No route or photos/videos to replay yet.",
   "replayMomentCount": "{count} moments",
-  "@replayMomentCount": {"placeholders": {"count": {"type": "int"}}},
+  "@replayMomentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "replayPhoto": "Photo",
   "replayVideo": "Video",
   "attachFromGallery": "Attach from gallery",
@@ -339,7 +378,13 @@
   "galleryAutoLimitedHint": "Only selected photos can be checked. You can allow more in Settings, or add the rest manually.",
   "galleryAutoDeniedHint": "Gallery permission is off, so photos taken during the trip cannot be added automatically. You can still attach them manually.",
   "galleryAutoAdded": "{count} gallery moments added to this trip.",
-  "@galleryAutoAdded": {"placeholders": {"count": {"type": "int"}}},
+  "@galleryAutoAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "galleryAutoTruncated": "Only the first photos/videos are shown; attach any others manually.",
   "statsTitle": "Your travels so far",
   "statsTotalKm": "Total distance",
@@ -357,9 +402,21 @@
   "liveShareFailed": "Live share could not start. Your trip has started.",
   "statsByTransportTitle": "By transport type",
   "statsPlacesCount": "{count} places",
-  "@statsPlacesCount": {"placeholders": {"count": {"type": "int"}}},
+  "@statsPlacesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statsTripsCount": "{count} trips",
-  "@statsTripsCount": {"placeholders": {"count": {"type": "int"}}},
+  "@statsTripsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "finishShareTitle": "Share this trip?",
   "finishShareHint": "Choose who can see this trip as a post. Nothing is shared publicly unless you choose Public here.",
   "finishSharePublicHint": "Everyone can see it in the feed and Clips",
@@ -375,7 +432,13 @@
   "tripPickerRecommended": "Recommended routes",
   "tripPickerEmpty": "No trips or routes match. Try another name or city.",
   "tripPickerPlaces": "{count} places",
-  "@tripPickerPlaces": {"placeholders": {"count": {"type": "int"}}},
+  "@tripPickerPlaces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "clipPostedNotice": "Posted to Clips",
   "clipReplayHint": "Tap to watch the route replay with its moments.",
   "clipDeleteConfirmTitle": "Delete this clip?",
@@ -406,7 +469,13 @@
   "aboutThisPlace": "About this place",
   "backgroundTrackingNote": "Recording continues in the background. Allow location \"Always\" so it also survives closing the app.",
   "mediaPendingCount": "{count} photos/videos waiting to upload",
-  "@mediaPendingCount": {"placeholders": {"count": {"type": "int"}}},
+  "@mediaPendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "mediaUploading": "Uploading…",
   "mediaSyncBlocked": "Could not upload. It stays on this phone.",
   "mediaTooLarge": "Too large to upload (over 40 MB). It stays on this phone.",
@@ -426,7 +495,13 @@
   "friendsFromContacts": "In your contacts",
   "friendsSignInPrompt": "Sign in to find friends and see requests.",
   "friendsRequestSent": "Request sent to {name}.",
-  "@friendsRequestSent": {"placeholders": {"name": {"type": "String"}}},
+  "@friendsRequestSent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "friendsSettingsTitle": "Discovery & privacy",
   "friendsPhoneLabel": "Your phone number",
   "friendsPhoneHint": "09 123 456 789 — so friends who have your number can find you. It is never shown to anyone.",
@@ -439,7 +514,19 @@
   "storyTrimTitle": "Trim video",
   "storyTrimHint": "Stories can be up to 1 minute. Drag the handles to choose the part to post.",
   "storyTrimSelected": "{start} – {end} • {seconds}s selected",
-  "@storyTrimSelected": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}, "seconds": {"type": "int"}}},
+  "@storyTrimSelected": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "storyTrimming": "Trimming…",
   "storyTrimFailed": "Could not trim this video. Adjust the range and tap Share to try again.",
   "communityTitle": "Community",
@@ -447,10 +534,22 @@
   "communityRatingTitle": "Rating",
   "communityNoRatings": "No ratings yet. Be the first to rate.",
   "communityRatingCount": "{count} ratings",
-  "@communityRatingCount": {"placeholders": {"count": {"type": "String"}}},
+  "@communityRatingCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "communityTapToRate": "Tap a star to rate.",
   "communityMyRating": "Your rating: {stars} stars",
-  "@communityMyRating": {"placeholders": {"stars": {"type": "String"}}},
+  "@communityMyRating": {
+    "placeholders": {
+      "stars": {
+        "type": "String"
+      }
+    }
+  },
   "communityRecommendationsTitle": "User recommendations",
   "communityNoRecommendations": "No user recommendations yet.",
   "communityCommentsTitle": "Comments",
@@ -511,14 +610,19 @@
   "pushUnavailable": "Push notifications are not set up in this build yet.",
   "pushNotificationTitle": "New notification",
   "friendsAccepted": "{name} is now your friend.",
-  "@friendsAccepted": {"placeholders": {"name": {"type": "String"}}},
+  "@friendsAccepted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "accountSettingsTitle": "Account settings",
   "accountSettingsSubtitle": "Profile, privacy, notifications and your data",
   "profileInfoSection": "Profile info",
   "displayNameLabel": "Name",
   "usernameLabel": "Username",
   "bioLabel": "Bio",
-  "emailLabel": "Email",
   "emailReadOnlyHint": "Email cannot be changed here.",
   "profileSaved": "Profile saved.",
   "passwordSection": "Password & security",
@@ -534,7 +638,6 @@
   "defaultVisibilityHint": "Default for new posts and trips. You can change it per post.",
   "visibilityPublic": "Everyone",
   "visibilityFriends": "Friends only",
-  "visibilityPrivate": "Only me",
   "friendRequestPolicyTitle": "Who can send me friend requests",
   "policyEveryone": "Everyone",
   "policyFriendsOfFriends": "Friends of friends",
@@ -578,13 +681,31 @@
   "premiumStatusPremium": "Premium active",
   "premiumStatusFree": "Free plan",
   "premiumUntil": "Premium until {date}",
-  "@premiumUntil": {"placeholders": {"date": {"type": "String"}}},
+  "@premiumUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "premiumFreePlan": "Free",
   "premiumPremiumPlan": "Premium",
   "premiumFreePhotos": "{count} photos per trip",
-  "@premiumFreePhotos": {"placeholders": {"count": {"type": "int"}}},
+  "@premiumFreePhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "premiumFreeVideos": "{count} videos per trip",
-  "@premiumFreeVideos": {"placeholders": {"count": {"type": "int"}}},
+  "@premiumFreeVideos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "premiumUnlimitedPhotos": "{count} photos per trip",
   "premiumUnlimitedVideos": "{count} videos per trip",
   "premiumStandardQuality": "Standard photo quality",
@@ -596,28 +717,73 @@
   "premiumPriceNote": "Package prices and per-trip limits are set by the admin and may change; the values shown here are the latest from the server.",
   "premiumLimitTitle": "Free limit reached",
   "premiumLimitPhotoBody": "Free trips can add up to {count} photos per trip. Go Premium for {premiumCount} photos per trip.",
-  "@premiumLimitPhotoBody": {"placeholders": {"count": {"type": "int"}, "premiumCount": {"type": "int"}}},
+  "@premiumLimitPhotoBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "premiumCount": {
+        "type": "int"
+      }
+    }
+  },
   "premiumLimitVideoBody": "Free trips can add up to {count} videos per trip. Go Premium for {premiumCount} videos per trip.",
-  "@premiumLimitVideoBody": {"placeholders": {"count": {"type": "int"}, "premiumCount": {"type": "int"}}},
+  "@premiumLimitVideoBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "premiumCount": {
+        "type": "int"
+      }
+    }
+  },
   "premiumViewPremium": "View Premium",
   "premiumRequiredNotice": "This moment could not upload: the per-trip limit for your plan is reached.",
   "premiumPackagesTitle": "Packages",
   "premiumPackageMonths": "{months} month package",
-  "@premiumPackageMonths": {"placeholders": {"months": {"type": "int"}}},
+  "@premiumPackageMonths": {
+    "placeholders": {
+      "months": {
+        "type": "int"
+      }
+    }
+  },
   "premiumPackageMonthsPlural": "{months} months package",
-  "@premiumPackageMonthsPlural": {"placeholders": {"months": {"type": "int"}}},
+  "@premiumPackageMonthsPlural": {
+    "placeholders": {
+      "months": {
+        "type": "int"
+      }
+    }
+  },
   "premiumRedeemTitle": "Enter package code",
   "premiumRedeemHint": "TN-XXXX-XXXX-XXXX",
   "premiumRedeemButton": "Activate Premium",
   "premiumRedeemSuccess": "Premium activated until {date}.",
-  "@premiumRedeemSuccess": {"placeholders": {"date": {"type": "String"}}},
+  "@premiumRedeemSuccess": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "premiumRedeemInvalid": "Package code not found. Check the code and try again.",
   "premiumRedeemUsed": "This package code has already been used.",
   "premiumRedeemError": "Could not activate. Check your internet and try again.",
   "premiumBuyTitle": "Buy Premium",
   "premiumBuyBody": "Choose a package, transfer the amount to the KPay or WavePay number below, then send the purchase request. Premium starts after the admin checks the transfer and approves it.",
   "premiumPayTo": "Pay with {method}: {phone}",
-  "@premiumPayTo": {"placeholders": {"method": {"type": "String"}, "phone": {"type": "String"}}},
+  "@premiumPayTo": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      },
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
   "premiumPayerPhone": "Your KPay/WavePay phone (optional)",
   "premiumTxnRef": "Transaction ID / last digits (optional)",
   "premiumSendRequest": "Send purchase request",
@@ -626,18 +792,54 @@
   "premiumRequestPendingExists": "You already have a pending purchase request. Cancel it first to send a different one.",
   "premiumCancelRequest": "Cancel request",
   "premiumRequestPending": "Pending approval: {summary}. Premium starts after the admin checks your transfer.",
-  "@premiumRequestPending": {"placeholders": {"summary": {"type": "String"}}},
+  "@premiumRequestPending": {
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
   "premiumRequestApproved": "Purchase approved — Premium until {date}.",
-  "@premiumRequestApproved": {"placeholders": {"date": {"type": "String"}}},
+  "@premiumRequestApproved": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "premiumRequestRejected": "Your last purchase request was not approved. Check the transfer and send a new request.",
   "premiumPhoneCopied": "Phone number copied.",
   "premiumPlanLimitTitle": "Premium limit reached",
   "premiumPlanLimitPhotoBody": "Premium trips can add up to {count} photos per trip. Remove a photo to add another.",
-  "@premiumPlanLimitPhotoBody": {"placeholders": {"count": {"type": "int"}}},
+  "@premiumPlanLimitPhotoBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "premiumPlanLimitVideoBody": "Premium trips can add up to {count} videos per trip. Remove a video to add another.",
-  "@premiumPlanLimitVideoBody": {"placeholders": {"count": {"type": "int"}}},
-  "@premiumUnlimitedPhotos": {"placeholders": {"count": {"type": "int"}}},
-  "@premiumUnlimitedVideos": {"placeholders": {"count": {"type": "int"}}},
+  "@premiumPlanLimitVideoBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@premiumUnlimitedPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@premiumUnlimitedVideos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "postSettingsTitle": "Post settings",
   "postSettingsSubtitle": "Choose which post types show on your timeline.",
   "editProfileTitle": "Edit profile",
@@ -652,7 +854,13 @@
   "liveRouteTitle": "Live route",
   "tripReplayTitle": "Trip replay",
   "directionsToTitle": "Directions to {name}",
-  "@directionsToTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@directionsToTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "videoJobTitle": "Create video",
   "videoJobBody": "Turn this trip into a shareable video: route, photos and videos in one film.",
   "videoJobStandard": "Standard",
@@ -682,5 +890,35 @@
   "businessAdvertiseBody": "Shops, resorts, KTV, restaurants, hotels and cafés can appear on the map and in Explore. Contact the admin to advertise (KPay/WavePay).",
   "businessCall": "Call",
   "businessCopyPhone": "Copy phone number",
-  "businessPhoneCopied": "Phone number copied."
+  "businessPhoneCopied": "Phone number copied.",
+  "addLocationPhotos": "Photos (up to 6)",
+  "addLocationVideos": "Videos (up to 2)",
+  "addLocationAddPhotos": "Add photos",
+  "addLocationAddVideo": "Add video",
+  "addLocationAddress": "Address",
+  "addLocationAddressHint": "Type the address — the pin moves to it",
+  "addLocationPhone": "Phone (optional)",
+  "addLocationOpeningHours": "Opening hours (e.g. 9:00 AM – 9:00 PM)",
+  "addLocationCity": "City",
+  "addLocationSubmit": "Submit place",
+  "addLocationSubmitting": "Uploading & submitting…",
+  "addLocationLoginRequired": "Please log in to add a place.",
+  "addLocationPending": "Submitted for admin approval. It will appear for everyone once approved (pending).",
+  "addLocationPublishedPrivate": "Published — only you can see this place.",
+  "addLocationPublishedFriends": "Published — your friends can now see this place.",
+  "addLocationFailed": "Could not submit. Check your connection and try again.",
+  "addLocationChecklistTitle": "Before publishing to everyone",
+  "addLocationCheckPin": "Pin location verified on the map",
+  "addLocationCheckCategory": "Category selected",
+  "addLocationCheckPhoto": "At least 1 photo added",
+  "addLocationCheckHours": "Opening hours filled in",
+  "addLocationVerifyPinHint": "Tap the map, use GPS, or tap this row to confirm the pin.",
+  "addLocationAddressNotFound": "Address not found — pin kept where it is. You can move it on the map.",
+  "addLocationAddressMoved": "Pin moved to the address.",
+  "myPlaceSubmissions": "My submitted places",
+  "myPlaceSubmissionsEmpty": "No submitted places yet.",
+  "placeStatusPending": "Pending approval",
+  "placeStatusApproved": "Approved",
+  "placeStatusRejected": "Rejected",
+  "placeAdminNote": "Admin note"
 }

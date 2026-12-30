@@ -13,6 +13,10 @@ class Pagoda {
     this.kind = PlaceKind.pagoda,
     this.cityId = 'bagan',
     this.images = const [],
+    this.videos = const [],
+    this.address = '',
+    this.phone = '',
+    this.openingHours = '',
     this.authorId = '',
     this.authorName = '',
     this.visibility = 'PUBLIC',
@@ -28,8 +32,16 @@ class Pagoda {
     kind: PlaceKind.fromId(json['kind'] as String?),
     cityId: json['cityId'] as String? ?? 'bagan',
     images: [
-      for (final item in json['images'] as List? ?? const []) item.toString(),
+      for (final item in json['images'] as List? ?? json['photoUrls'] as List? ?? const [])
+        item.toString(),
     ],
+    videos: [
+      for (final item in json['videos'] as List? ?? json['videoUrls'] as List? ?? const [])
+        item.toString(),
+    ],
+    address: json['address'] as String? ?? '',
+    phone: json['phone'] as String? ?? '',
+    openingHours: json['openingHours'] as String? ?? '',
     authorId: json['authorId'] as String? ?? '',
     authorName: json['authorName'] as String? ?? '',
     visibility: json['visibility'] as String? ?? 'PUBLIC',
@@ -50,8 +62,16 @@ class Pagoda {
       kind: PlaceKind.fromId(json['kind'] as String?),
       cityId: json['cityId']?.toString() ?? cityId,
       images: [
-        for (final item in json['images'] as List? ?? const []) item.toString(),
+        for (final item in json['images'] as List? ?? json['photoUrls'] as List? ?? const [])
+          item.toString(),
       ],
+      videos: [
+        for (final item in json['videos'] as List? ?? json['videoUrls'] as List? ?? const [])
+          item.toString(),
+      ],
+      address: json['address']?.toString() ?? '',
+      phone: json['phone']?.toString() ?? '',
+      openingHours: json['openingHours']?.toString() ?? '',
       authorId: json['authorId']?.toString() ?? '',
       authorName: json['authorName']?.toString() ?? '',
       visibility: json['visibility']?.toString() ?? 'PUBLIC',
@@ -69,8 +89,16 @@ class Pagoda {
     kind: PlaceKind.fromId(json['kind'] as String?),
     cityId: json['cityId']?.toString() ?? 'bagan',
     images: [
-      for (final item in json['images'] as List? ?? const []) item.toString(),
+      for (final item in json['images'] as List? ?? json['photoUrls'] as List? ?? const [])
+        item.toString(),
     ],
+    videos: [
+      for (final item in json['videos'] as List? ?? json['videoUrls'] as List? ?? const [])
+        item.toString(),
+    ],
+    address: json['address'] as String? ?? '',
+    phone: json['phone'] as String? ?? '',
+    openingHours: json['openingHours'] as String? ?? '',
     authorId: json['authorId']?.toString() ?? '',
     authorName: json['authorName']?.toString() ?? '',
     visibility: json['visibility']?.toString() ?? 'PUBLIC',
@@ -95,6 +123,10 @@ class Pagoda {
   final PlaceKind kind;
   final String cityId;
   final List<String> images;
+  final List<String> videos;
+  final String address;
+  final String phone;
+  final String openingHours;
   final String authorId;
   final String authorName;
   final String visibility;
@@ -104,6 +136,10 @@ class Pagoda {
     return key.isEmpty ? '' : 'c:$key';
   }
   bool get isCustom => id.startsWith('local-');
+
+  /// Approved Add Location submission (id `submission-<id>`): shown
+  /// as a pin/card, but not editable via the shared-place endpoints.
+  bool get isSubmission => id.startsWith('submission-');
 
   /// Auto-generated route waypoint: sampled GPS/track points stored as
   /// custom places when a shared trip route is saved
@@ -142,6 +178,10 @@ class Pagoda {
     'description': description,
     'cityId': cityId,
     'images': images,
+    'videos': videos,
+    'address': address,
+    'phone': phone,
+    'openingHours': openingHours,
     'authorId': authorId,
     'authorName': authorName,
     'visibility': visibility,

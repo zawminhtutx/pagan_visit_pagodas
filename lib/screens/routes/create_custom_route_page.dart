@@ -155,13 +155,19 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
   /// User's own added locations from every city journey (not just
   /// the selected city's), for the map picker.
   List<Pagoda> _ownPlaces = const [];
-  Map<String, RecommendedCity> _citiesById = const {};
+  // Bundled pilgrimage cities seed the city select before the
+  // recommended dataset download lands.
+  Map<String, RecommendedCity> _citiesById = {
+    for (final city in bundledPilgrimageCities) city.id: city,
+  };
   bool _loadingRecommended = false;
   bool _needsLogin = false;
 
   /// Country/city select boxes. Defaults prioritize the user's
   /// current GPS location over the browsing selection.
-  List<TravelCountry> _countries = const [TravelCountry.myanmar];
+  List<TravelCountry> _countries = withPilgrimageCountries(const [
+    TravelCountry.myanmar,
+  ]);
   List<TripCity> _remoteCities = const [];
   String _countryId = TravelCountry.defaultCountryId;
   String _cityId = '';
@@ -228,7 +234,7 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
       if (!mounted) return;
       if (countries.isNotEmpty) {
         setState(() {
-          _countries = countries;
+          _countries = withPilgrimageCountries(countries);
           // Stored ids can be ISO codes (MM) while the catalog uses
           // names (myanmar): adopt the catalog's own id.
           for (final country in countries) {
@@ -239,10 +245,10 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
             }
           }
           if (!countries.any((country) => country.id == _countryId)) {
-            _countries = [
+            _countries = withPilgrimageCountries([
               TravelCountry(id: _countryId, mmName: _countryId, engName: _countryId),
               ...countries,
-            ];
+            ]);
           }
         });
       }
@@ -250,10 +256,10 @@ class _CreateCustomRoutePageState extends State<CreateCustomRoutePage> {
       // Offline / old backend: Myanmar + local cities still work.
       if (mounted && _countryId != TravelCountry.defaultCountryId) {
         setState(
-          () => _countries = [
+          () => _countries = withPilgrimageCountries([
             TravelCountry(id: _countryId, mmName: _countryId, engName: _countryId),
             TravelCountry.myanmar,
-          ],
+          ]),
         );
       }
     }

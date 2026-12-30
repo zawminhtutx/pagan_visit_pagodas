@@ -5,6 +5,7 @@ import 'package:bagan_pilgrimage/models/place_kind.dart';
 import 'package:bagan_pilgrimage/models/recommended_place.dart';
 import 'package:bagan_pilgrimage/models/trip_city.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/bundled_pilgrimage.dart';
 import 'package:bagan_pilgrimage/services/catalog_store.dart';
 import 'package:bagan_pilgrimage/services/journey_sync.dart';
 import 'package:bagan_pilgrimage/services/recommended_places.dart';
@@ -109,9 +110,12 @@ class BaganRepository {
   /// [RecommendedPlace.toPagoda], whose `recommended-<id>` identity
   /// matches the Explore card for the same place.
   static BaganData baseFromRecommended(List<RecommendedPlace> places) {
+    // Bundled India/Nepal pilgrimage places merge in here too, so Map
+    // pins show them from the offline cache before any backend update.
+    final merged = mergeBundledPilgrimagePlaces(places);
     return BaganData(
       places: [
-        for (final place in places)
+        for (final place in merged)
           if (place.catalogCityId == 'bagan' || place.cityId == 'city-bagan')
             Pagoda(
               id: place.id,

@@ -47,6 +47,31 @@ String _asCountryId(Object? value) {
   return id.isEmpty ? 'myanmar' : id;
 }
 
+/// Photo URLs of a place row, from whichever spelling the backend
+/// uses: `photoUrls` / `images` list, or `photoUrl` / `imageUrl`.
+List<String> _photoUrlsOf(Map<String, dynamic> json) {
+  final urls = <String>[];
+  for (final key in const ['photoUrls', 'images']) {
+    final raw = json[key];
+    if (raw is List) {
+      for (final item in raw) {
+        final url = _asString(item);
+        if (url.isNotEmpty && !urls.contains(url)) urls.add(url);
+      }
+    }
+  }
+  for (final key in const ['photoUrl', 'imageUrl']) {
+    final url = _asString(json[key]);
+    if (url.isNotEmpty && !urls.contains(url)) urls.insert(0, url);
+  }
+  return urls;
+}
+
+String _photoUrlOf(Map<String, dynamic> json) {
+  final urls = _photoUrlsOf(json);
+  return urls.isEmpty ? '' : urls.first;
+}
+
 /// Localized country name for a recommended `countryId`
 /// (`myanmar` / `thailand` / `czechia`); unknown ids show as-is.
 /// Canonical recommended-dataset country id. The country catalog can
@@ -59,6 +84,8 @@ String normalizeRecommendedCountryId(String countryId) =>
       'th' || 'thailand' || 'country-thailand' => 'thailand',
       'cz' || 'czechia' || 'czech republic' || 'country-czechia' =>
         'czechia',
+      'in' || 'india' || 'bharat' || 'country-india' => 'india',
+      'np' || 'nepal' || 'country-nepal' => 'nepal',
       final other => other,
     };
 
@@ -67,6 +94,8 @@ String recommendedCountryName(String countryId, {required bool isMy}) =>
       'myanmar' || '' => isMy ? 'မြန်မာ' : 'Myanmar',
       'thailand' => isMy ? 'ထိုင်းနိုင်ငံ' : 'Thailand',
       'czechia' => isMy ? 'ချက်နိုင်ငံ' : 'Czechia',
+      'india' => isMy ? 'အိန္ဒိယ' : 'India',
+      'nepal' => isMy ? 'နီပေါ' : 'Nepal',
       final other => other,
     };
 
@@ -213,6 +242,8 @@ class RecommendedPlace {
     this.source = '',
     this.catalogCityId = '',
     this.countryId = 'myanmar',
+    this.photoUrl = '',
+    this.photoUrls = const [],
   });
 
   factory RecommendedPlace.fromJson(Map<String, dynamic> json) =>
@@ -234,6 +265,8 @@ class RecommendedPlace {
         source: _asString(json['source']),
         catalogCityId: _asString(json['catalogCityId']),
         countryId: _asCountryId(json['countryId']),
+        photoUrl: _photoUrlOf(json),
+        photoUrls: _photoUrlsOf(json),
       );
 
   /// Parse a bare list or a `{source, places: [...]}` envelope, skipping junk rows
@@ -290,8 +323,17 @@ class RecommendedPlace {
   /// Matching catalog city id (e.g. `yangon`, `bangkok`), when provided.
   final String catalogCityId;
 
-  /// `myanmar` / `thailand` / `czechia`; old caches default to Myanmar.
+  /// `myanmar` / `thailand` / `czechia` / `india` / `nepal`; old
+  /// caches default to Myanmar.
   final String countryId;
+
+  /// Cover photo (Wikimedia for India/Nepal rows), '' when the row
+  /// carries none. Parsed from `photoUrl` / `imageUrl` / the first
+  /// `photoUrls` / `images` entry, whichever the backend sends.
+  final String photoUrl;
+
+  /// All photos for the place (`photoUrls` / `images`), cover first.
+  final List<String> photoUrls;
 
   bool get isMyanmar => countryId == 'myanmar';
 
@@ -357,7 +399,37 @@ class RecommendedPlace {
     'source': source,
     'catalogCityId': catalogCityId,
     'countryId': countryId,
+    'photoUrl': photoUrl,
+    'photoUrls': photoUrls,
   };
+
+  /// This place, keeping [other]'s photo when this copy has none —
+  /// a detail refresh from a backend without photoUrls yet must not
+  /// blank the bundled/cached photo already on screen.
+  RecommendedPlace withPhotoFallback(RecommendedPlace other) =>
+      photoUrl.isNotEmpty || other.photoUrl.isEmpty
+      ? this
+      : RecommendedPlace(
+          id: id,
+          cityId: cityId,
+          mmName: mmName,
+          engName: engName,
+          latitude: latitude,
+          longitude: longitude,
+          whyVisit: whyVisit,
+          beautyDescription: beautyDescription,
+          description: description,
+          whyVisitEn: whyVisitEn,
+          beautyDescriptionEn: beautyDescriptionEn,
+          descriptionEn: descriptionEn,
+          kind: kind,
+          recommended: recommended,
+          source: source,
+          catalogCityId: catalogCityId,
+          countryId: countryId,
+          photoUrl: other.photoUrl,
+          photoUrls: other.photoUrls,
+        );
 
   /// Bridge to the existing place UI (navigation destination, location
   /// card). The id is prefixed so it can never collide with a catalog or
@@ -375,6 +447,9 @@ class RecommendedPlace {
         descriptionText(isMy: isMy),
     ].join('\n\n'),
     kind: PlaceKind.fromId(kind),
+    images: photoUrls.isNotEmpty
+        ? photoUrls
+        : (photoUrl.isEmpty ? const [] : [photoUrl]),
     // Journey marks are keyed by catalog city id (`yangon`), while this
     // dataset may only carry `city-yangon`; normalize so want-to-go /
     // visited marks land in the same journey the Explore tabs read.

@@ -574,7 +574,8 @@ void main() {
         saveCache: (_) async {},
       );
       final data = await loader.load();
-      expect(data.places.single.id, 'p1');
+      expect(data.places.first.id, 'p1');
+      expect(data.places.any((place) => place.countryId == 'india'), isTrue);
       expect(data.stale, isFalse);
       expect(downloads, 0);
     });
@@ -594,7 +595,8 @@ void main() {
       );
       final data = await loader.load();
       expect(data.stale, isTrue);
-      expect(data.places.single.id, 'p1');
+      expect(data.places.first.id, 'p1');
+      expect(data.places.any((place) => place.countryId == 'india'), isTrue);
     });
 
     test('loader propagates 401 instead of serving cache', () async {

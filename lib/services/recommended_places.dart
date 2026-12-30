@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:bagan_pilgrimage/models/recommended_place.dart';
 import 'package:bagan_pilgrimage/services/api_client.dart';
+import 'package:bagan_pilgrimage/services/bundled_pilgrimage.dart';
 import 'package:bagan_pilgrimage/services/local_db.dart';
 
 /// One loaded recommended dataset (cities + places).
@@ -40,6 +41,20 @@ class RecommendedPlacesData {
     etag: etag,
     fetchedAt: fetchedAt,
     stale: true,
+  );
+
+  /// This dataset with the bundled India/Nepal pilgrimage cities and
+  /// places merged in wherever the server/cache does not carry them
+  /// yet (server rows win). Applied on every loader return path, so
+  /// the pilgrimage cities show even before the backend update, and
+  /// Map pins / Explore / custom-trip picker all see them.
+  RecommendedPlacesData withBundledPilgrimage() => RecommendedPlacesData(
+    cities: mergeBundledPilgrimageCities(cities),
+    places: mergeBundledPilgrimagePlaces(places),
+    version: version,
+    etag: etag,
+    fetchedAt: fetchedAt,
+    stale: stale,
   );
 }
 
@@ -183,7 +198,7 @@ class RecommendedPlacesLoader {
             remoteVersion.matches(
               RecommendedVersion(version: cached.version, etag: cached.etag),
             )) {
-          return cached;
+          return cached.withBundledPilgrimage();
         }
       } on ApiException catch (error) {
         if (error.statusCode == 401) rethrow;
@@ -204,7 +219,7 @@ class RecommendedPlacesLoader {
       // wipe a good cache or make every city's recommended places
       // vanish from Explore — keep serving the cached dataset.
       if (places.isEmpty && cached != null && cached.places.isNotEmpty) {
-        return cached.asStale();
+        return cached.asStale().withBundledPilgrimage();
       }
       if (remoteVersion == null) {
         // Best effort: record the revision we just downloaded so the
@@ -225,14 +240,23 @@ class RecommendedPlacesLoader {
       } catch (_) {
         // A cache write failure must not hide fresh data.
       }
-      return data;
+      return data.withBundledPilgrimage();
     } on ApiException catch (error) {
       if (error.statusCode == 401) rethrow;
-      if (cached != null) return cached.asStale();
-      rethrow;
+      if (cached != null) return cached.asStale().withBundledPilgrimage();
+      // No cache and the server is unreachable/old: the bundled
+      // pilgrimage dataset alone still gives Explore/Map/picker the
+      // India/Nepal cities instead of an error-only screen.
+      return _bundledOnly();
     } catch (_) {
-      if (cached != null) return cached.asStale();
-      rethrow;
+      if (cached != null) return cached.asStale().withBundledPilgrimage();
+      return _bundledOnly();
     }
   }
+
+  RecommendedPlacesData _bundledOnly() => const RecommendedPlacesData(
+    cities: [],
+    places: [],
+    stale: true,
+  ).withBundledPilgrimage();
 }

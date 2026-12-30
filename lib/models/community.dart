@@ -3,6 +3,12 @@
 /// Backend contract (travel_note, prefix `/api/v1`, login required):
 /// - `POST /corrections` {targetType, targetId, changes, reason}
 /// - `GET /me/corrections`
+/// - `POST /transit-correction-reports` {cityId, lineId, lineName,
+///   stopId, stopName, issueType, description, suggestedName,
+///   suggestedLatitude, suggestedLongitude, suggestedFrom,
+///   suggestedTo} — wrong transit line/stop reports (YBS 2017 data
+///   may be outdated); admin approval applies the fix to the catalog.
+/// - `GET /me/transit-correction-reports` — own reports with status.
 /// - `PUT /ratings` {targetType, targetId, stars}
 /// - `GET /ratings?targetType=&targetId=` -> {average, count, myStars}
 /// - `GET/POST /comments`, `DELETE /comments/:id`
@@ -16,6 +22,7 @@ abstract final class CommunityTarget {
   static const city = 'city';
   static const ybsRoute = 'ybs_route';
   static const transitRoute = 'transit_route';
+  static const transitCorrection = 'transit_correction';
 }
 
 String _str(Object? value) => value?.toString().trim() ?? '';
@@ -172,7 +179,42 @@ class CorrectionProposal {
     required this.reason,
     required this.status,
     this.createdAt,
+    this.reviewNote = '',
   });
+
+  /// Maps a `GET /me/transit-correction-reports` item onto the shape
+  /// the Settings "My correction suggestions" list already renders.
+  factory CorrectionProposal.fromTransitJson(Map<String, dynamic> json) {
+    final lineName = _str(json['lineName'] ?? json['lineId']);
+    final stopName = _str(json['stopName']);
+    final suggested = <String, dynamic>{
+      if (_str(json['issueType']).isNotEmpty)
+        'issueType': _str(json['issueType']),
+      if (_str(json['suggestedName']).isNotEmpty)
+        'suggestedName': _str(json['suggestedName']),
+      if (json['suggestedLatitude'] != null)
+        'suggestedLatitude': json['suggestedLatitude'],
+      if (json['suggestedLongitude'] != null)
+        'suggestedLongitude': json['suggestedLongitude'],
+      if (_str(json['suggestedFrom']).isNotEmpty)
+        'suggestedFrom': _str(json['suggestedFrom']),
+      if (_str(json['suggestedTo']).isNotEmpty)
+        'suggestedTo': _str(json['suggestedTo']),
+    };
+    return CorrectionProposal(
+      id: _str(json['id']),
+      targetType: CommunityTarget.transitCorrection,
+      targetId: _str(json['lineId']),
+      targetTitle: stopName.isEmpty ? lineName : '$lineName · $stopName',
+      changes: suggested,
+      reason: _str(json['description'] ?? json['reason']),
+      status: _str(json['status']).toLowerCase().isEmpty
+          ? 'pending'
+          : _str(json['status']).toLowerCase(),
+      createdAt: _date(json['createdAt']),
+      reviewNote: _str(json['reviewNote']),
+    );
+  }
 
   factory CorrectionProposal.fromJson(Map<String, dynamic> json) =>
       CorrectionProposal(
@@ -199,10 +241,53 @@ class CorrectionProposal {
   final String status;
   final DateTime? createdAt;
 
+  /// Admin review note (transit reports), shown when present.
+  final String reviewNote;
+
   /// Short human summary of the proposed changes, e.g. `name: …`.
   String get changesSummary => [
         for (final entry in changes.entries)
           if (_str(entry.value).isNotEmpty)
             '${entry.key}: ${_str(entry.value)}',
       ].join('\n');
+}
+
+
+/// Issue types for a transit correction report (`issueType` in
+/// `POST /transit-correction-reports`; backend enum, do not rename).
+abstract final class TransitIssueType {
+  static const wrongStopName = 'wrong_stop_name';
+  static const stopMissing = 'missing_stop';
+  static const stopRemoved = 'stop_no_longer_exists';
+  static const wrongLocation = 'wrong_stop_location';
+  static const wrongRoute = 'line_changed';
+  static const lineNoLongerRuns = 'line_discontinued';
+  static const other = 'other';
+
+  static const all = [
+    wrongStopName,
+    stopMissing,
+    stopRemoved,
+    wrongLocation,
+    wrongRoute,
+    lineNoLongerRuns,
+    other,
+  ];
+}
+
+/// One stop of a transit line, as offered in the report form's stop
+/// picker. YBS stops have no server id, so [id] may be empty and the
+/// report then carries [name] only.
+class TransitCorrectionStop {
+  const TransitCorrectionStop({
+    this.id = '',
+    required this.name,
+    this.latitude,
+    this.longitude,
+  });
+
+  final String id;
+  final String name;
+  final double? latitude;
+  final double? longitude;
 }

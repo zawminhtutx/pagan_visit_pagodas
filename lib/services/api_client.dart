@@ -1146,6 +1146,77 @@ class ApiClient {
     ];
   }
 
+  /// Report wrong transit line/stop info (အချက်အလက် မှားနေသည်),
+  /// e.g. outdated 2017 YBS data. Login required. An admin approves
+  /// on the backend; only then does the fix reach the catalog.
+  /// Contract (travel_note): `POST /transit-correction-reports`
+  /// {cityId, lineId, lineName, stopId, stopName, issueType,
+  /// description, suggestedName, suggestedLatitude,
+  /// suggestedLongitude, suggestedFrom, suggestedTo}; paths are
+  /// /api/v1-relative. [lineId] is sent as a number for Yangon YBS
+  /// and as a string for other cities. Errors: 409 duplicate
+  /// pending report, 429 over 20/day, 404 unknown line/stop.
+  Future<CorrectionProposal> proposeTransitCorrection({
+    required String city,
+    required String lineId,
+    required String lineName,
+    String? stopId,
+    String? stopName,
+    required String issueType,
+    required String description,
+    String? suggestedName,
+    double? suggestedLatitude,
+    double? suggestedLongitude,
+    String? suggestedFrom,
+    String? suggestedTo,
+  }) async {
+    final decoded = await _send(
+      'POST',
+      '/transit-correction-reports',
+      body: {
+        'cityId': city,
+        'lineId': city == 'yangon'
+            ? (int.tryParse(lineId) ?? lineId)
+            : lineId,
+        'lineName': lineName,
+        if (stopId != null && stopId.isNotEmpty) 'stopId': stopId,
+        if (stopName != null && stopName.isNotEmpty) 'stopName': stopName,
+        'issueType': issueType,
+        'description': description,
+        if (suggestedName != null && suggestedName.isNotEmpty)
+          'suggestedName': suggestedName,
+        if (suggestedLatitude != null)
+          'suggestedLatitude': suggestedLatitude,
+        if (suggestedLongitude != null)
+          'suggestedLongitude': suggestedLongitude,
+        if (suggestedFrom != null && suggestedFrom.isNotEmpty)
+          'suggestedFrom': suggestedFrom,
+        if (suggestedTo != null && suggestedTo.isNotEmpty)
+          'suggestedTo': suggestedTo,
+      },
+    );
+    final body = decoded['correction'] is Map
+        ? Map<String, dynamic>.from(decoded['correction'] as Map)
+        : decoded['report'] is Map
+        ? Map<String, dynamic>.from(decoded['report'] as Map)
+        : decoded;
+    return CorrectionProposal.fromTransitJson(body);
+  }
+
+  /// Own transit correction reports with pending/approved/rejected
+  /// status: `GET /me/transit-correction-reports` (no status
+  /// filter, so pending/approved/rejected all show).
+  Future<List<CorrectionProposal>> myTransitCorrections() async {
+    final raw = await _request('GET', '/me/transit-correction-reports');
+    return [
+      for (final item in communityListFrom(
+        raw,
+        const ['reports', 'transitCorrectionReports', 'corrections'],
+      ))
+        CorrectionProposal.fromTransitJson(item),
+    ];
+  }
+
   Future<List<TravelPost>> publicFeed() async {
     final items = await _sendList(
       'GET',

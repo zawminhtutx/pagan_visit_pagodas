@@ -8,6 +8,123 @@ import 'package:bagan_pilgrimage/services/app_settings.dart';
 import 'package:bagan_pilgrimage/theme/brand.dart';
 import 'package:bagan_pilgrimage/widgets/confirm_dialog.dart';
 
+
+/// "Report wrong info / အချက်အလက် မှားနေသည်" entry for a transit
+/// line (and, with [initialStopIndex], one of its stops). Guests get
+/// a login-required notice; logged-in users get the shared
+/// [CorrectionFormPage] in transit-report mode, posting to
+/// `POST /transit-correction-reports`. Status shows in Settings → My
+/// correction suggestions.
+class TransitReportButton extends StatelessWidget {
+  const TransitReportButton({
+    super.key,
+    required this.targetType,
+    required this.city,
+    required this.lineId,
+    required this.lineName,
+    this.stops = const [],
+    this.initialStopIndex = -1,
+    this.compact = false,
+    this.initialFrom = '',
+    this.initialTo = '',
+  });
+
+  /// [CommunityTarget.ybsRoute] or [CommunityTarget.transitRoute].
+  final String targetType;
+  final String city;
+  final String lineId;
+  final String lineName;
+  final List<TransitCorrectionStop> stops;
+  final int initialStopIndex;
+
+  /// Icon-only trailing button for a stop row.
+  final bool compact;
+
+  /// Current terminals, prefilled for a Yangon `line_changed`
+  /// report's suggestedFrom/suggestedTo.
+  final String initialFrom;
+  final String initialTo;
+
+  Future<void> _open(BuildContext context) async {
+    final l10n = context.l10n;
+    if (!AppSettings.instance.isLoggedIn) {
+      final login = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(l10n.transitReportWrongInfo),
+          content: Text(l10n.transitReportLoginRequired),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: Brand.terracotta,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Login'),
+            ),
+          ],
+        ),
+      );
+      if (login != true || !context.mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const SignupPage()),
+      );
+      if (!context.mounted || !AppSettings.instance.isLoggedIn) return;
+    }
+    final sent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CorrectionFormPage(
+          targetType: targetType,
+          targetId: lineId,
+          targetTitle: lineName,
+          transitCity: city,
+          transitLineId: lineId,
+          transitLineName: lineName,
+          transitStops: stops,
+          initialStopIndex: initialStopIndex,
+          initialFrom: initialFrom,
+          initialTo: initialTo,
+        ),
+      ),
+    );
+    if (sent == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.transitReportSent)),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (compact) {
+      return IconButton(
+        tooltip: context.l10n.transitReportWrongInfo,
+        icon: const Icon(
+          Icons.report_problem_outlined,
+          color: Brand.terracotta,
+          size: 20,
+        ),
+        onPressed: () => _open(context),
+      );
+    }
+    return OutlinedButton.icon(
+      onPressed: () => _open(context),
+      icon: const Icon(Icons.report_problem_outlined),
+      label: Text(context.l10n.transitReportWrongInfo),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Brand.terracotta,
+        backgroundColor: Brand.cream,
+        side: const BorderSide(color: Brand.terracotta),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      ),
+    );
+  }
+}
+
 /// Community block under a recommended place / YBS route detail:
 /// star rating (average + count, tap to rate), user recommendations,
 /// comments (write + delete own) and "အမှားပြင်ရန် အကြံပြုမည်"
@@ -28,6 +145,10 @@ class CommunitySection extends StatefulWidget {
     this.initialFrom = '',
     this.initialTo = '',
     this.cityId = '',
+    this.transitCity = '',
+    this.transitLineId = '',
+    this.transitLineName = '',
+    this.transitStops = const [],
   });
 
   /// [CommunityTarget.place], [CommunityTarget.ybsRoute] or
@@ -45,6 +166,14 @@ class CommunitySection extends StatefulWidget {
 
   /// Place only: also offer a correction for its city.
   final String cityId;
+
+  /// Transit line only: when [transitLineId] is set, the correction
+  /// button becomes a "Report wrong info" transit report posting to
+  /// `POST /transit-correction-reports` instead of `/corrections`.
+  final String transitCity;
+  final String transitLineId;
+  final String transitLineName;
+  final List<TransitCorrectionStop> transitStops;
 
   @override
   State<CommunitySection> createState() => _CommunitySectionState();
@@ -244,12 +373,22 @@ class _CommunitySectionState extends State<CommunitySection> {
           initialDescription: forCity ? '' : widget.initialDescription,
           initialFrom: widget.initialFrom,
           initialTo: widget.initialTo,
+          transitCity: forCity ? '' : widget.transitCity,
+          transitLineId: forCity ? '' : widget.transitLineId,
+          transitLineName: forCity ? '' : widget.transitLineName,
+          transitStops: forCity ? const [] : widget.transitStops,
         ),
       ),
     );
     if (sent == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.communityCorrectionSent)),
+        SnackBar(
+          content: Text(
+            widget.transitLineId.isNotEmpty && !forCity
+                ? context.l10n.transitReportSent
+                : context.l10n.communityCorrectionSent,
+          ),
+        ),
       );
     }
   }
@@ -291,8 +430,16 @@ class _CommunitySectionState extends State<CommunitySection> {
           width: double.infinity,
           child: FilledButton.icon(
             onPressed: () => _suggestCorrection(forCity: false),
-            icon: const Icon(Icons.edit_note_outlined),
-            label: Text(l10n.communitySuggestCorrection),
+            icon: Icon(
+              widget.transitLineId.isNotEmpty
+                  ? Icons.report_problem_outlined
+                  : Icons.edit_note_outlined,
+            ),
+            label: Text(
+              widget.transitLineId.isNotEmpty
+                  ? l10n.transitReportWrongInfo
+                  : l10n.communitySuggestCorrection,
+            ),
             style: FilledButton.styleFrom(
               backgroundColor: Brand.terracotta,
               foregroundColor: Colors.white,
@@ -626,6 +773,11 @@ class CorrectionFormPage extends StatefulWidget {
     this.initialDescription = '',
     this.initialFrom = '',
     this.initialTo = '',
+    this.transitCity = '',
+    this.transitLineId = '',
+    this.transitLineName = '',
+    this.transitStops = const [],
+    this.initialStopIndex = -1,
   });
 
   final String targetType;
@@ -636,6 +788,16 @@ class CorrectionFormPage extends StatefulWidget {
   final String initialDescription;
   final String initialFrom;
   final String initialTo;
+
+  /// Transit-report mode (line/stop wrong-info report) when
+  /// [transitLineId] is non-empty; see [TransitReportButton].
+  final String transitCity;
+  final String transitLineId;
+  final String transitLineName;
+  final List<TransitCorrectionStop> transitStops;
+
+  /// Preselected stop in [transitStops], or -1 for the whole line.
+  final int initialStopIndex;
 
   @override
   State<CorrectionFormPage> createState() => _CorrectionFormPageState();
@@ -651,7 +813,21 @@ class _CorrectionFormPageState extends State<CorrectionFormPage> {
   late final _to = TextEditingController(text: widget.initialTo);
   late final _stopsNote = TextEditingController();
   late final _reason = TextEditingController();
+  late final _suggestedName = TextEditingController();
+  late final _suggestedLat = TextEditingController();
+  late final _suggestedLng = TextEditingController();
+  late String _issueType = widget.initialStopIndex >= 0
+      ? TransitIssueType.wrongStopName
+      : TransitIssueType.wrongRoute;
+  late int _stopIndex = widget.initialStopIndex;
   bool _busy = false;
+
+  bool get _isTransitReport => widget.transitLineId.isNotEmpty;
+
+  TransitCorrectionStop? get _selectedStop =>
+      _stopIndex >= 0 && _stopIndex < widget.transitStops.length
+      ? widget.transitStops[_stopIndex]
+      : null;
 
   /// YBS and Bangkok/Prague transit lines share the from/to/stops-note
   /// correction form.
@@ -670,6 +846,9 @@ class _CorrectionFormPageState extends State<CorrectionFormPage> {
       _to,
       _stopsNote,
       _reason,
+      _suggestedName,
+      _suggestedLat,
+      _suggestedLng,
     ]) {
       controller.dispose();
     }
@@ -703,7 +882,140 @@ class _CorrectionFormPageState extends State<CorrectionFormPage> {
     return changes;
   }
 
+  String _issueLabel(String issueType) {
+    final l10n = context.l10n;
+    return switch (issueType) {
+      TransitIssueType.wrongStopName => l10n.transitIssueWrongStopName,
+      TransitIssueType.stopMissing => l10n.transitIssueStopMissing,
+      TransitIssueType.stopRemoved => l10n.transitIssueStopRemoved,
+      TransitIssueType.wrongLocation => l10n.transitIssueWrongLocation,
+      TransitIssueType.wrongRoute => l10n.transitIssueWrongRoute,
+      TransitIssueType.lineNoLongerRuns =>
+        l10n.transitIssueLineNoLongerRuns,
+      _ => l10n.transitIssueOther,
+    };
+  }
+
+  void _transitSnack(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  /// Per-issue required fields, matching the backend's 400 rules so
+  /// users are told here instead of hitting a server error.
+  String? _transitRequirementError() {
+    final l10n = context.l10n;
+    final stop = _selectedStop;
+    final suggestedName = _suggestedName.text.trim();
+    final hasCoords = _suggestedLat.text.trim().isNotEmpty &&
+        _suggestedLng.text.trim().isNotEmpty;
+    return switch (_issueType) {
+      TransitIssueType.wrongStopName => stop == null
+          ? l10n.transitReportNeedStop
+          : suggestedName.isEmpty
+          ? l10n.transitReportNeedSuggestedName
+          : null,
+      TransitIssueType.wrongLocation => stop == null
+          ? l10n.transitReportNeedStop
+          : !hasCoords
+          ? l10n.transitReportNeedCoords
+          : null,
+      TransitIssueType.stopMissing => suggestedName.isEmpty
+          ? l10n.transitReportNeedSuggestedName
+          : !hasCoords
+          ? l10n.transitReportNeedCoords
+          : null,
+      TransitIssueType.stopRemoved =>
+        stop == null ? l10n.transitReportNeedStop : null,
+      TransitIssueType.wrongRoute => _lineChangeSatisfied()
+          ? null
+          : l10n.transitReportNeedLineChange,
+      _ => null,
+    };
+  }
+
+  /// `line_changed`: a suggested name, or (Yangon only) a changed
+  /// from/to terminal.
+  bool _lineChangeSatisfied() {
+    if (_suggestedName.text.trim().isNotEmpty) return true;
+    if (widget.transitCity != 'yangon') return false;
+    final from = _from.text.trim();
+    final to = _to.text.trim();
+    return (from.isNotEmpty && from != widget.initialFrom.trim()) ||
+        (to.isNotEmpty && to != widget.initialTo.trim());
+  }
+
+  Future<void> _submitTransitReport() async {
+    final description = _reason.text.trim();
+    if (description.isEmpty) {
+      _transitSnack(context.l10n.transitReportNeedDescription);
+      return;
+    }
+    final requirementError = _transitRequirementError();
+    if (requirementError != null) {
+      _transitSnack(requirementError);
+      return;
+    }
+    final latText = _suggestedLat.text.trim();
+    final lngText = _suggestedLng.text.trim();
+    double? suggestedLatitude;
+    double? suggestedLongitude;
+    if (latText.isNotEmpty || lngText.isNotEmpty) {
+      suggestedLatitude = double.tryParse(latText);
+      suggestedLongitude = double.tryParse(lngText);
+      if (suggestedLatitude == null ||
+          suggestedLongitude == null ||
+          suggestedLatitude < -90 ||
+          suggestedLatitude > 90 ||
+          suggestedLongitude < -180 ||
+          suggestedLongitude > 180) {
+        _transitSnack(context.l10n.transitReportBadLocation);
+        return;
+      }
+    }
+    final stop = _selectedStop;
+    final isYangonLineChange = _issueType == TransitIssueType.wrongRoute &&
+        widget.transitCity == 'yangon';
+    setState(() => _busy = true);
+    try {
+      await ApiClient.instance.proposeTransitCorrection(
+        city: widget.transitCity,
+        lineId: widget.transitLineId,
+        lineName: widget.transitLineName.isNotEmpty
+            ? widget.transitLineName
+            : widget.targetTitle,
+        stopId: stop?.id,
+        stopName: stop?.name,
+        issueType: _issueType,
+        description: description,
+        suggestedName: _suggestedName.text.trim(),
+        suggestedLatitude: suggestedLatitude,
+        suggestedLongitude: suggestedLongitude,
+        suggestedFrom: isYangonLineChange ? _from.text.trim() : null,
+        suggestedTo: isYangonLineChange ? _to.text.trim() : null,
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (mounted) {
+        final l10n = context.l10n;
+        _transitSnack(switch (error) {
+          ApiException(statusCode: 409) => l10n.transitReportDuplicate,
+          ApiException(statusCode: 429) => l10n.transitReportRateLimited,
+          ApiException(statusCode: 404) => l10n.transitReportNotFound,
+          _ => error.toString().replaceFirst('Exception: ', ''),
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _submit() async {
+    if (_isTransitReport) {
+      await _submitTransitReport();
+      return;
+    }
     final changes = _changes();
     final reason = _reason.text.trim();
     if (changes.isEmpty || reason.isEmpty) {
@@ -740,12 +1052,14 @@ class _CorrectionFormPageState extends State<CorrectionFormPage> {
     TextEditingController controller,
     String label, {
     int maxLines = 1,
+    TextInputType? keyboardType,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextField(
         controller: controller,
         maxLines: maxLines,
+        keyboardType: keyboardType,
         decoration: InputDecoration(
           labelText: label,
           border: const OutlineInputBorder(),
@@ -758,7 +1072,14 @@ class _CorrectionFormPageState extends State<CorrectionFormPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.communitySuggestCorrection)),
+      backgroundColor: _isTransitReport ? Brand.cream : null,
+      appBar: AppBar(
+        title: Text(
+          _isTransitReport
+              ? l10n.transitReportWrongInfo
+              : l10n.communitySuggestCorrection,
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -772,7 +1093,109 @@ class _CorrectionFormPageState extends State<CorrectionFormPage> {
           const SizedBox(height: 8),
           Text(l10n.communityCorrectionHint),
           const SizedBox(height: 20),
-          if (_isYbs) ...[
+          if (_isTransitReport) ...[
+            Text(
+              l10n.transitReportIssueType,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: Brand.terracotta,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final issueType in TransitIssueType.all)
+                  ChoiceChip(
+                    label: Text(_issueLabel(issueType)),
+                    selected: _issueType == issueType,
+                    selectedColor: Brand.terracotta,
+                    labelStyle: TextStyle(
+                      color: _issueType == issueType
+                          ? Colors.white
+                          : Brand.terracotta,
+                    ),
+                    side: const BorderSide(color: Brand.terracotta),
+                    backgroundColor: Colors.white,
+                    onSelected: (_) =>
+                        setState(() => _issueType = issueType),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (widget.transitStops.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: DropdownButtonFormField<int>(
+                  value: _stopIndex,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: l10n.transitReportStop,
+                    border: const OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                  items: [
+                    DropdownMenuItem<int>(
+                      value: -1,
+                      child: Text(l10n.transitReportWholeLine),
+                    ),
+                    for (var i = 0; i < widget.transitStops.length; i++)
+                      DropdownMenuItem<int>(
+                        value: i,
+                        child: Text(
+                          widget.transitStops[i].name,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _stopIndex = value ?? -1),
+                ),
+              ),
+            if (_selectedStop?.latitude != null &&
+                _selectedStop?.longitude != null) ...[
+              Text(
+                '${l10n.transitReportCurrentCoords}: '
+                '${_selectedStop!.latitude}, ${_selectedStop!.longitude}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 16),
+            ],
+            _field(_suggestedName, l10n.transitReportSuggestedName),
+            if (_issueType == TransitIssueType.wrongRoute &&
+                widget.transitCity == 'yangon') ...[
+              _field(_from, l10n.transitReportSuggestedFrom),
+              _field(_to, l10n.transitReportSuggestedTo),
+            ],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _field(
+                    _suggestedLat,
+                    l10n.transitReportSuggestedLat,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                      signed: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _field(
+                    _suggestedLng,
+                    l10n.transitReportSuggestedLng,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                      signed: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else if (_isYbs) ...[
             _field(_from, l10n.communityFieldFrom),
             _field(_to, l10n.communityFieldTo),
             _field(_stopsNote, l10n.communityFieldStopsNote, maxLines: 3),
@@ -785,8 +1208,19 @@ class _CorrectionFormPageState extends State<CorrectionFormPage> {
               maxLines: 4,
             ),
           ],
-          _field(_locationNote, l10n.communityFieldLocationNote, maxLines: 2),
-          _field(_reason, l10n.communityFieldReason, maxLines: 3),
+          if (!_isTransitReport)
+            _field(
+              _locationNote,
+              l10n.communityFieldLocationNote,
+              maxLines: 2,
+            ),
+          _field(
+            _reason,
+            _isTransitReport
+                ? l10n.transitReportDescription
+                : l10n.communityFieldReason,
+            maxLines: 3,
+          ),
           FilledButton.icon(
             onPressed: _busy ? null : _submit,
             icon: _busy
@@ -830,12 +1264,34 @@ class _MyProposalsPageState extends State<MyProposalsPage> {
 
   Future<void> _load() async {
     setState(() => _failed = false);
+    // Correction suggestions and transit wrong-info reports share
+    // this list; one endpoint failing must not hide the other.
+    final items = <CorrectionProposal>[];
+    var failures = 0;
     try {
-      final items = await ApiClient.instance.myCorrections();
-      if (mounted) setState(() => _items = items);
+      items.addAll(await ApiClient.instance.myCorrections());
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      failures++;
     }
+    try {
+      items.addAll(await ApiClient.instance.myTransitCorrections());
+    } catch (_) {
+      failures++;
+    }
+    if (!mounted) return;
+    if (failures == 2) {
+      setState(() => _failed = true);
+      return;
+    }
+    items.sort((a, b) {
+      final aDate = a.createdAt;
+      final bDate = b.createdAt;
+      if (aDate == null && bDate == null) return 0;
+      if (aDate == null) return 1;
+      if (bDate == null) return -1;
+      return bDate.compareTo(aDate);
+    });
+    setState(() => _items = items);
   }
 
   Future<void> _login() async {
@@ -854,6 +1310,8 @@ class _MyProposalsPageState extends State<MyProposalsPage> {
       CommunityTarget.city => l10n.communityTargetCity,
       CommunityTarget.ybsRoute => l10n.communityTargetYbsRoute,
       CommunityTarget.transitRoute => 'Transit route',
+      CommunityTarget.transitCorrection =>
+        l10n.communityTargetTransitCorrection,
       _ => l10n.communityTargetPlace,
     };
     final title = item.targetTitle.isNotEmpty
@@ -949,6 +1407,15 @@ class _MyProposalsPageState extends State<MyProposalsPage> {
                         if (item.reason.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           Text(item.reason),
+                        ],
+                        if (item.reviewNote.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            item.reviewNote,
+                            style: const TextStyle(
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
                         ],
                         if (item.createdAt != null) ...[
                           const SizedBox(height: 8),

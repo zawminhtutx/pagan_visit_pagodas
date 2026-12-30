@@ -1091,6 +1091,96 @@ class AppLocalizationsMy extends AppLocalizations {
   String get communityTargetYbsRoute => 'YBS ယာဉ်လိုင်း';
 
   @override
+  String get communityTargetTransitCorrection => 'ယာဉ်လိုင်း/မှတ်တိုင်';
+
+  @override
+  String get transitReportWrongInfo => 'အချက်အလက် မှားနေသည်';
+
+  @override
+  String get transitReportLoginRequired => 'အချက်အလက် မှားနေကြောင်း တိုင်ကြားရန် Login ဝင်ပါ။ Admin က တိုင်ကြားချက်တိုင်းကို စစ်ဆေးပါသည်။';
+
+  @override
+  String get transitReportIssueType => 'ဘာမှားနေသလဲ?';
+
+  @override
+  String get transitIssueWrongStopName => 'မှတ်တိုင်အမည် မှားနေသည်';
+
+  @override
+  String get transitIssueStopMissing => 'မှတ်တိုင် လိုနေသည်';
+
+  @override
+  String get transitIssueStopRemoved => 'မှတ်တိုင် မရှိတော့ပါ';
+
+  @override
+  String get transitIssueWrongLocation => 'တည်နေရာ မှားနေသည်';
+
+  @override
+  String get transitIssueWrongRoute => 'လမ်းကြောင်း/မှတ်တိုင်များ မှားနေသည်';
+
+  @override
+  String get transitIssueLineNoLongerRuns => 'ယာဉ်လိုင်း မပြေးဆွဲတော့ပါ';
+
+  @override
+  String get transitIssueOther => 'အခြား';
+
+  @override
+  String get transitReportStop => 'မှတ်တိုင် (ရွေးချယ်နိုင်)';
+
+  @override
+  String get transitReportWholeLine => 'ယာဉ်လိုင်းတစ်ခုလုံး (မှတ်တိုင် သီးသန့်မရှိ)';
+
+  @override
+  String get transitReportDescription => 'ဘာမှားနေသည်ကို ရေးပြပါ';
+
+  @override
+  String get transitReportSuggestedName => 'အမှန်ဖြစ်သင့်သော အမည် (ရွေးချယ်နိုင်)';
+
+  @override
+  String get transitReportSuggestedLat => 'အမှန်ဖြစ်သင့်သော latitude (ရွေးချယ်နိုင်)';
+
+  @override
+  String get transitReportSuggestedLng => 'အမှန်ဖြစ်သင့်သော longitude (ရွေးချယ်နိုင်)';
+
+  @override
+  String get transitReportCurrentCoords => 'လက်ရှိ coordinates';
+
+  @override
+  String get transitReportNeedDescription => 'ဘာမှားနေသည်ကို အရင် ရေးပြပါ။';
+
+  @override
+  String get transitReportBadLocation => 'Latitude နှင့် longitude နှစ်ခုလုံးကို မှန်ကန်သော ဂဏန်းဖြင့် ထည့်ပါ၊ သို့မဟုတ် နှစ်ခုလုံး ချန်ထားပါ။';
+
+  @override
+  String get transitReportSent => 'တိုင်ကြားချက် ပို့ပြီးပါပြီ။ ကျေးဇူးတင်ပါသည် — Admin စစ်ဆေးရန် စောင့်ဆိုင်းဆဲပါ။ အခြေအနေကို Settings → ကျွန်ုပ်၏ ပြင်ဆင်အကြံပြုချက်များ တွင် ကြည့်နိုင်ပါသည်။';
+
+  @override
+  String get transitReportSuggestedFrom => 'အမှန်ဖြစ်သင့်သော မှ (ဂိတ်)';
+
+  @override
+  String get transitReportSuggestedTo => 'အမှန်ဖြစ်သင့်သော သို့ (ဂိတ်)';
+
+  @override
+  String get transitReportNeedStop => 'ဤတိုင်ကြားချက်နှင့် သက်ဆိုင်သော မှတ်တိုင်ကို ရွေးပါ။';
+
+  @override
+  String get transitReportNeedSuggestedName => 'အမှန်ဖြစ်သင့်သော အမည်ကို ထည့်ပါ။';
+
+  @override
+  String get transitReportNeedCoords => 'အမှန်ဖြစ်သင့်သော latitude နှင့် longitude ကို ထည့်ပါ။';
+
+  @override
+  String get transitReportNeedLineChange => 'အမှန်ဖြစ်သင့်သော အမည်အသစ်ကို ထည့်ပါ၊ သို့မဟုတ် မှ/သို့ ဂိတ်များကို ပြင်ပါ။';
+
+  @override
+  String get transitReportDuplicate => 'ဒီလို တိုင်ကြားချက် စစ်ဆေးဆဲ ရှိနေပြီးပါပြီ။ Admin စစ်ဆေးပြီးသည်အထိ စောင့်ပါ။';
+
+  @override
+  String get transitReportRateLimited => 'ဒီနေ့ တိုင်ကြားချက် များလွန်းပါသည် (တစ်ရက် ၂၀ ခု အများဆုံး)။ မနက်ဖြန် ထပ်ကြိုးစားပါ။';
+
+  @override
+  String get transitReportNotFound => 'ဤယာဉ်လိုင်း သို့မဟုတ် မှတ်တိုင်ကို server တွင် မတွေ့ပါ။ ပြောင်းလဲသွားနိုင်ပါသည် — လိုင်းကို ပြန်ဖွင့်ပြီး ထပ်ကြိုးစားပါ။';
+
+  @override
   String get communityDeleteCommentTitle => 'ဤမှတ်ချက်ကို ဖျက်မလား?';
 
   @override

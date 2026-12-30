@@ -2126,6 +2126,186 @@ Use “Add a city” below to add one yourself.'**
   /// **'YBS route'**
   String get communityTargetYbsRoute;
 
+  /// No description provided for @{communityTargetTransitCorrection}.
+  ///
+  /// In en, this message translates to:
+  /// **'Transit line/stop'**
+  String get communityTargetTransitCorrection;
+
+  /// No description provided for @{transitReportWrongInfo}.
+  ///
+  /// In en, this message translates to:
+  /// **'Report wrong info'**
+  String get transitReportWrongInfo;
+
+  /// No description provided for @{transitReportLoginRequired}.
+  ///
+  /// In en, this message translates to:
+  /// **'Log in to report wrong transit info. An admin reviews every report.'**
+  String get transitReportLoginRequired;
+
+  /// No description provided for @{transitReportIssueType}.
+  ///
+  /// In en, this message translates to:
+  /// **'What is wrong?'**
+  String get transitReportIssueType;
+
+  /// No description provided for @{transitIssueWrongStopName}.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong stop name'**
+  String get transitIssueWrongStopName;
+
+  /// No description provided for @{transitIssueStopMissing}.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop is missing'**
+  String get transitIssueStopMissing;
+
+  /// No description provided for @{transitIssueStopRemoved}.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop no longer exists'**
+  String get transitIssueStopRemoved;
+
+  /// No description provided for @{transitIssueWrongLocation}.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong location'**
+  String get transitIssueWrongLocation;
+
+  /// No description provided for @{transitIssueWrongRoute}.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong route / stops'**
+  String get transitIssueWrongRoute;
+
+  /// No description provided for @{transitIssueLineNoLongerRuns}.
+  ///
+  /// In en, this message translates to:
+  /// **'Line no longer runs'**
+  String get transitIssueLineNoLongerRuns;
+
+  /// No description provided for @{transitIssueOther}.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get transitIssueOther;
+
+  /// No description provided for @{transitReportStop}.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop (optional)'**
+  String get transitReportStop;
+
+  /// No description provided for @{transitReportWholeLine}.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole line (no specific stop)'**
+  String get transitReportWholeLine;
+
+  /// No description provided for @{transitReportDescription}.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe what is wrong'**
+  String get transitReportDescription;
+
+  /// No description provided for @{transitReportSuggestedName}.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested correct name (optional)'**
+  String get transitReportSuggestedName;
+
+  /// No description provided for @{transitReportSuggestedLat}.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested latitude (optional)'**
+  String get transitReportSuggestedLat;
+
+  /// No description provided for @{transitReportSuggestedLng}.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested longitude (optional)'**
+  String get transitReportSuggestedLng;
+
+  /// No description provided for @{transitReportCurrentCoords}.
+  ///
+  /// In en, this message translates to:
+  /// **'Current coordinates'**
+  String get transitReportCurrentCoords;
+
+  /// No description provided for @{transitReportNeedDescription}.
+  ///
+  /// In en, this message translates to:
+  /// **'Please describe what is wrong first.'**
+  String get transitReportNeedDescription;
+
+  /// No description provided for @{transitReportBadLocation}.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter both latitude and longitude as valid numbers, or leave both empty.'**
+  String get transitReportBadLocation;
+
+  /// No description provided for @{transitReportSent}.
+  ///
+  /// In en, this message translates to:
+  /// **'Report sent. Thank you — it is pending admin review. See Settings → My correction suggestions for its status.'**
+  String get transitReportSent;
+
+  /// No description provided for @{transitReportSuggestedFrom}.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested from (terminal)'**
+  String get transitReportSuggestedFrom;
+
+  /// No description provided for @{transitReportSuggestedTo}.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested to (terminal)'**
+  String get transitReportSuggestedTo;
+
+  /// No description provided for @{transitReportNeedStop}.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose the stop this report is about.'**
+  String get transitReportNeedStop;
+
+  /// No description provided for @{transitReportNeedSuggestedName}.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the suggested correct name.'**
+  String get transitReportNeedSuggestedName;
+
+  /// No description provided for @{transitReportNeedCoords}.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the suggested latitude and longitude.'**
+  String get transitReportNeedCoords;
+
+  /// No description provided for @{transitReportNeedLineChange}.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the suggested new name, or change the from/to terminals.'**
+  String get transitReportNeedLineChange;
+
+  /// No description provided for @{transitReportDuplicate}.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a pending report like this. Please wait for the admin to review it.'**
+  String get transitReportDuplicate;
+
+  /// No description provided for @{transitReportRateLimited}.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many reports today (limit 20 per day). Please try again tomorrow.'**
+  String get transitReportRateLimited;
+
+  /// No description provided for @{transitReportNotFound}.
+  ///
+  /// In en, this message translates to:
+  /// **'This line or stop could not be found on the server. It may have changed — please reopen the line and try again.'**
+  String get transitReportNotFound;
+
   /// No description provided for @{communityDeleteCommentTitle}.
   ///
   /// In en, this message translates to:
